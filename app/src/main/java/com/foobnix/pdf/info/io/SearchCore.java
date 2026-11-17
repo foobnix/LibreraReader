@@ -15,15 +15,18 @@ import com.foobnix.pdf.info.Playlists;
 import com.foobnix.ui2.AppDB;
 import com.foobnix.ui2.FileMetaCore;
 import com.foobnix.ui2.adapter.FileMetaAdapter;
+import com.foobnix.work.SafFolderQuery;
 
 import java.io.File;
 import java.io.FileFilter;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 
 public class SearchCore {
 
@@ -139,15 +142,14 @@ public class SearchCore {
      * What a row shows is read from the same query, because a document has no file behind it for
      * {@link FileMetaCore#upadteBasicMeta} to measure.
      */
-    public static void searchSaf(List<FileMeta> items, Context c, String treeUri, List<String> exts) {
-        if (items == null || c == null || TxtUtils.isEmpty(treeUri) || exts == null) {
-            return;
-        }
+    public static void searchSaf(List<FileMeta> items, Context c, String treeUri, List<String> exts,
+                                 BooleanSupplier stopped) throws IOException {
+        Uri uri = Uri.parse(treeUri);
         try {
-            Uri uri = Uri.parse(treeUri);
-            searchSaf(items, c, uri, uri, new ArrayList<>(exts), 0);
-        } catch (Exception e) {
-            LOG.e(e);
+            searchSaf(items, c, uri, uri, exts, 0, stopped);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted while listing " + uri, interrupted);
         }
     }
 
@@ -160,32 +162,15 @@ public class SearchCore {
                                   Uri treeUri,
                                   Uri folderUri,
                                   List<String> exts,
-                                  int depth) {
+                                  int depth, BooleanSupplier stopped) throws IOException, InterruptedException {
         if (depth > SAF_MAX_DEPTH) {
-            LOG.d("find-saf-too-deep", folderUri);
-            return;
+            throw new IOException("SAF tree exceeds scan depth at " + folderUri);
         }
         Uri childrenUri = ExtUtils.getChildUri(c, folderUri);
-        if (childrenUri == null) {
-            return;
-        }
-        Cursor cursor = null;
-        try {
-            cursor = c.getContentResolver()
-                      .query(childrenUri, new String[]{ //
-                              Document.COLUMN_DISPLAY_NAME, //
-                              Document.COLUMN_DOCUMENT_ID, //
-                              Document.COLUMN_LAST_MODIFIED, //
-                              Document.COLUMN_MIME_TYPE, //
-                              Document.COLUMN_SIZE, //
-                      }, null, null, null);
-        } catch (Exception e) {
-            LOG.e(e);
-        }
-        if (cursor == null) {
-            LOG.d("find-saf-no-access", folderUri);
-            return;
-        }
+        if (childrenUri == null) throw new IOException("Cannot list " + folderUri);
+        Cursor cursor = SafFolderQuery.query(c.getContentResolver(), childrenUri,
+                new String[]{Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID,
+                        Document.COLUMN_LAST_MODIFIED, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE}, stopped);
 
         // The whole level is read before anything is kept from it: a .nomedia among the children
         // speaks for the folder, and it can come after the books in it.
@@ -233,8 +218,6 @@ public class SearchCore {
                             .upadteBasicMetaSaf(meta, name, parseLong(size), parseLong(lastModified), parentName);
                 found.add(meta);
             }
-        } catch (Exception e) {
-            LOG.e(e);
         } finally {
             try {
                 cursor.close();
@@ -251,7 +234,7 @@ public class SearchCore {
 
         for (String documentId : folders) {
             searchSaf(items, c, treeUri, DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId), exts,
-                    depth + 1);
+                    depth + 1, stopped);
         }
     }
 

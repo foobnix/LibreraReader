@@ -42,6 +42,7 @@ import org.ebookdroid.BookType;
 import org.ebookdroid.common.settings.books.SharedBooks;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -114,7 +115,7 @@ public class SearchAllBooksWorker extends MessageWorker {
         WorkManager.getInstance(context).enqueueUniqueWork(SEARCH_FRAGMENT_WORKER_NAME, WORKER_POLICY, workRequest);
     }
 
-    public boolean doWorkInner() {
+    public boolean doWorkInner() throws IOException {
         LOG.d("worker-starts","SearchAllBooksWorker");
         String errorID = AppProfile.getCurrent();
         Prefs.get().put(errorID, 0);
@@ -162,13 +163,7 @@ public class SearchAllBooksWorker extends MessageWorker {
             });
 
 
-            // A scan that carries on keeps the library: WorkManager starts a killed scan again
-            // when the app starts, and the app cancels it at once - a run that emptied the table
-            // first lost every book read so far
-            if (!isResume) {
-                AppDB.get().deleteAllData();
-                resume.start(workId, errorID);
-            }
+            if (!isResume) resume.start(workId, errorID);
 
 
             itemsMeta.clear();
@@ -181,7 +176,7 @@ public class SearchAllBooksWorker extends MessageWorker {
                 }
                 if (ExtUtils.isExteralSD(path)) {
                     LOG.d("Search in storage: " + path);
-                    SearchCore.searchSaf(itemsMeta, getApplicationContext(), path, ExtUtils.seachExts);
+                    SearchCore.searchSaf(itemsMeta, getApplicationContext(), path, ExtUtils.seachExts, this::isStopped);
                     if (isStopped()) {
                         return false;
                     }
@@ -253,6 +248,7 @@ public class SearchAllBooksWorker extends MessageWorker {
             itemsMeta.addAll(AppData.get().getAllFavoriteFolders());
 
 
+            if (isStopped()) return false;
             if (isResume) {
                 // A book the stopped run read, and that has not changed since, is not read again
                 int kept = 0;
@@ -287,8 +283,10 @@ public class SearchAllBooksWorker extends MessageWorker {
                 AppDB.get().deleteByPaths(inLibrary);
                 LOG.d("SearchAllBooksWorker", "resume kept", kept, "of", itemsMeta.size(), "gone", inLibrary.size());
                 inLibrary.clear();
+            } else {
+                // Replace the library only after every selected folder has been listed.
+                AppDB.get().deleteAllData();
             }
-
             AppDB.get().saveAll(itemsMeta);
 
             handler.removeCallbacks(timer);

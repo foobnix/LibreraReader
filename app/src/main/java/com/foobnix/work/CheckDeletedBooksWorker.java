@@ -20,6 +20,7 @@ import com.foobnix.ui2.AppDB;
 import com.foobnix.ui2.FileMetaCore;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -29,7 +30,7 @@ public class CheckDeletedBooksWorker extends MessageWorker {
         super(context, workerParams);
     }
 
-    @Override public boolean doWorkInner() {
+    @Override public boolean doWorkInner() throws IOException {
         String errorID = AppProfile.getCurrent();
         try {
             Prefs.get().put(errorID, 0);
@@ -38,7 +39,7 @@ public class CheckDeletedBooksWorker extends MessageWorker {
             Prefs.get().remove(errorID, 0);
         }
     }
-     private boolean doWork1() {
+    private boolean doWork1() throws IOException {
         LOG.d("worker-starts", "CheckDeletedBooksWorker start");
         Tags2.migration();
 
@@ -86,7 +87,7 @@ public class CheckDeletedBooksWorker extends MessageWorker {
             }
             if (ExtUtils.isExteralSD(path)) {
                 LOG.d("Worker", "Search in storage " + path);
-                SearchCore.searchSaf(localMeta, getApplicationContext(), path, ExtUtils.seachExts);
+                SearchCore.searchSaf(localMeta, getApplicationContext(), path, ExtUtils.seachExts, this::isStopped);
                 continue;
             }
             final File root = new File(path);
