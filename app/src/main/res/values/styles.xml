@@ -339,4 +339,9 @@
         <item name="android:windowDisablePreview">true</item>
     </style>
 
+    <!-- Collecting descriptions of recycled book rows can stall scrolling on the UI thread. -->
+    <style name="BookResultsList">
+        <item name="android:importantForContentCapture">noExcludeDescendants</item>
+    </style>
+
 </resources>

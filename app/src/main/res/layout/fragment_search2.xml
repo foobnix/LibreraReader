@@ -203,6 +203,7 @@
 
         <com.foobnix.ui2.fast.FastScrollRecyclerView
             android:id="@+id/recyclerView"
+            style="@style/BookResultsList"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             app:bubbleColor="#00bb00"
