@@ -207,17 +207,12 @@ public class LibreraAppGlideModule extends AppGlideModule {
     public class WhiteBackgroundTransformation extends BitmapTransformation {
         @Override
         protected Bitmap transform(@NonNull BitmapPool pool, @NonNull Bitmap toTransform, int outWidth, int outHeight) {
+            if (!toTransform.hasAlpha()) return toTransform;
             Bitmap result = pool.get(toTransform.getWidth(), toTransform.getHeight(), CURRENT_BITMAP_ARGB);
-
-            if(result.hasAlpha()) {
-                Canvas canvas = new Canvas(result);
-                Paint paint = new Paint();
-                canvas.drawColor(Color.WHITE);
-                canvas.drawBitmap(toTransform, 0f, 0f, paint);
-                return result;
-            }else{
-                return result;
-            }
+            Canvas canvas = new Canvas(result);
+            canvas.drawColor(Color.WHITE);
+            canvas.drawBitmap(toTransform, 0f, 0f, new Paint());
+            return result;
         }
 
         @Override
