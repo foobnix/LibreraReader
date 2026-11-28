@@ -58,7 +58,7 @@ public class SpeechPageTurnTest {
         page.speakWithoutPauses(voice, "The river ends.ttsPAUSEAnother starts.", params);
         page.progress(utteranceId("The river ends."), Integer.MAX_VALUE);
         assertEquals(1, turns.get());
-        assertEquals("paragraph", utteranceId("Another starts."));
+        assertEquals("paragraph", page.signal(utteranceId("Another starts."), true));
     }
 
     @Test public void voiceWithoutRangesTurnsAfterTheCrossingSentence() {
@@ -70,6 +70,6 @@ public class SpeechPageTurnTest {
         page.progress(crossing, Integer.MAX_VALUE);
         assertEquals(1, turns.get());
         assertNotEquals("paragraph", page.signal(crossing, true));
-        assertEquals("paragraph", utteranceId("More follows."));
+        assertEquals("paragraph", page.signal(utteranceId("More follows."), true));
     }
 }
