@@ -26,7 +26,7 @@ public class ZipContext extends PdfContext {
             LOG.d("ZipContext", "Singe archive entry");
             Fb2Context fb2Context = new Fb2Context();
             String etryPath = getFileNameSalt(fileName) + pack.second;
-            String path = new File(CacheDir.ZipApp.getDir(), etryPath).getPath();
+            String path = new File(CacheDir.ZipOpen.getDir(), etryPath).getPath();
 
             File cacheFileName = fb2Context.getCacheFileName(path + getFileNameSalt(path));
             LOG.d("ZipContext", etryPath, cacheFileName.getName());
@@ -37,7 +37,7 @@ public class ZipContext extends PdfContext {
         }
 
 
-        String path = CacheZipUtils.extracIfNeed(fileName, CacheDir.ZipApp, getFileNameSalt(fileName)).unZipPath;
+        String path = CacheZipUtils.extracIfNeed(fileName, CacheDir.ZipOpen, getFileNameSalt(fileName)).unZipPath;
         if (ExtUtils.isZip(path)) {
             return null;
         }

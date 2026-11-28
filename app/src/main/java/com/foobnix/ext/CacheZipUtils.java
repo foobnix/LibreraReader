@@ -496,6 +496,27 @@ public class CacheZipUtils {
         return extractInto(path, dir, -1);
     }
 
+    private static final java.util.concurrent.atomic.AtomicLong workDirs = new java.util.concurrent.atomic.AtomicLong();
+
+    /**
+     * A folder for one caller to unpack one archive into, with {@link #extracIfNeed(String, File)},
+     * and to remove with {@link #removeWorkDir(File)} when done with the book. Unpacked into the
+     * shared ZipApp, each extraction empties it first, so a book could be swapped for another one
+     * while it was still being read; a caller that holds the shared lock instead holds up every
+     * other reader of an archive, the main thread among them.
+     */
+    public static File newWorkDir() {
+        return new File(new File(CacheDir.parent, "ZipWork"), android.os.Process.myPid() + "-" + workDirs.incrementAndGet());
+    }
+
+    public static void removeWorkDir(File dir) {
+        if (dir == null) {
+            return;
+        }
+        removeFiles(dir.listFiles());
+        dir.delete();
+    }
+
     private static UnZipRes extractInto(String path, File dir, long salt) {
 
         try {
@@ -680,7 +701,13 @@ public class CacheZipUtils {
 
     public enum CacheDir {
         ZipApp("ZipApp"), //
-        ZipService("ZipService"); //
+        ZipService("ZipService"), //
+        /**
+         * The book being opened to read, and only that: the reader goes on reading it from here
+         * while it is open. In ZipApp it was emptied under the open book by the next cover,
+         * title or description read out of another archive, and by the library closing.
+         */
+        ZipOpen("ZipOpen"); //
 
         public static File parent;
         private final String type;

@@ -129,13 +129,21 @@ public class FileMetaCore {
 
     public static String getBookOverview(String path) {
         String info = "";
+        File workDir = null;
         try {
 
             if (CalirbeExtractor.isCalibre(path)) {
                 return CalirbeExtractor.getBookOverview(path);
             }
 
-            path = CacheZipUtils.extracIfNeed(path, CacheDir.ZipApp).unZipPath;
+            // Unpacked into a folder of its own, not the shared ZipApp: there the next archive
+            // unpacked - a cover, another book's title - emptied it while it was being read, and
+            // another book's description or none came back. Not the shared lock either: the
+            // book's sheet asks on the main thread, which would wait on every cover being read.
+            if (ExtUtils.isZip(path)) {
+                workDir = CacheZipUtils.newWorkDir();
+                path = CacheZipUtils.extracIfNeed(path, workDir).unZipPath;
+            }
 
             if (BookType.EPUB.is(path)) {
                 info = EpubExtractor.get().getBookOverview(path);
@@ -163,6 +171,8 @@ public class FileMetaCore {
             }
         } catch (Exception e) {
             LOG.e(e);
+        } finally {
+            CacheZipUtils.removeWorkDir(workDir);
         }
         return info;
     }
@@ -240,6 +250,11 @@ public class FileMetaCore {
      * threads: an archive is unpacked into the thread's own folder, without the shared lock.
      */
     public EbookMeta getEbookMetaIn(String path, File unzipDir) {
+        return getEbookMetaIn(path, unzipDir, true);
+    }
+
+    /** The same, reading the book's details only if asked: just unpacked otherwise. */
+    public EbookMeta getEbookMetaIn(String path, File unzipDir, boolean extract) {
         if (Clouds.isCacheFileExist(path)) {
             path = Clouds.getCacheFile(path).getPath();
         }
@@ -247,12 +262,16 @@ public class FileMetaCore {
         try {
             if (ExtUtils.isZip(path)) {
                 UnZipRes res = CacheZipUtils.extracIfNeed(path, unzipDir);
-                ebookMeta = getEbookMeta(path, res.unZipPath, res.entryName);
-                estimatePages(ebookMeta, res.unZipPath);
+                if (extract) {
+                    ebookMeta = getEbookMeta(path, res.unZipPath, res.entryName);
+                    estimatePages(ebookMeta, res.unZipPath);
+                }
                 ebookMeta.setUnzipPath(res.unZipPath);
             } else {
-                ebookMeta = getEbookMeta(path, path, null);
-                estimatePages(ebookMeta, path);
+                if (extract) {
+                    ebookMeta = getEbookMeta(path, path, null);
+                    estimatePages(ebookMeta, path);
+                }
                 ebookMeta.setUnzipPath(path);
             }
         } catch (Exception e) {

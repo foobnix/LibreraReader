@@ -101,7 +101,7 @@ public abstract class AbstractCodecContext implements CodecContext {
         CacheZipUtils.cacheLock2.lock();
         CacheZipUtils.createAllCacheDirs();
         try {
-            String fileName = CacheZipUtils.extracIfNeed(fileNameOriginal, CacheDir.ZipApp).unZipPath;
+            String fileName = CacheZipUtils.extracIfNeed(fileNameOriginal, CacheDir.ZipOpen).unZipPath;
             LOG.d("Open-Document extract", fileName);
             if (!ExtUtils.isValidFile(fileName)) {
                 LOG.d( "isValidFile",fileName);

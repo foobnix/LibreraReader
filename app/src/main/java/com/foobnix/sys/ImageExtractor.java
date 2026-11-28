@@ -360,6 +360,22 @@ public class ImageExtractor {
             }
         }
 
+        if (!ExtUtils.isZip(path)) {
+            return coverOf(pageUrl, path, null);
+        }
+        // Unpacked into a folder of its own and read from it, down to the cover drawn in the
+        // cover process: in the shared ZipApp the next archive unpacked emptied it first, and a
+        // book got another one's cover or none. Not under the shared lock either, which would
+        // draw one zipped book's cover at a time, however slow its first page.
+        final File workDir = CacheZipUtils.newWorkDir();
+        try {
+            return coverOf(pageUrl, path, workDir);
+        } finally {
+            CacheZipUtils.removeWorkDir(workDir);
+        }
+    }
+
+    private Bitmap coverOf(PageUrl pageUrl, String path, File workDir) {
         // The copy of a storage book lives in the cache and is not a book of the user's, so it
         // gets a record of its own instead of one in the library.
         final boolean isSafCopy = CacheZipUtils.isSafBookCopy(path);
@@ -375,7 +391,9 @@ public class ImageExtractor {
 
         LOG.d("proccessCoverPage fileMeta", fileMeta, pageUrl);
 
-        EbookMeta ebookMeta = FileMetaCore.get().getEbookMeta(path, CacheDir.ZipApp, CalirbeExtractor.isCalibre(fileMeta.getPath()) || fileMeta.getState() != FileMetaCore.STATE_FULL);
+        final boolean extract = CalirbeExtractor.isCalibre(fileMeta.getPath()) || fileMeta.getState() != FileMetaCore.STATE_FULL;
+        EbookMeta ebookMeta = workDir != null ? FileMetaCore.get().getEbookMetaIn(path, workDir, extract)
+                : FileMetaCore.get().getEbookMeta(path, CacheDir.ZipApp, extract);
         String unZipPath = ebookMeta.getUnzipPath();
 
         if (fileMeta.getState() != FileMetaCore.STATE_FULL) {
