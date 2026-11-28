@@ -15,6 +15,7 @@ import com.foobnix.pdf.info.Playlists;
 import com.foobnix.ui2.AppDB;
 import com.foobnix.ui2.FileMetaCore;
 import com.foobnix.ui2.adapter.FileMetaAdapter;
+import com.foobnix.work.SafFolderQuery;
 
 import java.io.File;
 import java.io.FileFilter;
@@ -24,6 +25,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 
 public class SearchCore {
 
@@ -138,16 +140,22 @@ public class SearchCore {
      * <p>
      * What a row shows is read from the same query, because a document has no file behind it for
      * {@link FileMetaCore#upadteBasicMeta} to measure.
+     * <p>
+     * Returns whether every level of the folder was listed in full. A provider can be offline,
+     * have lost the permission, or still be fetching a level when it is asked for: the books it
+     * did not list are not gone, and a scan must not take them out of the library as if they were.
      */
-    public static void searchSaf(List<FileMeta> items, Context c, String treeUri, List<String> exts) {
+    public static boolean searchSaf(List<FileMeta> items, Context c, String treeUri, List<String> exts,
+                                    BooleanSupplier stopped) {
         if (items == null || c == null || TxtUtils.isEmpty(treeUri) || exts == null) {
-            return;
+            return false;
         }
         try {
             Uri uri = Uri.parse(treeUri);
-            searchSaf(items, c, uri, uri, new ArrayList<>(exts), 0);
+            return searchSaf(items, c, uri, uri, new ArrayList<>(exts), 0, stopped);
         } catch (Exception e) {
             LOG.e(e);
+            return false;
         }
     }
 
@@ -155,36 +163,42 @@ public class SearchCore {
     // walk is given a floor it cannot go below.
     private static final int SAF_MAX_DEPTH = 24;
 
-    private static void searchSaf(List<FileMeta> items,
-                                  Context c,
-                                  Uri treeUri,
-                                  Uri folderUri,
-                                  List<String> exts,
-                                  int depth) {
+    private static boolean searchSaf(List<FileMeta> items,
+                                     Context c,
+                                     Uri treeUri,
+                                     Uri folderUri,
+                                     List<String> exts,
+                                     int depth,
+                                     BooleanSupplier stopped) {
         if (depth > SAF_MAX_DEPTH) {
+            // A limit of the walk's own, the same on every scan: not a listing that went wrong
             LOG.d("find-saf-too-deep", folderUri);
-            return;
+            return true;
+        }
+        if (stopped.getAsBoolean()) {
+            return false;
         }
         Uri childrenUri = ExtUtils.getChildUri(c, folderUri);
         if (childrenUri == null) {
-            return;
+            return false;
         }
-        Cursor cursor = null;
+        Cursor cursor;
         try {
-            cursor = c.getContentResolver()
-                      .query(childrenUri, new String[]{ //
-                              Document.COLUMN_DISPLAY_NAME, //
-                              Document.COLUMN_DOCUMENT_ID, //
-                              Document.COLUMN_LAST_MODIFIED, //
-                              Document.COLUMN_MIME_TYPE, //
-                              Document.COLUMN_SIZE, //
-                      }, null, null, null);
+            // A provider still fetching the level answers with what it has so far, marked as
+            // loading: it is asked again once it says it is done
+            cursor = SafFolderQuery.query(c.getContentResolver(), childrenUri, new String[]{ //
+                    Document.COLUMN_DISPLAY_NAME, //
+                    Document.COLUMN_DOCUMENT_ID, //
+                    Document.COLUMN_LAST_MODIFIED, //
+                    Document.COLUMN_MIME_TYPE, //
+                    Document.COLUMN_SIZE, //
+            }, stopped);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
         } catch (Exception e) {
-            LOG.e(e);
-        }
-        if (cursor == null) {
-            LOG.d("find-saf-no-access", folderUri);
-            return;
+            LOG.d("find-saf-no-access", folderUri, e);
+            return false;
         }
 
         // The whole level is read before anything is kept from it: a .nomedia among the children
@@ -192,6 +206,7 @@ public class SearchCore {
         List<FileMeta> found = new ArrayList<FileMeta>();
         List<String> folders = new ArrayList<String>();
         boolean hasNoMedia = false;
+        boolean complete = true;
         String parentName = safFolderName(c, folderUri);
 
         try {
@@ -235,6 +250,7 @@ public class SearchCore {
             }
         } catch (Exception e) {
             LOG.e(e);
+            complete = false;
         } finally {
             try {
                 cursor.close();
@@ -244,15 +260,24 @@ public class SearchCore {
 
         if (hasNoMedia && AppState.get().isSkipFolderWithNOMEDIA) {
             LOG.d("find-saf-skip NOMEDIA", folderUri);
-            return;
+            return complete;
         }
 
         items.addAll(found);
 
+        // The other folders are still walked when one fails: their books are found all the same
         for (String documentId : folders) {
-            searchSaf(items, c, treeUri, DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId), exts,
-                    depth + 1);
+            complete &= searchSaf(items, c, treeUri, DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId),
+                    exts, depth + 1, stopped);
         }
+        return complete;
+    }
+
+    /**
+     * Whether a book belongs to the added folder: its document uri is built on the folder's tree.
+     */
+    public static boolean isInSafFolder(String bookPath, String treeUri) {
+        return bookPath != null && treeUri != null && bookPath.startsWith(treeUri + "/document/");
     }
 
     // What the library shows as the folder a book sits in. A document uri says nothing to a

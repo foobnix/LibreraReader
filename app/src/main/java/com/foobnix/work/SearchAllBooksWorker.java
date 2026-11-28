@@ -114,6 +114,22 @@ public class SearchAllBooksWorker extends MessageWorker {
         WorkManager.getInstance(context).enqueueUniqueWork(SEARCH_FRAGMENT_WORKER_NAME, WORKER_POLICY, workRequest);
     }
 
+    /** Takes out of the paths to remove every book of a folder that was not listed in full. */
+    private static void removeUnlisted(Set<String> paths, List<String> unlisted) {
+        if (unlisted.isEmpty()) {
+            return;
+        }
+        for (java.util.Iterator<String> it = paths.iterator(); it.hasNext(); ) {
+            final String path = it.next();
+            for (String folder : unlisted) {
+                if (SearchCore.isInSafFolder(path, folder)) {
+                    it.remove();
+                    break;
+                }
+            }
+        }
+    }
+
     public boolean doWorkInner() {
         LOG.d("worker-starts","SearchAllBooksWorker");
         String errorID = AppProfile.getCurrent();
@@ -164,11 +180,14 @@ public class SearchAllBooksWorker extends MessageWorker {
 
             // A scan that carries on keeps the library: WorkManager starts a killed scan again
             // when the app starts, and the app cancels it at once - a run that emptied the table
-            // first lost every book read so far
+            // first lost every book read so far. A scan from the beginning empties it only once
+            // every folder is listed, below, and keeps the books of a folder it could not list
             if (!isResume) {
-                AppDB.get().deleteAllData();
                 resume.start(workId, errorID);
             }
+            // Added folders whose provider did not list them in full: offline, the permission
+            // lost, or still fetching. Their books are not gone, and stay in the library.
+            final List<String> unlisted = new ArrayList<>();
 
 
             itemsMeta.clear();
@@ -181,7 +200,10 @@ public class SearchAllBooksWorker extends MessageWorker {
                 }
                 if (ExtUtils.isExteralSD(path)) {
                     LOG.d("Search in storage: " + path);
-                    SearchCore.searchSaf(itemsMeta, getApplicationContext(), path, ExtUtils.seachExts);
+                    if (!SearchCore.searchSaf(itemsMeta, getApplicationContext(), path, ExtUtils.seachExts, this::isStopped)) {
+                        LOG.d("SearchAllBooksWorker", "not listed in full, its books are kept", path);
+                        unlisted.add(path);
+                    }
                     if (isStopped()) {
                         return false;
                     }
@@ -196,7 +218,7 @@ public class SearchAllBooksWorker extends MessageWorker {
                     }
                 }
             }
-            if(itemsMeta.isEmpty()) {
+            if (itemsMeta.isEmpty() && unlisted.isEmpty()) {
                 File downloadsDir = AppSP.get().getTempDownloadBooks(getApplicationContext());
                 downloadsDir.mkdirs();
 
@@ -284,9 +306,20 @@ public class SearchAllBooksWorker extends MessageWorker {
                 for (FileMeta meta : itemsMeta) {
                     inLibrary.remove(meta.getPath());
                 }
+                removeUnlisted(inLibrary, unlisted);
                 AppDB.get().deleteByPaths(inLibrary);
                 LOG.d("SearchAllBooksWorker", "resume kept", kept, "of", itemsMeta.size(), "gone", inLibrary.size());
                 inLibrary.clear();
+            } else if (unlisted.isEmpty()) {
+                AppDB.get().deleteAllData();
+            } else {
+                final Set<String> gone = new java.util.HashSet<>();
+                for (FileMeta m : AppDB.get().getAll()) {
+                    gone.add(m.getPath());
+                }
+                removeUnlisted(gone, unlisted);
+                AppDB.get().deleteByPaths(gone);
+                LOG.d("SearchAllBooksWorker", "kept the books of", unlisted);
             }
 
             AppDB.get().saveAll(itemsMeta);
