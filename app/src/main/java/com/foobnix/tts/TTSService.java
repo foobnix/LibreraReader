@@ -1254,8 +1254,6 @@ import java.util.concurrent.Executors;
 
     private void speakPage(String preText, final int pageNumber, String anchor, int pageCount, String pageHTML) {
         AppSP.get().lastBookPage = pageNumber;
-        EventBus.getDefault()
-                .post(new MessagePageNumber(pageNumber));
         AppSP.get().lastBookPageCount = pageCount;
         LOG.d(TAG, "CodecDocument PageCount", pageNumber, AppSP.get().lastBookPageCount);
         if (pageNumber >= AppSP.get().lastBookPageCount) {
@@ -1305,7 +1303,7 @@ import java.util.concurrent.Executors;
             LOG.d("empty page play next one", emptyPageCount);
             emptyPageCount++;
             if (emptyPageCount < 3) {
-                playPage("", AppSP.get().lastBookPage + 1, null);
+                playPage(preText, AppSP.get().lastBookPage + 1, null);
             }
             return;
         }
@@ -1318,6 +1316,7 @@ import java.util.concurrent.Executors;
         final String secondPart =
                 pageNumber + 1 >= AppSP.get().lastBookPageCount || AppState.get().ttsTunnOnLastWord ? "" : parts[1];
 
+        int currentPageLength = firstPart.length();
         if (TxtUtils.isNotEmpty(preText)) {
             char last = preText.charAt(preText.length() - 1);
             if (last == '-') {
@@ -1327,6 +1326,19 @@ import java.util.concurrent.Executors;
                 firstPart = preText + " " + firstPart;
             }
         }
+        int prefixLength = firstPart.length() - currentPageLength;
+        int request = playRequest;
+        Runnable showPage = () -> {
+            if (request == playRequest) EventBus.getDefault().post(new MessagePageNumber(pageNumber));
+        };
+        final SpeechPageTurn pageTurn;
+        if (prefixLength == 0) {
+            showPage.run();
+            pageTurn = null;
+        } else {
+            String prefix = firstPart.substring(0, prefixLength);
+            pageTurn = new SpeechPageTurn(prefix.replace(TxtUtils.TTS_PAUSE, "").length(), showPage);
+        }
         final String preText1 = preText;
         ReadingHighlight.prepare(pageNumber, readingWords, firstPart);
 
@@ -1335,6 +1347,10 @@ import java.util.concurrent.Executors;
                      .getTTS()
                      .setOnUtteranceProgressListener(new UtteranceProgressListener() {
                          @Override public void onStart(String utteranceId) {
+                             if (pageTurn != null) {
+                                 pageTurn.progress(utteranceId, 1);
+                                 utteranceId = pageTurn.signal(utteranceId, false);
+                             }
                              LOG.d(TAG, "onUtteranceCompleted onStart", utteranceId);
                              // Reading was asked for before the engine was ready, and the state
                              // went out as paused: headphones would send play to pause it
@@ -1347,7 +1363,12 @@ import java.util.concurrent.Executors;
                              }
                          }
 
+                         @Override public void onRangeStart(String utteranceId, int start, int end, int frame) {
+                             if (pageTurn != null) pageTurn.progress(utteranceId, end);
+                         }
+
                          @Override public void onError(String utteranceId) {
+                             if (pageTurn != null) utteranceId = pageTurn.signal(utteranceId, false);
                              LOG.d(TAG, "onUtteranceCompleted onError", utteranceId);
                              if (!utteranceId.equals(TTSEngine.UTTERANCE_ID_DONE)) {
                                  return;
@@ -1358,6 +1379,10 @@ import java.util.concurrent.Executors;
                          }
 
                          @Override public void onDone(String utteranceId) {
+                             if (pageTurn != null) {
+                                 pageTurn.progress(utteranceId, Integer.MAX_VALUE);
+                                 utteranceId = pageTurn.signal(utteranceId, true);
+                             }
 
                              LOG.d(TAG, "onUtteranceCompleted", utteranceId);
                              if (utteranceId.startsWith(TTSEngine.STOP_SIGNAL)) {
@@ -1437,7 +1462,7 @@ import java.util.concurrent.Executors;
         onPageSpeechStarted(firstPart);
 
         TTSEngine.get()
-                 .speek(firstPart);
+                 .speek(firstPart, pageTurn);
 
         TTSNotification.show(AppSP.get().lastBookPath, pageNumber + 1, pageCount);
         LOG.d("TtsStatus send");
