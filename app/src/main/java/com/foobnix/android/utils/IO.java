@@ -55,17 +55,18 @@ public class IO {
         writer.execute(() -> writeObjSync(file, o));
     }
 
-    public static void writeObjSync(File file, Object o) {
+    /** Whether the file now holds it: a failed write leaves the old content in place. */
+    public static boolean writeObjSync(File file, Object o) {
         LOG.d("writeObjAsync", file.getPath());
         if (o instanceof LinkedJSONObject || o instanceof JSONArray) {
             LOG.d("writeObjAsync", "LinkedJSONObject");
-            IO.writeString(file, o.toString());
+            return IO.writeString(file, o.toString());
         } else if (o instanceof String) {
             LOG.d("writeObjAsync", "String");
-            IO.writeString(file, (String) o);
+            return IO.writeString(file, (String) o);
         } else {
             //LOG.d("writeObjAsync", "Class", o.getClass().getName());
-            IO.writeString(file, Objects.toJSONString(o));
+            return IO.writeString(file, Objects.toJSONString(o));
         }
     }
 

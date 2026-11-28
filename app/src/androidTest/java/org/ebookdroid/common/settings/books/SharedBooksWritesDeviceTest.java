@@ -99,6 +99,40 @@ public class SharedBooksWritesDeviceTest {
     }
 
     @Test
+    public void aPositionWhoseWriteFailedIsWrittenWhenSavedAgain() throws Exception {
+        SharedBooks.saveNow(book("/books/a.epub", 0.10f, 1));
+        SharedBooks.saveNow(book("/books/b.epub", 0.40f, 2));
+
+        // Nothing can be put in the file's place while its temporary name is a folder
+        final File tmp = new File(AppProfile.syncProgress.getPath() + ".tmp");
+        assertTrue(tmp.mkdirs());
+        SharedBooks.saveNow(book("/books/a.epub", 0.70f, 3));
+        assertEquals(0.10f, savedP("a.epub"), 0.0001);
+        assertTrue(tmp.delete());
+
+        // The same page again, as the reader saves it on close
+        SharedBooks.saveNow(book("/books/a.epub", 0.70f, 4));
+        SharedBooks.flush();
+
+        assertEquals(0.70f, savedP("a.epub"), 0.0001);
+        assertEquals(0.40f, savedP("b.epub"), 0.0001);
+    }
+
+    @Test
+    public void aFailedWriteIsTakenUpByTheNextBooksWrite() throws Exception {
+        final File tmp = new File(AppProfile.syncProgress.getPath() + ".tmp");
+        new File(AppProfile.syncProgress.getParent()).mkdirs();
+        assertTrue(tmp.mkdirs());
+        SharedBooks.saveNow(book("/books/a.epub", 0.70f, 1));
+        assertTrue(tmp.delete());
+
+        SharedBooks.saveNow(book("/books/b.epub", 0.40f, 2));
+
+        assertEquals(0.70f, savedP("a.epub"), 0.0001);
+        assertEquals(0.40f, savedP("b.epub"), 0.0001);
+    }
+
+    @Test
     public void aResetBookIsNotPutBackByAWaitingWrite() throws Exception {
         SharedBooks.saveNow(book("/books/a.epub", 0.25f, 1));
         SharedBooks.save(book("/books/a.epub", 0.50f, 2));

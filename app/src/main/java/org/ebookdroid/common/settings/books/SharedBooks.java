@@ -446,15 +446,39 @@ public class SharedBooks {
                 batch = new LinkedHashMap<>(pending);
                 pending.clear();
             }
+            boolean ok = false;
             try {
                 final LinkedJSONObject obj = IO.readJsonObject(AppProfile.syncProgress);
                 for (Map.Entry<String, LinkedJSONObject> entry : batch.entrySet()) {
                     obj.put(entry.getKey(), entry.getValue());
                 }
-                IO.writeObjSync(AppProfile.syncProgress, obj);
-                LOG.d("SharedBooks-flush", batch.keySet());
+                ok = IO.writeObjSync(AppProfile.syncProgress, obj);
+                LOG.d("SharedBooks-flush", ok ? "written" : "failed", batch.keySet());
             } catch (Exception e) {
                 LOG.e(e);
+            }
+            if (!ok) {
+                keepForTheNextWrite(batch);
+            }
+        }
+    }
+
+    /**
+     * A write that failed - storage full, the file or its folder not writable for a moment -
+     * left the old positions on disk, while each book's content was already marked written. A
+     * save of the same page again was then skipped as unchanged, and the old position stayed
+     * for good: back to it after a restart, and on every other device. The records go back to
+     * wait for the next write, and the books are no longer taken as written.
+     */
+    private static void keepForTheNextWrite(Map<String, LinkedJSONObject> batch) {
+        synchronized (pending) {
+            for (Map.Entry<String, LinkedJSONObject> entry : batch.entrySet()) {
+                // A save since then has a newer record of the book waiting, and it marked that
+                // one as written itself
+                if (!pending.containsKey(entry.getKey())) {
+                    pending.put(entry.getKey(), entry.getValue());
+                    written.remove(entry.getKey());
+                }
             }
         }
     }
