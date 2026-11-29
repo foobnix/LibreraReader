@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">Прымяніце новыя налады</string>
    <string name="block_page_movement_horizontally">Заблакіравана: перацягванне старонак адключана</string>
    <string name="there_are_no_email_applications_installed_">Паштовы кліент не ўсталяваны</string>
+   <string name="saf_book_open_failed">Не ўдалося адкрыць «%1$s». Паспрабуйце адкрыць файл праз свой сэрвіс захоўвання даных.</string>
    <string name="file_not_found">Файл не знойдзены</string>
    <string name="you_need_grant_permission5">Праграме патрабуецца ваш дазвол, каб знайсці і паказаць усе вашы кнігі.</string>
    <string name="allow">Дазволіць</string>

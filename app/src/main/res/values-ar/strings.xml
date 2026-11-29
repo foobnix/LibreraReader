@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">تحتاج إلى تطبيق الإعدادات الجديدة</string>
    <string name="block_page_movement_horizontally">كتلة حركة الصفحة أفقيا</string>
    <string name="there_are_no_email_applications_installed_">تطبيق البريد الإلكتروني غير مثبتة.</string>
+   <string name="saf_book_open_failed">تعذّر فتح «%1$s». جرّب فتح الملف من خلال خدمة التخزين التي تستخدمها.</string>
    <string name="file_not_found">لم يتم العثور على الملف</string>
    <string name="you_need_grant_permission5">يحتاج التطبيق إلى إذنك للعثور على جميع كتبك وعرضها.</string>
    <string name="allow">السماح</string>

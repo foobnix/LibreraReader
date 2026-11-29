@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">आपको नई सेटिंग लागू करने की आवश्यकता है</string>
    <string name="block_page_movement_horizontally">ब्लॉक पृष्ठ आंदोलन क्षैतिज रूप से</string>
    <string name="there_are_no_email_applications_installed_">ईमेल आवेदन स्थापित नहीं।</string>
+   <string name="saf_book_open_failed">“%1$s” नहीं खोला जा सका। फ़ाइल को अपनी स्टोरेज सेवा से खोलकर देखें।</string>
    <string name="file_not_found">फाइल नहीं मिली</string>
    <string name="you_need_grant_permission5">इस ऐप को आपकी सभी पुस्तकों को खोजने और प्रदर्शित करने के लिए आपकी अनुमति की आवश्यकता है।</string>
    <string name="allow">अनुमति दें</string>

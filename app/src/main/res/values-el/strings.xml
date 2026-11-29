@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">Εφαρμόστε τις νέες ρυθμίσεις σας</string>
    <string name="block_page_movement_horizontally">Κλειδωμένο: η μεταφορά σελίδων είναι απενεργοποιημένη</string>
    <string name="there_are_no_email_applications_installed_">Δεν έχει εγκατασταθεί πελάτης email</string>
+   <string name="saf_book_open_failed">Δεν ήταν δυνατό το άνοιγμα του «%1$s». Δοκιμάστε να ανοίξετε το αρχείο μέσα από την υπηρεσία αποθήκευσης που χρησιμοποιείτε.</string>
    <string name="file_not_found">Το αρχείο δε βρέθηκε</string>
    <string name="you_need_grant_permission5">Η εφαρμογή χρειάζεται την άδειά σας για να βρει και να εμφανίσει όλα τα βιβλία σας.</string>
    <string name="allow">Να επιτρέπεται</string>

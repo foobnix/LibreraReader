@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">Você quer aplicar as novas configurações?</string>
    <string name="block_page_movement_horizontally">Não é permitido deslizar horizontalmente</string>
    <string name="there_are_no_email_applications_installed_">Nenhum app de e-mail está instalado.</string>
+   <string name="saf_book_open_failed">Não foi possível abrir “%1$s”. Tente abrir o arquivo pelo seu serviço de armazenamento.</string>
    <string name="file_not_found">Arquivo não encontrado</string>
    <string name="you_need_grant_permission5">O aplicativo precisa da sua permissão para encontrar e exibir todos os seus livros.</string>
    <string name="allow">Permitir</string>

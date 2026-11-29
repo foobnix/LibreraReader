@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">Вам потрібно застосувати нові налаштування</string>
    <string name="block_page_movement_horizontally">Блокувати зсування сторінки</string>
    <string name="there_are_no_email_applications_installed_">Застосунок для роботи з E-mail не встановлено</string>
+   <string name="saf_book_open_failed">Не вдалося відкрити «%1$s». Спробуйте відкрити файл через свій сервіс зберігання даних.</string>
    <string name="file_not_found">Файл не знайдено</string>
    <string name="you_need_grant_permission5">Додатку потрібен ваш дозвіл, щоб знайти та відобразити всі ваші книги.</string>
    <string name="allow">Дозволити</string>

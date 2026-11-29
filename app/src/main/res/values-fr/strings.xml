@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">Vous devez appliquer les nouveaux paramètres</string>
    <string name="block_page_movement_horizontally">Bloquer le mouvement horizontal de la page</string>
    <string name="there_are_no_email_applications_installed_">Application email non installée.</string>
+   <string name="saf_book_open_failed">Impossible d’ouvrir « %1$s ». Essayez d’ouvrir le fichier depuis votre service de stockage.</string>
    <string name="file_not_found">Fichier non trouvé</string>
    <string name="you_need_grant_permission5">L\'application a besoin de votre autorisation pour trouver et afficher tous vos livres.</string>
    <string name="allow">Autoriser</string>

@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">شما باید تنظیمات جدید را اعمال کنید</string>
    <string name="block_page_movement_horizontally">مسدود کردن صفحه حرکت به صورت افقی</string>
    <string name="there_are_no_email_applications_installed_">نرم افزار ایمیل نصب نشده است.</string>
+   <string name="saf_book_open_failed">باز کردن «%1$s» ممکن نشد. سعی کنید فایل را از طریق سرویس ذخیره‌سازی خود باز کنید.</string>
    <string name="file_not_found">فایل یافت نشد</string>
    <string name="you_need_grant_permission5">این برنامه برای پیدا کردن و نمایش همه کتاب‌هایتان به اجازه شما نیاز دارد.</string>
    <string name="allow">اجازه</string>

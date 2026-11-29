@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">Unahitaji kutumia mipangilio mipya</string>
    <string name="block_page_movement_horizontally">Zima harakati za ukurasa kwa usawa</string>
    <string name="there_are_no_email_applications_installed_">Barua pepe maombi si imewekwa.</string>
+   <string name="saf_book_open_failed">Imeshindikana kufungua “%1$s”. Jaribu kufungua faili kupitia huduma yako ya kuhifadhi faili.</string>
    <string name="file_not_found">Faili halijapatikana</string>
    <string name="you_need_grant_permission5">Programu inahitaji ruhusa yako ili kupata na kuonyesha vitabu vyako vyote.</string>
    <string name="allow">Ruhusu</string>

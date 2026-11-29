@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">Jums reikia taikyti naujus nustatymus</string>
    <string name="block_page_movement_horizontally">Blokuoti puslapio judėjimą horizontaliai</string>
    <string name="there_are_no_email_applications_installed_">Elektroninio pašto programa neįdiegta</string>
+   <string name="saf_book_open_failed">Nepavyko atverti „%1$s“. Pabandykite atverti failą per savo duomenų saugojimo paslaugą.</string>
    <string name="file_not_found">Failas nerastas</string>
    <string name="you_need_grant_permission5">Programai reikia jūsų leidimo, kad ji galėtų rasti ir rodyti visas jūsų knygas.</string>
    <string name="allow">Leisti</string>

@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">உங்கள் புதிய அமைப்புகளைப் பயன்படுத்தவும்</string>
    <string name="block_page_movement_horizontally">பூட்டப்பட்டது: பக்க-இழுத்தல் முடக்கப்பட்டுள்ளது</string>
    <string name="there_are_no_email_applications_installed_">மின்னஞ்சல் கிளையன்ட் எதுவும் நிறுவப்படவில்லை</string>
+   <string name="saf_book_open_failed">“%1$s” என்பதைத் திறக்க முடியவில்லை. நீங்கள் பயன்படுத்தும் சேமிப்பகச் சேவை வழியாகக் கோப்பைத் திறந்து பாருங்கள்.</string>
    <string name="file_not_found">கோப்பு கிடைக்கவில்லை</string>
    <string name="you_need_grant_permission5">உங்கள் புத்தகங்கள் அனைத்தையும் கண்டறிந்து காண்பிக்க, இந்தச் செயலிக்கு உங்கள் அனுமதி தேவை.</string>
    <string name="allow">அனுமதி</string>
