@@ -361,7 +361,6 @@ public class SearchAllBooksWorker extends MessageWorker {
             sendFinishMessage();
 
             SharedBooks.updateProgress(itemsMeta, true, -1);
-            AppDB.get().updateAll(itemsMeta);
 
 
             itemsMeta.clear();

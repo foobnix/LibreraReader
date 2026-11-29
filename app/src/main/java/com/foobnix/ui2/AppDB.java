@@ -353,6 +353,28 @@ public class AppDB {
         return fileMetaDao.load(path);
     }
 
+    /** A refresh owns the progress columns. Other fields may have been edited since the list was loaded. */
+    public static FileMeta refreshReadingProgress(FileMetaDao dao, String path, Float previous,
+                                                 float progress, Long previousTime, long time, boolean updateTime) {
+        if (dao == null) return null;
+        if (updateTime) {
+            // A newer sync record can advance a timestamp changed since the scan began.
+            dao.getDatabase().execSQL("UPDATE FILE_META SET IS_RECENT_PROGRESS=?, IS_RECENT_TIME=? "
+                            + "WHERE PATH=? AND IS_RECENT_PROGRESS IS ? "
+                            + "AND (IS_RECENT_TIME IS ? OR IS_RECENT_TIME IS NULL OR IS_RECENT_TIME < ?)",
+                    new Object[]{progress, time, path, previous, previousTime, time});
+        } else {
+            dao.getDatabase().execSQL("UPDATE FILE_META SET IS_RECENT_PROGRESS=? "
+                            + "WHERE PATH=? AND IS_RECENT_PROGRESS IS ?",
+                    new Object[]{progress, path, previous});
+        }
+        // Raw SQL bypasses greenDAO's identity cache. Reload only this book.
+        FileMeta cached = dao.load(path);
+        if (cached == null) return null;
+        dao.detach(cached);
+        return dao.load(path);
+    }
+
     public FileMeta getOrCreate(String path) {
         if (fileMetaDao == null) {
             FileMeta fileMeta = new FileMeta(path);

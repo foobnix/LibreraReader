@@ -5,6 +5,7 @@ import com.foobnix.android.utils.LOG;
 import com.foobnix.android.utils.Objects;
 import com.foobnix.android.utils.TxtUtils;
 import com.foobnix.dao2.FileMeta;
+import com.foobnix.dao2.FileMetaDao;
 import com.foobnix.model.AppBook;
 import com.foobnix.model.AppProfile;
 import com.foobnix.pdf.info.ExtUtils;
@@ -40,7 +41,8 @@ public class SharedBooks {
 
         // Only the books whose bar has actually moved are written back: the whole shelf was
         // being rewritten row by row on every refresh, for a handful of changes at most.
-        final List<FileMeta> changed = new ArrayList<>();
+        final List<Runnable> changed = new ArrayList<>();
+        final FileMetaDao dao = AppDB.get().getDao();
         for (FileMeta meta : list) {
             try {
                 // Just read from every file: a book with no record in them is not looked for
@@ -52,18 +54,28 @@ public class SharedBooks {
                 }
                 final Float was = meta.getIsRecentProgress();
                 final Long wasTime = meta.getIsRecentTime();
-                meta.setIsRecentProgress(book.p);
-                if (updateTime) {
-                    meta.setIsRecentTime(book.t);
-                }
-                if (was == null || was != book.p || (updateTime && (wasTime == null || wasTime != book.t))) {
-                    changed.add(meta);
+                final float progress = book.p;
+                final long time = book.t;
+                if (was == null || was != progress || (updateTime && (wasTime == null || wasTime != time))) {
+                    changed.add(() -> {
+                        FileMeta current = AppDB.refreshReadingProgress(dao, meta.getPath(), was,
+                                progress, wasTime, time, updateTime);
+                        // Some lists also contain books that have no library row yet.
+                        meta.setIsRecentProgress(current == null ? Float.valueOf(progress) : current.getIsRecentProgress());
+                        if (updateTime) {
+                            meta.setIsRecentTime(current == null ? Long.valueOf(time) : current.getIsRecentTime());
+                        }
+                    });
                 }
             } catch (Exception e) {
                 LOG.e(e);
             }
         }
-        AppDB.get().updateAll(changed);
+        if (!changed.isEmpty()) {
+            Runnable publish = () -> changed.forEach(Runnable::run);
+            if (dao == null) publish.run();
+            else dao.getSession().runInTx(publish);
+        }
         long b = System.currentTimeMillis() - a;
         LOG.d("updateProgress-time:", list.size(), changed.size(), b / 1000.0);
     }
