@@ -149,7 +149,8 @@ public class SearchAllBooksWorker extends MessageWorker {
             // read yet, and Tags2.migration() failed on its null folders
             AppProfile.init(getApplicationContext());
             Tags2.migration();
-            itemsMeta = new LinkedList<FileMeta>();
+            final ListedBooks listed = new ListedBooks(AppDB.get().getAllPaths(), AppData.get().getAllExcluded());
+            itemsMeta = listed;
 
             if (isResume) {
                 for (FileMeta m : AppDB.get().getAll()) {
@@ -194,6 +195,7 @@ public class SearchAllBooksWorker extends MessageWorker {
 
             handler.post(timer);
             LOG.d("SearchAllBooksWorker","searchPaths-all", 3, BookCSS.get().searchPathsJson);
+            listed.walking = true;
             for (final String path : AppProfile.libraryFolders()) {
                 if (path == null) {
                     continue;
@@ -218,6 +220,7 @@ public class SearchAllBooksWorker extends MessageWorker {
                     }
                 }
             }
+            listed.walking = false;
             if (itemsMeta.isEmpty() && unlisted.isEmpty()) {
                 File downloadsDir = AppSP.get().getTempDownloadBooks(getApplicationContext());
                 downloadsDir.mkdirs();
@@ -275,6 +278,7 @@ public class SearchAllBooksWorker extends MessageWorker {
             itemsMeta.addAll(AppData.get().getAllFavoriteFolders());
 
 
+            boolean replaced = false;
             if (isResume) {
                 // A book the stopped run read, and that has not changed since, is not read again
                 int kept = 0;
@@ -311,7 +315,9 @@ public class SearchAllBooksWorker extends MessageWorker {
                 LOG.d("SearchAllBooksWorker", "resume kept", kept, "of", itemsMeta.size(), "gone", inLibrary.size());
                 inLibrary.clear();
             } else if (unlisted.isEmpty()) {
-                AppDB.get().deleteAllData();
+                // In one go: the library screen, refreshed as the scan goes, never finds it empty
+                AppDB.get().replaceAll(itemsMeta);
+                replaced = true;
             } else {
                 final Set<String> gone = new java.util.HashSet<>();
                 for (FileMeta m : AppDB.get().getAll()) {
@@ -322,7 +328,9 @@ public class SearchAllBooksWorker extends MessageWorker {
                 LOG.d("SearchAllBooksWorker", "kept the books of", unlisted);
             }
 
-            AppDB.get().saveAll(itemsMeta);
+            if (!replaced) {
+                AppDB.get().saveAll(itemsMeta);
+            }
 
             handler.removeCallbacks(timer);
 
@@ -405,6 +413,80 @@ public class SearchAllBooksWorker extends MessageWorker {
         return true;
 
 
+    }
+
+    /**
+     * The books the walk finds, put into the library as they are found, so the library screen
+     * shows them while the walk goes on rather than once every folder is listed: a big library,
+     * or a walk the system stops and starts again, left it empty for a minute or more. Only books
+     * not in the library yet are saved, by their file name; a book already there keeps what was
+     * read of it until the walk is done.
+     */
+    private final class ListedBooks extends LinkedList<FileMeta> {
+        private static final int SAVE_EVERY_BOOKS = 500;
+        private static final long SAVE_EVERY_MS = 1000;
+        /** Paths in the library, with the ones saved by this walk */
+        private final Set<String> known;
+        private final List<SimpleMeta> excluded;
+        /** Set while the folders are walked: books added after it, the favourites, are not saved here */
+        volatile boolean walking;
+        /** How many of the found books were looked at */
+        private int looked;
+        private long savedAt = System.currentTimeMillis();
+
+        ListedBooks(Set<String> known, List<SimpleMeta> excluded) {
+            this.known = known;
+            this.excluded = excluded;
+        }
+
+        @Override public boolean add(FileMeta meta) {
+            final boolean added = super.add(meta);
+            saveIfDue();
+            return added;
+        }
+
+        @Override public boolean addAll(java.util.Collection<? extends FileMeta> metas) {
+            final boolean added = super.addAll(metas);
+            saveIfDue();
+            return added;
+        }
+
+        private void saveIfDue() {
+            if (!walking) {
+                return;
+            }
+            final int fresh = size() - looked;
+            if (fresh >= SAVE_EVERY_BOOKS || (fresh > 0 && System.currentTimeMillis() - savedAt >= SAVE_EVERY_MS)) {
+                save();
+            }
+        }
+
+        private void save() {
+            final List<FileMeta> batch = new ArrayList<>();
+            for (ListIterator<FileMeta> it = listIterator(looked); it.hasNext(); ) {
+                final FileMeta meta = it.next();
+                final String path = meta.getPath();
+                if (path == null || !known.add(path)) {
+                    continue;
+                }
+                // A book on added storage has its name, size and date from the walk already
+                if (!ExtUtils.isExteralSD(path)) {
+                    FileMetaCore.get().upadteBasicMeta(meta, new File(path));
+                }
+                meta.setIsSearchBook(excluded == null || !excluded.contains(SimpleMeta.SyncSimpleMeta(path)));
+                batch.add(meta);
+            }
+            looked = size();
+            savedAt = System.currentTimeMillis();
+            if (!batch.isEmpty()) {
+                try {
+                    AppDB.get().saveAll(batch);
+                    sendBooksSaved();
+                } catch (Exception e) {
+                    LOG.e(e);
+                }
+            }
+        }
     }
 
     /** Native readers one at a time, as before the scan read in more than one thread. */
@@ -496,6 +578,7 @@ public class SearchAllBooksWorker extends MessageWorker {
                     AppDB.get().updateAll(unsaved);
                     unsaved.clear();
                     savedAt = now;
+                    sendBooksSaved();
                 }
             }
             AppDB.get().updateAll(unsaved);

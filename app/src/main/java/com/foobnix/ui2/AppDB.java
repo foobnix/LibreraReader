@@ -196,6 +196,37 @@ public class AppDB {
         }
     }
 
+    /** Every book's path, without reading the rows. */
+    public java.util.Set<String> getAllPaths() {
+        final java.util.Set<String> paths = new java.util.HashSet<>();
+        if (daoSession == null) {
+            return paths;
+        }
+        try (Cursor c = daoSession.getDatabase().rawQuery(
+                "SELECT " + FileMetaDao.Properties.Path.columnName + " FROM " + FileMetaDao.TABLENAME, null)) {
+            while (c.moveToNext()) {
+                paths.add(c.getString(0));
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return paths;
+    }
+
+    /**
+     * Puts these books in place of every book, in one transaction: the library screen, refreshed
+     * while a scan goes on, never reads it empty in between.
+     */
+    public void replaceAll(final List<FileMeta> list) {
+        if (fileMetaDao == null) {
+            return;
+        }
+        daoSession.runInTx(() -> {
+            fileMetaDao.deleteAll();
+            fileMetaDao.insertOrReplaceInTx(list, true);
+        });
+    }
+
     public List<FileMeta> deleteAllSafe() {
         try {
             List<FileMeta> list = fileMetaDao.queryBuilder().whereOr(FileMetaDao.Properties.Tag.isNotNull(), FileMetaDao.Properties.IsStar.eq(1), FileMetaDao.Properties.IsRecent.eq(1)).list();

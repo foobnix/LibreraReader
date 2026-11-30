@@ -777,18 +777,39 @@ public abstract class UIFragment<T> extends Fragment {
     }
 
     public void populate() {
+        populate(false);
+    }
+
+    /**
+     * Reads the list again without the progress bar: for a list refreshed while it is shown, as
+     * the library is while a scan saves books into it.
+     */
+    public void populateQuietly() {
+        populate(true);
+    }
+
+    /** Asked for while the list was being read: it is read once more when that is done */
+    private volatile boolean populateAgain;
+    private volatile boolean populateAgainQuietly = true;
+
+    private void populate(final boolean quietly) {
         if (inProgress) {
+            // Not dropped: what was read may already be out of date - the last books of a scan
             LOG.d("IN_PROGRESS");
+            populateAgainQuietly = populateAgainQuietly && quietly;
+            populateAgain = true;
             return;
         }
+        inProgress = true;
 
         final Runnable target = () -> {
 
             if (getActivity() == null) {
+                inProgress = false;
                 return;
             }
 
-            getActivity().runOnUiThread(new Runnable() {
+            if (!quietly) getActivity().runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
                     if (MyProgressBar != null) {
@@ -805,7 +826,6 @@ public abstract class UIFragment<T> extends Fragment {
 
             final List<T> result;
             try {
-                inProgress = true;
                 result = prepareDataInBackgroundSync();
             } finally {
                 inProgress = false;
@@ -828,12 +848,23 @@ public abstract class UIFragment<T> extends Fragment {
                         } catch (Exception e) {
                             LOG.e(e);
                         }
+                        if (populateAgain) {
+                            final boolean again = populateAgainQuietly;
+                            populateAgain = false;
+                            populateAgainQuietly = true;
+                            populate(again);
+                        }
                     }
 
                 }
             });
         };
-        AppsConfig.executorService.submit(target);
+        try {
+            AppsConfig.executorService.submit(target);
+        } catch (RuntimeException e) {
+            inProgress = false;
+            throw e;
+        }
     }
 
     /** Width of one grid column in dp, 0 when the list is not a grid. */
