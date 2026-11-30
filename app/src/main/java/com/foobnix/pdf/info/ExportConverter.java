@@ -10,7 +10,7 @@ import com.foobnix.model.AppBookmark;
 import com.foobnix.model.AppData;
 import com.foobnix.model.AppProfile;
 import com.foobnix.model.SimpleMeta;
-import com.foobnix.model.TagData;
+import com.foobnix.model.Tags2;
 import com.foobnix.sys.ImageExtractor;
 
 import net.lingala.zip4j.ZipFile;
@@ -73,15 +73,8 @@ public class ExportConverter {
             AppData.get().addFavorite(new SimpleMeta(folders.getString(i), i));
         }
 
-        JSONArray tags = obj.getJSONArray("TAGS");
-        for (int i = 0; i < tags.length(); i++) {
-            LinkedJSONObject it = tags.getJSONObject(i);
-            String path = it.getString("path");
-            String tag = it.getString("tag");
-            //TagData.saveTags(path, tag);
-        }
-
-        TagData.restoreTags();
+        Tags2.importLegacyTags(obj.optJSONArray("TAGS"));
+        Tags2.updateTagsDB();
 
         LinkedJSONObject books = obj.getJSONObject("BOOKS");
         Iterator<String> keys = books.keys();
