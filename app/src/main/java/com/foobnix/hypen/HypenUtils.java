@@ -33,8 +33,9 @@ public class HypenUtils {
      * Raised whenever the hyphenation patterns change: it is part of the name of every converted
      * book, so a book hyphenated with the old patterns is converted again.
      * 2: the hyph-utf8 patterns of 2026, Russian breaks off "не".
+     * 3: words keep their combining marks, so Indic scripts are hyphenated.
      */
-    public static final int PATTERNS_VERSION = 2;
+    public static final int PATTERNS_VERSION = 3;
     public static Map<String, String> cache = new HashMap<>();
     static boolean ignore = false;
     static boolean ignore1 = false;
@@ -277,19 +278,7 @@ public class HypenUtils {
      * languages were never hyphenated. Decomposed Latin (e + U+0301) stays one word as well.
      */
     static boolean isWordChar(char ch) {
-        return Character.isLetter(ch) || isMarkOrJoiner(ch);
-    }
-
-    /** A char that belongs to the one before it: no break may come before it. */
-    static boolean isMarkOrJoiner(char ch) {
-        switch (Character.getType(ch)) {
-            case Character.NON_SPACING_MARK:
-            case Character.COMBINING_SPACING_MARK:
-            case Character.ENCLOSING_MARK:
-                return true;
-            default:
-                return ch == '\u200C' || ch == '\u200D';
-        }
+        return Character.isLetter(ch) || DefaultHyphenator.isMarkOrJoiner(ch);
     }
 
     public static void tokenize(String in, TokensListener listener) {

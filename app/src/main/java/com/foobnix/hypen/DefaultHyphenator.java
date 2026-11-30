@@ -212,8 +212,26 @@ public class DefaultHyphenator {
         return values;
     }
 
-    private boolean breaksAt(byte[] values, int i, int paddedLength) {
-        return i > leftMin && i < paddedLength - rightMin && (values[i] & 1) != 0;
+    /** A char that belongs to the one before it: a combining mark, or a joiner. */
+    static boolean isMarkOrJoiner(char ch) {
+        switch (Character.getType(ch)) {
+            case Character.NON_SPACING_MARK:
+            case Character.COMBINING_SPACING_MARK:
+            case Character.ENCLOSING_MARK:
+                return true;
+            default:
+                return ch == '\u200C' || ch == '\u200D';
+        }
+    }
+
+    /**
+     * Whether a word may break before padded char i. Never before a mark or a joiner: the patterns
+     * of Indic scripts do not ask for that, and a Latin pattern meeting decomposed text (e + U+0301)
+     * must not part the accent from its letter.
+     */
+    private boolean breaksAt(String padded, byte[] values, int i) {
+        return i > leftMin && i < padded.length() - rightMin && (values[i] & 1) != 0
+                && !isMarkOrJoiner(padded.charAt(i));
     }
 
     public List<String> hyphenate(String word) {
@@ -227,7 +245,7 @@ public class DefaultHyphenator {
         final byte[] values = values(padded);
         int start = 1;
         for (int i = 1; i < length - 1; i++) {
-            if (breaksAt(values, i, length)) {
+            if (breaksAt(padded, values, i)) {
                 result.add(padded.substring(start, i));
                 start = i;
             }
@@ -248,7 +266,7 @@ public class DefaultHyphenator {
         final byte[] values = values(padded);
         int start = 1;
         for (int i = 1; i < length - 1; i++) {
-            if (breaksAt(values, i, length)) {
+            if (breaksAt(padded, values, i)) {
                 result.append(padded, start, i);
                 result.append(shy);
                 start = i;
