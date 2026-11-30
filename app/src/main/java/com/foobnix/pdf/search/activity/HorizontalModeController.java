@@ -199,7 +199,7 @@ public abstract class HorizontalModeController extends DocumentController {
             currentPage = getBookmarkPage(percent, activity.getIntent().getStringExtra(EXTRA_BOOKMARK_TEXT),
                                           activity.getIntent().getStringExtra(EXTRA_BOOKMARK_PAGE_TEXT)) - 1;
         } else if (pagesCount > 0) {
-            currentPage = findBookmarkPage(bs.getCurrentPage(getPageCount()).viewIndex + 1, null, bs.pt, bs.cfi) - 1;
+            currentPage = getSavedPage(bs) - 1;
         }
         if (openOnPage1(activity)) {
             currentPage = 0;

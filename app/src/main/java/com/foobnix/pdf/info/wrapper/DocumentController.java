@@ -1330,6 +1330,15 @@ public abstract class DocumentController {
     }
 
     /**
+     * The page, counted from 1, a saved reading position is on: the page its percentage points
+     * at, corrected by its place or page text. Opening the book and coming back to it both ask
+     * this, so the two land on the same page.
+     */
+    public int getSavedPage(AppBook bs) {
+        return findBookmarkPage(bs.getCurrentPage(getPageCount()).viewIndex + 1, null, bs.pt, bs.cfi);
+    }
+
+    /**
      * Goes to a bookmark. foliate-js finds a place by asking the WebView, which answers on the main
      * thread and refuses to be waited for there: asked from there it gives nothing, and the bookmark
      * lands wherever its percentage does in today's layout.
@@ -1609,16 +1618,36 @@ public abstract class DocumentController {
 
         try {
             if (getPageCount() != 0) {
-                AppBook bs = SettingsManager.refreshBookSettings(getCurrentBook().getPath());
-                int page = bs.getCurrentPage(getPageCount()).viewIndex + 1;
+                final AppBook held = SettingsManager.getBookSettings();
+                final AppBook bs = SettingsManager.refreshBookSettings(getCurrentBook().getPath());
                 // Both pages counted from 1. The book mode's getCurentPage() counts from 0, so it
                 // never equalled the saved page, and every return to the front searched the
                 // page text and turned the page, on the main thread, even with nothing to do.
-                if (getCurentPageFirst1() != page) {
-                    page = findBookmarkPage(page, null, bs.pt, bs.cfi);
-                    if (getCurentPageFirst1() != page) {
-                        onGoToPage(page);
-                    }
+                final int onScreen = getCurentPageFirst1();
+                final int estimated = bs.getCurrentPage(getPageCount()).viewIndex + 1;
+                // A position from elsewhere - another device, another layout - can point its
+                // percentage at the page already open while its text is on the page next to it:
+                // a changed record is looked up even then, as opening the book would
+                if (onScreen != estimated || !AppBook.samePlace(held, bs)) {
+                    // Off the main thread, as on opening: foliate answers nothing on it, and
+                    // MuPDF searches only ten pages around the percentage there
+                    AppsConfig.executorService.execute(() -> {
+                        final CodecDocument doc = getCodecDocument();
+                        if (doc == null || doc.isRecycled()) {
+                            return;
+                        }
+                        final int page = getSavedPage(bs);
+                        activity.runOnUiThread(() -> {
+                            // the page was turned meanwhile (read aloud, by hand): that one stays
+                            if (activity.isFinishing() || getCurentPageFirst1() != onScreen) {
+                                return;
+                            }
+                            if (page != onScreen) {
+                                LOG.d("onResume page", onScreen, "->", page);
+                                onGoToPage(page);
+                            }
+                        });
+                    });
                 }
             }
         } catch (Exception e) {
