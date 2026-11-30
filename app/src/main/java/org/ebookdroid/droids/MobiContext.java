@@ -1,6 +1,7 @@
 package org.ebookdroid.droids;
 
 import com.foobnix.android.utils.LOG;
+import com.foobnix.hypen.HypenUtils;
 import com.foobnix.ext.CacheZipUtils;
 import com.foobnix.ext.EpubExtractor;
 import com.foobnix.ext.FooterNote;
@@ -28,7 +29,7 @@ public class MobiContext extends PdfContext {
 
     @Override
     public File getCacheFileName(String fileName) {
-        originalHashCode = (fileName + BookCSS.get().isAutoHypens + AppSP.get().hypenLang + BookCSS.get().isEnableBBCode).hashCode();
+        originalHashCode = (fileName + BookCSS.get().isAutoHypens + AppSP.get().hypenLang + HypenUtils.PATTERNS_VERSION + BookCSS.get().isEnableBBCode).hashCode();
         cacheFile = new File(CacheZipUtils.CACHE_BOOK_DIR, originalHashCode + "" + originalHashCode + ".epub");
         return cacheFile;
     }

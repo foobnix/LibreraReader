@@ -1,10 +1,11 @@
 package com.foobnix.hypen;
 
+import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.TreeMap;
+
 
 /*
  * Copyright 2015 Mathew Kurian
@@ -50,127 +51,189 @@ import java.util.Map;
 
 public class DefaultHyphenator {
 
-    public HyphenPattern pattern;
-    boolean isErrorPattern = false;
-    private TrieNode trie;
-    private int leftMin;
-    private int rightMin;
+    public final HyphenPattern pattern;
+    private final boolean isErrorPattern;
+    private final int leftMin;
+    private final int rightMin;
 
+    /*
+     * The patterns as a trie, flattened into arrays: German alone has some 37 000 patterns and
+     * 58 000 trie nodes, which as objects with a map each would take ten MB or so. Node 0 is the
+     * root; the children of node n are the nodes childStart[n] .. childEnd[n] - 1, sorted by their
+     * key, so a child is found by binary search. points[n] holds the break values of the pattern
+     * ending at node n, null if none ends there.
+     */
+    private char[] key;
+    private int[] childStart;
+    private int[] childEnd;
+    private byte[][] points;
+
+    /**
+     * @throws IllegalStateException when the patterns cannot be read
+     */
     public DefaultHyphenator(HyphenPattern pattern) {
         this.pattern = pattern;
-        isErrorPattern = pattern == HyphenPattern.error;
-        this.trie = this.createTrie(pattern.patternObject);
+        this.isErrorPattern = pattern == HyphenPattern.error;
         this.leftMin = pattern.leftMin;
         this.rightMin = pattern.rightMin;
+        List<String> patterns = Collections.emptyList();
+        if (!isErrorPattern) {
+            try {
+                patterns = pattern.patterns();
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        build(patterns);
     }
 
-    private TrieNode createTrie(Map<Integer, String> patternObject) {
+    /** A trie node while the trie is being built. */
+    private static final class Building {
+        final char key;
+        TreeMap<Character, Building> kids;
+        byte[] points;
 
-        if (isErrorPattern) {
-            return null;
+        Building(char key) {
+            this.key = key;
+        }
+    }
+
+    private void build(List<String> patterns) {
+        final Building root = new Building('\0');
+        for (String p : patterns) {
+            int letters = 0;
+            for (int c = 0; c < p.length(); c++) {
+                if (!isDigit(p.charAt(c))) {
+                    letters++;
+                }
+            }
+            final byte[] values = new byte[letters + 1];
+            Building node = root;
+            int at = 0;
+            for (int c = 0; c < p.length(); c++) {
+                char ch = p.charAt(c);
+                if (isDigit(ch)) {
+                    values[at] = (byte) (ch - '0');
+                    continue;
+                }
+                // TeX marks a word's edge with '.', the word is padded with '_' here
+                if (ch == '.') {
+                    ch = '_';
+                }
+                if (node.kids == null) {
+                    node.kids = new TreeMap<>();
+                }
+                Building next = node.kids.get(ch);
+                if (next == null) {
+                    next = new Building(ch);
+                    node.kids.put(ch, next);
+                }
+                node = next;
+                at++;
+            }
+            node.points = values;
         }
 
-        TrieNode t, tree = new TrieNode();
+        final List<Building> order = new ArrayList<>();
+        order.add(root);
+        final List<int[]> ranges = new ArrayList<>();
+        for (int n = 0; n < order.size(); n++) {
+            final Building b = order.get(n);
+            final int start = order.size();
+            if (b.kids != null) {
+                order.addAll(b.kids.values());
+            }
+            ranges.add(new int[]{start, order.size()});
+        }
+        final int size = order.size();
+        key = new char[size];
+        childStart = new int[size];
+        childEnd = new int[size];
+        points = new byte[size][];
+        for (int n = 0; n < size; n++) {
+            final Building b = order.get(n);
+            key[n] = b.key;
+            childStart[n] = ranges.get(n)[0];
+            childEnd[n] = ranges.get(n)[1];
+            points[n] = b.points;
+        }
+    }
 
-        for (Map.Entry<Integer, String> entry : patternObject.entrySet()) {
-            int key = entry.getKey();
-            String value = entry.getValue();
+    private static boolean isDigit(char ch) {
+        return ch >= '0' && ch <= '9';
+    }
 
-            int numPatterns = value.length() / key;
-            for (int i = 0; i < numPatterns; i++) {
-                String pattern = value.substring(i * key, (i + 1) * key);
-                t = tree;
+    private int child(int node, char ch) {
+        int lo = childStart[node];
+        int hi = childEnd[node] - 1;
+        while (lo <= hi) {
+            final int mid = (lo + hi) >>> 1;
+            final char k = key[mid];
+            if (k < ch) {
+                lo = mid + 1;
+            } else if (k > ch) {
+                hi = mid - 1;
+            } else {
+                return mid;
+            }
+        }
+        return -1;
+    }
 
-                for (int c = 0; c < pattern.length(); c++) {
-                    char chr = pattern.charAt(c);
-                    if (Character.isDigit(chr)) {
-                        continue;
-                    }
-                    int codePoint = pattern.codePointAt(c);
-                    if (t.codePoint.get(codePoint) == null) {
-                        t.codePoint.put(codePoint, new TrieNode());
-                    }
-                    t = t.codePoint.get(codePoint);
+    /**
+     * The break values of {@code "_" + word + "_"}: a break may go before padded character i when
+     * values[i] is odd.
+     */
+    private byte[] values(String padded) {
+        final int length = padded.length();
+        // Lower-cased one char at a time: String.toLowerCase may change the length (U+0130)
+        final char[] lower = new char[length];
+        for (int i = 0; i < length; i++) {
+            lower[i] = Character.toLowerCase(padded.charAt(i));
+        }
+        final byte[] values = new byte[length + 1];
+        for (int i = 0; i < length; i++) {
+            int node = 0;
+            for (int j = i; j < length; j++) {
+                node = child(node, lower[j]);
+                if (node < 0) {
+                    break;
                 }
-
-                List<Integer> list = new ArrayList<Integer>();
-                int digitStart = -1;
-                for (int p = 0; p < pattern.length(); p++) {
-                    if (Character.isDigit(pattern.charAt(p))) {
-                        if (digitStart < 0) {
-                            digitStart = p;
+                final byte[] p = points[node];
+                if (p != null) {
+                    for (int k = 0; k < p.length; k++) {
+                        if (values[i + k] < p[k]) {
+                            values[i + k] = p[k];
                         }
-                        if (p == pattern.length() - 1) {
-                            // last number in the pattern
-                            String number = pattern.substring(digitStart, pattern.length());
-                            list.add(Integer.valueOf(number));
-                        }
-                    } else if (digitStart >= 0) {
-                        // we reached the end of the current number
-                        String number = pattern.substring(digitStart, p);
-                        list.add(Integer.valueOf(number));
-                        digitStart = -1;
-                    } else {
-                        list.add(0);
                     }
-                }
-                t.points = new int[list.size()];
-                for (int k = 0; k < list.size(); k++) {
-                    t.points[k] = list.get(k);
                 }
             }
         }
+        return values;
+    }
 
-        return tree;
+    private boolean breaksAt(byte[] values, int i, int paddedLength) {
+        return i > leftMin && i < paddedLength - rightMin && (values[i] & 1) != 0;
     }
 
     public List<String> hyphenate(String word) {
-        List<String> result = new ArrayList<String>();
+        final List<String> result = new ArrayList<>();
         if (isErrorPattern) {
             result.add(word);
             return result;
         }
-
-        word = "_" + word + "_";
-        String lowercase = word.toLowerCase(Locale.US);
-
-        int wordLength = lowercase.length();
-
-        int[] points = new int[wordLength];
-        int[] characterPoints = new int[wordLength];
-        for (int i = 0; i < wordLength; i++) {
-            points[i] = 0;
-            characterPoints[i] = lowercase.codePointAt(i);
-        }
-
-        TrieNode node, trie = this.trie;
-        int[] nodePoints;
-        for (int i = 0; i < wordLength; i++) {
-            node = trie;
-            for (int j = i; j < wordLength; j++) {
-                node = node.codePoint.get(characterPoints[j]);
-                if (node != null) {
-                    nodePoints = node.points;
-                    if (nodePoints != null) {
-                        for (int k = 0, nodePointsLength = nodePoints.length; k < nodePointsLength; k++) {
-                            points[i + k] = Math.max(points[i + k], nodePoints[k]);
-                        }
-                    }
-                } else {
-                    break;
-                }
-            }
-        }
-
+        final String padded = "_" + word + "_";
+        final int length = padded.length();
+        final byte[] values = values(padded);
         int start = 1;
-        for (int i = 1; i < wordLength - 1; i++) {
-            if (i > this.leftMin && i < (wordLength - this.rightMin) && points[i] % 2 > 0) {
-                result.add(word.substring(start, i));
+        for (int i = 1; i < length - 1; i++) {
+            if (breaksAt(values, i, length)) {
+                result.add(padded.substring(start, i));
                 start = i;
             }
         }
-        if (start < word.length() - 1) {
-            result.add(word.substring(start, word.length() - 1));
+        if (start < length - 1) {
+            result.add(padded.substring(start, length - 1));
         }
         return result;
     }
@@ -180,53 +243,24 @@ public class DefaultHyphenator {
             result.append(word);
             return;
         }
-
-        word = "_" + word + "_";
-        String lowercase = word.toLowerCase(Locale.US);
-
-        int wordLength = lowercase.length();
-
-        int[] points = new int[wordLength];
-        int[] characterPoints = new int[wordLength];
-        for (int i = 0; i < wordLength; i++) {
-            points[i] = 0;
-            characterPoints[i] = lowercase.codePointAt(i);
-        }
-
-        TrieNode node, trie = this.trie;
-        int[] nodePoints;
-        for (int i = 0; i < wordLength; i++) {
-            node = trie;
-            for (int j = i; j < wordLength; j++) {
-                node = node.codePoint.get(characterPoints[j]);
-                if (node != null) {
-                    nodePoints = node.points;
-                    if (nodePoints != null) {
-                        for (int k = 0, nodePointsLength = nodePoints.length; k < nodePointsLength; k++) {
-                            points[i + k] = Math.max(points[i + k], nodePoints[k]);
-                        }
-                    }
-                } else {
-                    break;
-                }
-            }
-        }
-
+        final String padded = "_" + word + "_";
+        final int length = padded.length();
+        final byte[] values = values(padded);
         int start = 1;
-        for (int i = 1; i < wordLength - 1; i++) {
-            if (i > this.leftMin && i < (wordLength - this.rightMin) && points[i] % 2 > 0) {
-                result.append(word.substring(start, i));
+        for (int i = 1; i < length - 1; i++) {
+            if (breaksAt(values, i, length)) {
+                result.append(padded, start, i);
                 result.append(shy);
                 start = i;
             }
         }
-        if (start < word.length() - 1) {
-            result.append(word.substring(start, word.length() - 1));
+        if (start < length - 1) {
+            result.append(padded, start, length - 1);
         }
     }
 
     /**
-     * HyphenaPattern.java is an adaptation of Bram Steins hypher.js-Project:
+     * The pattern handling is an adaptation of Bram Steins hypher.js-Project:
      * https://github.com/bramstein/Hypher
      * <p>
      * Code from this project belongs to the following license: Copyright (c) 2011,
@@ -254,8 +288,4 @@ public class DefaultHyphenator {
      * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      */
 
-    private class TrieNode {
-        Map<Integer, TrieNode> codePoint = new HashMap<Integer, TrieNode>();
-        int[] points;
-    }
 }

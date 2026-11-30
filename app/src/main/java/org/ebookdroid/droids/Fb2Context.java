@@ -1,6 +1,7 @@
 package org.ebookdroid.droids;
 
 import com.foobnix.android.utils.LOG;
+import com.foobnix.hypen.HypenUtils;
 import com.foobnix.ext.CacheZipUtils;
 import com.foobnix.ext.Fb2Extractor;
 import com.foobnix.model.AppSP;
@@ -30,6 +31,7 @@ public class Fb2Context extends PdfContext {
                 AppState.get().isShowFooterNotesInText +
                 BookCSS.get().isAutoHypens +
                 AppSP.get().hypenLang +
+                HypenUtils.PATTERNS_VERSION +
                 AppState.get().isBionicMode +
                 AppState.get().enableImageScale +
                 AppSP.get().isDouble +

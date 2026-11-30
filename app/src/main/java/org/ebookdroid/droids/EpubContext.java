@@ -1,6 +1,7 @@
 package org.ebookdroid.droids;
 
 import com.foobnix.android.utils.LOG;
+import com.foobnix.hypen.HypenUtils;
 import com.foobnix.ext.CacheZipUtils;
 import com.foobnix.ext.EpubExtractor;
 import com.foobnix.model.AppSP;
@@ -48,6 +49,7 @@ EpubContext extends PdfContext {
                 BookCSS.get().isAutoHypens +
                 AppState.get().isBionicMode +
                 AppSP.get().hypenLang +
+                HypenUtils.PATTERNS_VERSION +
                 AppState.get().textReplacementHash +
                 BookCSS.get().isEnableBBCode +
                 CONVERTER_VERSION)
