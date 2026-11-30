@@ -94,7 +94,25 @@ public class AppBook implements CurrentPageListener {
     }
 
 
-    public void currentPageChanged(int page, int pages) {
+    /**
+     * Writes the page text and the exact place read for the page at {@code p}, scrolled to
+     * {@code y} - only if the book is still there. They were read on a thread of their own while
+     * the reader may have turned the page; the check and the write are one step with
+     * {@link #currentPageChanged}, so the text of a page left behind never sits beside the
+     * percentage of the page turned to.
+     *
+     * @return whether they were written
+     */
+    public synchronized boolean setPlaceIfStillAt(float p, float y, String pt, String cfi) {
+        if (this.p != p || this.y != y) {
+            return false;
+        }
+        this.pt = pt;
+        this.cfi = cfi;
+        return true;
+    }
+
+    public synchronized void currentPageChanged(int page, int pages) {
         if (page <= 0 || pages <= 0) {
             //if (LOG.isEnable) {
             //    throw new RuntimeException("Error!!! " + page + " : " + pages);

@@ -1428,13 +1428,17 @@ public abstract class DocumentController {
                 if (Looper.myLooper() == Looper.getMainLooper()) {
                     savePlaceInBackground(bs, getCurentPageFirst1());
                 } else {
+                    final float p = bs.p;
                     final float y = bs.y;
-                    bs.pt = readingText(getCodecDocument(), getCurentPageFirst1(), y);
-                    anchoredY = y;
+                    final String pt = readingText(getCodecDocument(), getCurentPageFirst1(), y);
                     // The exact place, when the engine can name one. It is written beside the
                     // percentage and the page text, never instead of them: another engine, an older
                     // version or another device has to be able to restore the position without it.
-                    bs.cfi = getLocation();
+                    final String cfi = getLocation();
+                    // Not if the main thread turned the page while they were read (issue 1710)
+                    if (bs.setPlaceIfStillAt(p, y, pt, cfi)) {
+                        anchoredY = y;
+                    }
                 }
             }
             SharedBooks.save(bs);
@@ -1473,12 +1477,14 @@ public abstract class DocumentController {
                 }
                 final String pt = readingText(doc, page, y);
                 final String cfi = doc.getLocation(page);
-                // The page turned or the reader scrolled on meanwhile: a newer read is coming
-                if ((pt == null && cfi == null) || bs.p != p || bs.y != y) {
+                // The page turned or the reader scrolled on meanwhile: a newer read is coming.
+                // Checked and written in one step with the page turn (issue 1710): checked
+                // apart, a turn landing between the two left the old page's text beside the
+                // new page's percentage, and as the text was no longer missing the new page's
+                // was never read - the book reopened on the page left behind.
+                if ((pt == null && cfi == null) || !bs.setPlaceIfStillAt(p, y, pt, cfi)) {
                     return;
                 }
-                bs.pt = pt;
-                bs.cfi = cfi;
                 anchoredY = y;
                 SharedBooks.save(bs);
             } catch (Exception e) {
