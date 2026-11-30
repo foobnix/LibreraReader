@@ -275,6 +275,8 @@
    <string name="delete">Poista</string>
    <string name="remove_from_library">Poista kirjastosta</string>
    <string name="add_to_library">Lisää kirjastoon</string>
+   <string name="keep_book_in_library">Lisätäänkö tämä kirja kirjastoon?</string>
+   <string name="book_saved_to">Tallennettu kohteeseen %1$s</string>
    <string name="send_snapshot_of_the_page">Lähetä sivu</string>
    <string name="file_info">Tiedoston tiedot</string>
    <string name="archive_files">Pakkaa tiedostot</string>

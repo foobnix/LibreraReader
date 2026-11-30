@@ -4,6 +4,7 @@ All notable changes to Librera Reader.
 
 Release builds: https://github.com/foobnix/LibreraReader/releases · [Unreleased APK Direct Download](http://beta.librera.mobi)
 
+* A book opened from another app (browser, mail, file manager) is read from a temporary copy that is deleted on close; the Save button under the top panel keeps it in Download/Librera and the Library, with the reading position. Books already in the Library open as themselves
 * New Sync tab: your synced books, sync status and a Sync button
 * Synced books are sorted by the latest read on any device
 * Switch profile from the Sync tab

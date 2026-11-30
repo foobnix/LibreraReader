@@ -275,6 +275,8 @@
    <string name="delete">삭제</string>
    <string name="remove_from_library">라이브러리에서 제거</string>
    <string name="add_to_library">라이브러리에 추가</string>
+   <string name="keep_book_in_library">이 책을 라이브러리에 추가하시겠습니까?</string>
+   <string name="book_saved_to">%1$s에 저장됨</string>
    <string name="send_snapshot_of_the_page">페이지 스냅샷 보내기</string>
    <string name="file_info">파일 정보</string>
    <string name="archive_files">압축 파일</string>

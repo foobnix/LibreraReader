@@ -275,6 +275,8 @@
    <string name="delete">Menghapus</string>
    <string name="remove_from_library">Hapus dari Perpustakaan</string>
    <string name="add_to_library">Tambahkan ke perpustakaan</string>
+   <string name="keep_book_in_library">Tambahkan buku ini ke perpustakaan?</string>
+   <string name="book_saved_to">Disimpan ke %1$s</string>
    <string name="send_snapshot_of_the_page">Kirim cuplikan halaman</string>
    <string name="file_info">Informasi file</string>
    <string name="archive_files">Arsip arsip</string>

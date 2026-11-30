@@ -245,6 +245,13 @@
         android:layout_alignParentBottom="true"
         android:visibility="visible" />
 
+    <include
+        android:id="@+id/showTempBookPanel"
+        layout="@layout/layout_temp_book_panel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone" />
+
     <TextView
         android:background="#F44336"
         android:visibility="gone"

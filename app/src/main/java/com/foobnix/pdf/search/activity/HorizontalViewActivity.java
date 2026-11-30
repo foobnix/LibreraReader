@@ -84,6 +84,8 @@ import com.foobnix.pdf.info.view.DrawView;
 import com.foobnix.pdf.info.view.HorizontallSeekTouchEventListener;
 import com.foobnix.pdf.info.view.LandscapeSplit;
 import com.foobnix.pdf.info.view.HypenPanelHelper;
+import com.foobnix.pdf.info.view.TempBookPanelHelper;
+import com.foobnix.pdf.info.TempBook;
 import com.foobnix.pdf.info.view.MyPopupMenu;
 import com.foobnix.pdf.info.view.ProgressDraw;
 import com.foobnix.pdf.info.view.UnderlineImageView;
@@ -161,6 +163,7 @@ public class HorizontalViewActivity extends AdsFragmentActivity {
     CopyAsyncTask loadinAsyncTask;
     /** The book being opened, as BookOpenGuard knows it, and the mark this open left on it. */
     private String guardedBook;
+    private String tempBook;
     private String guardMark;
     Dialog rotatoinDialog;
     volatile Boolean isInitPosistion = null;
@@ -339,6 +342,7 @@ public class HorizontalViewActivity extends AdsFragmentActivity {
 //        }
 
         findViewById(R.id.showHypenLangPanel).setVisibility(View.GONE);
+        findViewById(R.id.showTempBookPanel).setVisibility(View.GONE);
 
         PageImaveView.forgetPageSize();
         viewPager = (VerticalViewPager) findViewById(R.id.pager2);
@@ -1170,6 +1174,7 @@ public class HorizontalViewActivity extends AdsFragmentActivity {
                     }
 
                     HypenPanelHelper.init(parentParent, dc);
+                    TempBookPanelHelper.init(parentParent, dc);
 
                 }
 
@@ -1179,6 +1184,9 @@ public class HorizontalViewActivity extends AdsFragmentActivity {
         };
         // The app died opening this book last time: offer LibreraX before trying again
         guardedBook = Apps.getBookPathFromActivity(this);
+        // Another app's book: its copy stays while a reader has it open
+        tempBook = guardedBook;
+        TempBook.readerOpened(tempBook);
         if (BookOpenGuard.crashedLastTime(this, guardedBook)) {
             BookOpenGuard.forget(this, guardedBook);
             LibreraX.showCannotOpen(this, getIntent().getData(), true, () -> {
@@ -1615,6 +1623,8 @@ public class HorizontalViewActivity extends AdsFragmentActivity {
         super.onDestroy();
         // Closed, not crashed: whatever happened, it is not a crash to remember
         BookOpenGuard.opened(this, guardedBook, guardMark);
+        TempBook.readerClosed(tempBook);
+        tempBook = null;
 
         if (loadinAsyncTask != null) {
             try {

@@ -275,6 +275,8 @@
    <string name="delete">Scriosadh</string>
    <string name="remove_from_library">Bain den leabharlann</string>
    <string name="add_to_library">Chur leis an leabharlann</string>
+   <string name="keep_book_in_library">An bhfuil tú ag iarraidh an leabhar seo a chur leis an leabharlann?</string>
+   <string name="book_saved_to">Sábháilte i %1$s</string>
    <string name="send_snapshot_of_the_page">Seol leathanach</string>
    <string name="file_info">Eolas comhaid</string>
    <string name="archive_files">Comhaid cartlainne</string>

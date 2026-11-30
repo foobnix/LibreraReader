@@ -275,6 +275,8 @@
    <string name="delete">मिटाना</string>
    <string name="remove_from_library">लाइब्रेरी से निकालें</string>
    <string name="add_to_library">लाइब्रेरी में जोड़ें</string>
+   <string name="keep_book_in_library">इस पुस्तक को लाइब्रेरी में जोड़ें?</string>
+   <string name="book_saved_to">%1$s में सहेजा गया</string>
    <string name="send_snapshot_of_the_page">पेज के स्नैपशॉट भेजें</string>
    <string name="file_info">फ़ाइल जानकारी</string>
    <string name="archive_files">संग्रह फ़ाइलें</string>

@@ -275,6 +275,8 @@
    <string name="delete">Sil</string>
    <string name="remove_from_library">Kütüphaneden kaldır</string>
    <string name="add_to_library">Kütüphaneye ekle</string>
+   <string name="keep_book_in_library">Bu kitap kütüphaneye eklensin mi?</string>
+   <string name="book_saved_to">%1$s konumuna kaydedildi</string>
    <string name="send_snapshot_of_the_page">Sayfanın anlık resmini gönder</string>
    <string name="file_info">Dosya Bilgileri</string>
    <string name="archive_files">Arşiv dosyaları</string>

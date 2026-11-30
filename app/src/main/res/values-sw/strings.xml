@@ -275,6 +275,8 @@
    <string name="delete">Kufuta</string>
    <string name="remove_from_library">Ondoa kwenye Maktaba</string>
    <string name="add_to_library">Ongeza kwenye maktaba</string>
+   <string name="keep_book_in_library">Ungependa kuongeza kitabu hiki kwenye maktaba?</string>
+   <string name="book_saved_to">Imehifadhiwa kwenye %1$s</string>
    <string name="send_snapshot_of_the_page">Kutuma snapshot ya ukurasa</string>
    <string name="file_info">Faili Habari</string>
    <string name="archive_files">Files archive</string>

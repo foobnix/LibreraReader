@@ -275,6 +275,8 @@
    <string name="delete">Жою</string>
    <string name="remove_from_library">Кітапханадан жою</string>
    <string name="add_to_library">Кітапханаға қосу</string>
+   <string name="keep_book_in_library">Бұл кітапты кітапханаға қосу керек пе?</string>
+   <string name="book_saved_to">%1$s ішіне сақталды</string>
    <string name="send_snapshot_of_the_page">Бетті жіберу</string>
    <string name="file_info">Файл туралы ақпарат</string>
    <string name="archive_files">Архив файлдары</string>

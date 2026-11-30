@@ -76,6 +76,7 @@ import com.foobnix.pdf.info.view.DragingDialogs;
 import com.foobnix.pdf.info.view.DrawView;
 import com.foobnix.pdf.info.view.HorizontallSeekTouchEventListener;
 import com.foobnix.pdf.info.view.HypenPanelHelper;
+import com.foobnix.pdf.info.view.TempBookPanelHelper;
 import com.foobnix.pdf.info.view.MyPopupMenu;
 import com.foobnix.pdf.search.menu.MenuBuilderM;
 import com.foobnix.pdf.info.view.ProgressDraw;
@@ -1062,6 +1063,7 @@ public class DocumentWrapperUI {
         quickBookmark = a.getString(R.string.fast_bookmark);
 
         a.findViewById(R.id.showHypenLangPanel).setVisibility(View.GONE);
+        a.findViewById(R.id.showTempBookPanel).setVisibility(View.GONE);
 
         parentParent = a.findViewById(R.id.parentParent);
         documentTitleBar = a.findViewById(R.id.document_title_bar);
@@ -2485,6 +2487,7 @@ public class DocumentWrapperUI {
 
                     DialogsPlaylist.dispalyPlaylist(a, dc);
                     HypenPanelHelper.init(parentParent, dc);
+                    TempBookPanelHelper.init(parentParent, dc);
 
                     showPagesHelper();
 

@@ -469,6 +469,11 @@
                 layout="@layout/layout_hypen_panel"
                 android:visibility="visible" />
 
+            <include
+                android:id="@+id/showTempBookPanel"
+                layout="@layout/layout_temp_book_panel"
+                android:visibility="gone" />
+
         </LinearLayout>
 
 

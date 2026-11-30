@@ -275,6 +275,8 @@
    <string name="delete">Xóa bỏ</string>
    <string name="remove_from_library">Xóa khỏi Thư viện</string>
    <string name="add_to_library">Thêm vào thư viện</string>
+   <string name="keep_book_in_library">Thêm sách này vào thư viện?</string>
+   <string name="book_saved_to">Đã lưu vào %1$s</string>
    <string name="send_snapshot_of_the_page">Gửi ảnh chụp của trang</string>
    <string name="file_info">Thông tin file</string>
    <string name="archive_files">Lưu trữ file</string>

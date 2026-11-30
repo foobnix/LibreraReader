@@ -275,6 +275,8 @@
    <string name="delete">Видалити</string>
    <string name="remove_from_library">Видалити з бібліотеки</string>
    <string name="add_to_library">Додати до бібліотеки</string>
+   <string name="keep_book_in_library">Додати цю книгу до бібліотеки?</string>
+   <string name="book_saved_to">Збережено в %1$s</string>
    <string name="send_snapshot_of_the_page">Надіслати знімок сторінки</string>
    <string name="file_info">Інформація про файл</string>
    <string name="archive_files">Архівні файли</string>
