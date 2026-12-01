@@ -131,21 +131,40 @@ public class MenuBuilderM {
         }, names.toArray(new String[0]));
     }
 
-    public static void addRotateChoices(final MyPopupMenu p, final Runnable onRotate) {
-        final int[] angles = {0, 90, 180, 270};
-        int selected = -1;
-        for (int i = 0; i < angles.length; i++) {
-            if (angles[i] == AppState.get().rotate) {
-                selected = i;
-            }
+    /** A page turned that far, its number in it; upright for no turn. */
+    public static int rotateIcon(int angle) {
+        switch (angle) {
+            case 90:
+                return R.drawable.page_rotate_90;
+            case 180:
+                return R.drawable.page_rotate_180;
+            case 270:
+                return R.drawable.page_rotate_270;
+            default:
+                return R.drawable.page_rotate_0;
         }
-        p.getMenu().add(R.string.rotate).asLabel();
-        // A page turned that far, its number in it; none taken is upright
-        p.getMenu().setChoiceIcons(selected >= 0 ? selected : 0, i -> {
-            AppState.get().rotate = angles[i];
-            onRotate.run();
-        }, R.drawable.page_rotate_0, R.drawable.page_rotate_90, R.drawable.page_rotate_180, R.drawable.page_rotate_270)
-         .setChoiceDescriptions("0\u00B0", "90\u00B0", "180\u00B0", "270\u00B0");
+    }
+
+    /** The rotate angle in words: no turn is the default. */
+    public static String rotateName(Context c, int angle) {
+        return angle == 0 ? c.getString(R.string.default_label) : angle + "\u00B0";
+    }
+
+    /** The page's rotate angles, each with a page turned that far, its number in it. */
+    public static MyPopupMenu rotateMenu(final View anchor, final Runnable onRotate) {
+        final int[] angles = {0, 90, 180, 270};
+        final MyPopupMenu p = new MyPopupMenu(anchor.getContext(), anchor);
+        for (final int angle : angles) {
+            p.getMenu()
+             .add(rotateName(anchor.getContext(), angle))
+             .setIcon(rotateIcon(angle))
+             .setOnMenuItemClickListener(item -> {
+                 AppState.get().rotate = angle;
+                 onRotate.run();
+                 return false;
+             });
+        }
+        return p;
     }
 
     /**

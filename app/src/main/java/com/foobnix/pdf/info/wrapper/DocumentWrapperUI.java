@@ -239,11 +239,6 @@ public class DocumentWrapperUI {
                 onModeChange.setImageResource(MenuBuilderM.layoutIcon(layout));
                 applyCut(layout == MenuBuilderM.LAYOUT_HALF);
             });
-            // Pages are turned as they are laid out: the view is made again
-            MenuBuilderM.addRotateChoices(p, () -> {
-                closeDialogs();
-                v.post(dc::restartWithAnnotationsSaved);
-            });
             addScrollByChoices(p);
             MenuBuilderM.addPageEffects(v, p, dc);
             p.show();

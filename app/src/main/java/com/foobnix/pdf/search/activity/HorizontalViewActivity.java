@@ -792,11 +792,6 @@ public class HorizontalViewActivity extends AdsFragmentActivity {
                         ? new int[]{MenuBuilderM.LAYOUT_ONE, MenuBuilderM.LAYOUT_TWO}
                         : new int[]{MenuBuilderM.LAYOUT_HALF, MenuBuilderM.LAYOUT_ONE, MenuBuilderM.LAYOUT_TWO,
                                 MenuBuilderM.LAYOUT_COVER_TWO}, layout -> applyPageLayout(layout));
-                MenuBuilderM.addRotateChoices(p, () -> {
-                    dc.cleanImageMatrix();
-                    reloadDoc.run();
-                    authoFit();
-                });
                 MenuBuilderM.addPageEffects(v, p, dc);
                 p.show();
                 Keyboards.hideNavigation(HorizontalViewActivity.this);

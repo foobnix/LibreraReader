@@ -161,6 +161,7 @@ public class PageCurlView extends View {
     private final float[] values = new float[9];
     private final Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint paperPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
     public PageCurlView(Context context) {
         super(context);
@@ -499,7 +500,7 @@ public class PageCurlView extends View {
                 c.drawColor(paper);
                 c.drawBitmap(frontSheet, -pad, -pad, null);
                 // Paper: the print of the other side shows through, faint
-                c.drawColor((paper & 0x00FFFFFF) | 0xF0000000);
+                drawPaper(c, new RectF(0, 0, sw, h), 0xF0);
             }
             picture.endRecording();
             backSheet = Bitmap.createBitmap(picture, bw, bh, Bitmap.Config.ARGB_8888);
@@ -696,12 +697,10 @@ public class PageCurlView extends View {
             drawPage(canvas, under);
         } else {
             drawPage(canvas, top);
+            // Paper: the print of the other side shows through, faint
+            drawPaper(canvas, new RectF(spine, sheetT, sheetR, sheetB), 0xD8);
         }
         canvas.restore();
-        if (!twoPages) {
-            // Paper: the print of the other side shows through, faint
-            canvas.drawColor((paper & 0x00FFFFFF) | 0xD8000000);
-        }
         // The paper bends at the fold: darker there, lighter on the flat of it, darker at its edge
         final float len = dist / 2;
         shade.setShader(new LinearGradient(mx, my, mx - nx * len, my - ny * len,
@@ -971,6 +970,27 @@ public class PageCurlView extends View {
                 meshColors[c++] = 0xFF000000 | (v << 16) | (v << 8) | v;
             }
         }
+    }
+
+    /**
+     * The back of the paper over the page's print, the colour of the page's front: with a
+     * background picture, the picture with the page colour over it at the picture's
+     * transparency, as {@link MagicHelper#updateWithBackground} makes the page - the page colour
+     * alone is the theme's plain one, black at night.
+     */
+    private void drawPaper(Canvas c, RectF dst, int alpha) {
+        if (MagicHelper.isNeedBookBackgroundImage()) {
+            final Bitmap bg = MagicHelper.getBackgroundImage();
+            if (bg != null && !bg.isRecycled()) {
+                c.saveLayerAlpha(dst, alpha);
+                c.drawBitmap(bg, null, dst, paperPaint);
+                final int t = Math.max(0, Math.min(255, MagicHelper.getTransparencyInt()));
+                c.drawColor((paper & 0x00FFFFFF) | (t << 24));
+                c.restore();
+                return;
+            }
+        }
+        c.drawColor((paper & 0x00FFFFFF) | (alpha << 24));
     }
 
     private void fillSheet() {

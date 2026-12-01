@@ -198,6 +198,7 @@ import java.util.Map;
 import java.util.function.IntConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 
 public class DragingDialogs {
@@ -4135,6 +4136,28 @@ public class DragingDialogs {
         return AppState.get().isDayNotInvert ? AppState.get().musicColorDays : AppState.get().musicColorNights;
     }
 
+    /**
+     * The rotate angle in its button, led by the page turned that far, as in its list. The icon
+     * is coloured as the words: the link button's restyle drops the style's tint and keeps the
+     * leading drawable as it is.
+     */
+    private static void showRotate(TextView rotate) {
+        final int angle = AppState.get().rotate;
+        rotate.setText(MenuBuilderM.rotateName(rotate.getContext(), angle));
+        TxtUtils.underlineTextView(rotate);
+        Drawable icon = ContextCompat.getDrawable(rotate.getContext(), MenuBuilderM.rotateIcon(angle));
+        if (icon == null) {
+            return;
+        }
+        icon = icon.mutate();
+        final int size = Dips.dpToPx(20);
+        icon.setBounds(0, 0, size, size);
+        icon.setColorFilter(new PorterDuffColorFilter(rotate.getCurrentTextColor(), PorterDuff.Mode.SRC_IN));
+        final Drawable[] current = rotate.getCompoundDrawablesRelative();
+        rotate.setCompoundDrawablesRelative(icon, current[1], current[2], current[3]);
+        rotate.setCompoundDrawablePadding(Dips.DP_8);
+    }
+
     public static void dialogPerformanceSettings(final FrameLayout anchor,
                                                  final DocumentController controller,
                                                  final Runnable onRefresh,
@@ -4142,6 +4165,7 @@ public class DragingDialogs {
         AppProfile.save(controller.getActivity());
 
         final int initHash = Objects.appHash();
+        final int initRotate = AppState.get().rotate;
 
         DragingPopup dialog = new DragingPopup(R.string.advanced_settings, anchor, PREF_WIDTH, PREF_HEIGHT) {
             @Override public void beforeCreate() {
@@ -4507,22 +4531,15 @@ public class DragingDialogs {
 
                 ///
 
+                // The page's rotation is set here only, in the paged and the vertical scroll
+                // views: the dialog's close makes the view again with it
                 final TextView rotate = inflate.findViewById(R.id.rotate);
                 ((ViewGroup) rotate.getParent()).setVisibility(
-                        AppSP.get().readingMode == AppState.READING_MODE_BOOK ? View.VISIBLE : View.GONE);
+                        AppSP.get().readingMode == AppState.READING_MODE_BOOK
+                                || AppSP.get().readingMode == AppState.READING_MODE_SCROLL ? View.VISIBLE : View.GONE);
 
-                rotate.setText("" + AppState.get().rotate + "°");
-                TxtUtils.underlineTextView(rotate);
-                rotate.setOnClickListener(new OnClickListener() {
-                    @SuppressLint("NewApi") @Override public void onClick(View v) {
-                        MenuBuilderM.addRotateMenu(rotate, null, new Runnable() {
-                            @Override public void run() {
-                                rotate.setText("" + AppState.get().rotate + "°");
-                                TxtUtils.underlineTextView(rotate);
-                            }
-                        }).show();
-                    }
-                });
+                showRotate(rotate);
+                rotate.setOnClickListener(v -> MenuBuilderM.rotateMenu(rotate, () -> showRotate(rotate)).show());
                 {
                     final TextView tapzoneSize = inflate.findViewById(R.id.tapzoneSize);
                     tapzoneSize.setText("" + AppState.get().tapzoneSize + "%");
@@ -4796,7 +4813,12 @@ public class DragingDialogs {
                     if (onRefresh != null) {
                         onRefresh.run();
                     }
-                    controller.restartActivity();
+                    if (initRotate != AppState.get().rotate) {
+                        // The pages are made again turned: the strokes drawn on them first
+                        controller.restartWithAnnotationsSaved();
+                    } else {
+                        controller.restartActivity();
+                    }
                 }
             }
         });
