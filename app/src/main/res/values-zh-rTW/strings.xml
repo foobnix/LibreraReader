@@ -275,6 +275,8 @@
    <string name="delete">刪除</string>
    <string name="remove_from_library">移出書架</string>
    <string name="add_to_library">添加到庫</string>
+   <string name="keep_book_in_library">將這本書加入書庫?</string>
+   <string name="book_saved_to">已儲存到 %1$s</string>
    <string name="send_snapshot_of_the_page">分享頁面</string>
    <string name="file_info">文件資訊</string>
    <string name="archive_files">檔案</string>

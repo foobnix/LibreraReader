@@ -1330,6 +1330,15 @@ public abstract class DocumentController {
     }
 
     /**
+     * The page, counted from 1, a saved reading position is on: the page its percentage points
+     * at, corrected by its place or page text. Opening the book and coming back to it both ask
+     * this, so the two land on the same page.
+     */
+    public int getSavedPage(AppBook bs) {
+        return findBookmarkPage(bs.getCurrentPage(getPageCount()).viewIndex + 1, null, bs.pt, bs.cfi);
+    }
+
+    /**
      * Goes to a bookmark. foliate-js finds a place by asking the WebView, which answers on the main
      * thread and refuses to be waited for there: asked from there it gives nothing, and the bookmark
      * lands wherever its percentage does in today's layout.
@@ -1428,13 +1437,17 @@ public abstract class DocumentController {
                 if (Looper.myLooper() == Looper.getMainLooper()) {
                     savePlaceInBackground(bs, getCurentPageFirst1());
                 } else {
+                    final float p = bs.p;
                     final float y = bs.y;
-                    bs.pt = readingText(getCodecDocument(), getCurentPageFirst1(), y);
-                    anchoredY = y;
+                    final String pt = readingText(getCodecDocument(), getCurentPageFirst1(), y);
                     // The exact place, when the engine can name one. It is written beside the
                     // percentage and the page text, never instead of them: another engine, an older
                     // version or another device has to be able to restore the position without it.
-                    bs.cfi = getLocation();
+                    final String cfi = getLocation();
+                    // Not if the main thread turned the page while they were read (issue 1710)
+                    if (bs.setPlaceIfStillAt(p, y, pt, cfi)) {
+                        anchoredY = y;
+                    }
                 }
             }
             SharedBooks.save(bs);
@@ -1473,12 +1486,14 @@ public abstract class DocumentController {
                 }
                 final String pt = readingText(doc, page, y);
                 final String cfi = doc.getLocation(page);
-                // The page turned or the reader scrolled on meanwhile: a newer read is coming
-                if ((pt == null && cfi == null) || bs.p != p || bs.y != y) {
+                // The page turned or the reader scrolled on meanwhile: a newer read is coming.
+                // Checked and written in one step with the page turn (issue 1710): checked
+                // apart, a turn landing between the two left the old page's text beside the
+                // new page's percentage, and as the text was no longer missing the new page's
+                // was never read - the book reopened on the page left behind.
+                if ((pt == null && cfi == null) || !bs.setPlaceIfStillAt(p, y, pt, cfi)) {
                     return;
                 }
-                bs.pt = pt;
-                bs.cfi = cfi;
                 anchoredY = y;
                 SharedBooks.save(bs);
             } catch (Exception e) {
@@ -1603,16 +1618,36 @@ public abstract class DocumentController {
 
         try {
             if (getPageCount() != 0) {
-                AppBook bs = SettingsManager.refreshBookSettings(getCurrentBook().getPath());
-                int page = bs.getCurrentPage(getPageCount()).viewIndex + 1;
+                final AppBook held = SettingsManager.getBookSettings();
+                final AppBook bs = SettingsManager.refreshBookSettings(getCurrentBook().getPath());
                 // Both pages counted from 1. The book mode's getCurentPage() counts from 0, so it
                 // never equalled the saved page, and every return to the front searched the
                 // page text and turned the page, on the main thread, even with nothing to do.
-                if (getCurentPageFirst1() != page) {
-                    page = findBookmarkPage(page, null, bs.pt, bs.cfi);
-                    if (getCurentPageFirst1() != page) {
-                        onGoToPage(page);
-                    }
+                final int onScreen = getCurentPageFirst1();
+                final int estimated = bs.getCurrentPage(getPageCount()).viewIndex + 1;
+                // A position from elsewhere - another device, another layout - can point its
+                // percentage at the page already open while its text is on the page next to it:
+                // a changed record is looked up even then, as opening the book would
+                if (onScreen != estimated || !AppBook.samePlace(held, bs)) {
+                    // Off the main thread, as on opening: foliate answers nothing on it, and
+                    // MuPDF searches only ten pages around the percentage there
+                    AppsConfig.executorService.execute(() -> {
+                        final CodecDocument doc = getCodecDocument();
+                        if (doc == null || doc.isRecycled()) {
+                            return;
+                        }
+                        final int page = getSavedPage(bs);
+                        activity.runOnUiThread(() -> {
+                            // the page was turned meanwhile (read aloud, by hand): that one stays
+                            if (activity.isFinishing() || getCurentPageFirst1() != onScreen) {
+                                return;
+                            }
+                            if (page != onScreen) {
+                                LOG.d("onResume page", onScreen, "->", page);
+                                onGoToPage(page);
+                            }
+                        });
+                    });
                 }
             }
         } catch (Exception e) {

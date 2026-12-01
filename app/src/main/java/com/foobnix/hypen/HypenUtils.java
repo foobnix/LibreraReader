@@ -29,6 +29,13 @@ public class HypenUtils {
      * XML with no DTD at all, and is read identically by both engines.
      */
     public static final String SHY = "&#173;";
+    /**
+     * Raised whenever the hyphenation patterns change: it is part of the name of every converted
+     * book, so a book hyphenated with the old patterns is converted again.
+     * 2: the hyph-utf8 patterns of 2026, Russian breaks off "не".
+     * 3: words keep their combining marks, so Indic scripts are hyphenated.
+     */
+    public static final int PATTERNS_VERSION = 3;
     public static Map<String, String> cache = new HashMap<>();
     static boolean ignore = false;
     static boolean ignore1 = false;
@@ -264,6 +271,16 @@ public class HypenUtils {
     }
 
 
+    /**
+     * Whether a char belongs to a word. Letters, and the marks written on them: Indic scripts
+     * write vowel signs and the virama as combining marks, and joiners shape the conjuncts - split
+     * at them, हिन्दी came to the hyphenator as ह, न, द, each too short to break, so those
+     * languages were never hyphenated. Decomposed Latin (e + U+0301) stays one word as well.
+     */
+    static boolean isWordChar(char ch) {
+        return Character.isLetter(ch) || DefaultHyphenator.isMarkOrJoiner(ch);
+    }
+
     public static void tokenize(String in, TokensListener listener) {
         StringBuilder res = new StringBuilder();
         final int length = in.length();
@@ -311,7 +328,7 @@ public class HypenUtils {
                 continue;
             }
 
-            if (Character.isLetter(ch)) {
+            if (isWordChar(ch)) {
                 res.append(ch);
             } else {
                 if (res.length() > 0) {

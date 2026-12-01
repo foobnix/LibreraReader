@@ -275,6 +275,8 @@
    <string name="delete">ลบ</string>
    <string name="remove_from_library">นำออกจากห้องสมุด</string>
    <string name="add_to_library">เพิ่มลงในห้องสมุด</string>
+   <string name="keep_book_in_library">เพิ่มหนังสือเล่มนี้ลงในห้องสมุดหรือไม่?</string>
+   <string name="book_saved_to">บันทึกไปที่ %1$s แล้ว</string>
    <string name="send_snapshot_of_the_page">ส่งภาพหน้าจอของหน้าเว็บ</string>
    <string name="file_info">ข้อมูลแฟ้ม</string>
    <string name="archive_files">ไฟล์ที่จัดเก็บ</string>

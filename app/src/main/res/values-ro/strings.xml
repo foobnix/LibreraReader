@@ -275,6 +275,8 @@
    <string name="delete">Șterge</string>
    <string name="remove_from_library">Eliminați din Bibliotecă</string>
    <string name="add_to_library">Adăugați la bibliotecă</string>
+   <string name="keep_book_in_library">Adăugați această carte în bibliotecă?</string>
+   <string name="book_saved_to">Salvat în %1$s</string>
    <string name="send_snapshot_of_the_page">A trimite instantaneu al paginii</string>
    <string name="file_info">Informații despre fișier</string>
    <string name="archive_files">Fişierele arhivă</string>

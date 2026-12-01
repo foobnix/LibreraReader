@@ -275,6 +275,8 @@
    <string name="delete">حذف</string>
    <string name="remove_from_library">إزالة من المكتبة</string>
    <string name="add_to_library">إضافة إلى مكتبة</string>
+   <string name="keep_book_in_library">إضافة هذا الكتاب إلى المكتبة؟</string>
+   <string name="book_saved_to">تم الحفظ في %1$s</string>
    <string name="send_snapshot_of_the_page">إرسال قطة من الصفحة</string>
    <string name="file_info">معلومات الملف</string>
    <string name="archive_files">ملفات الأرشيف</string>

@@ -275,6 +275,8 @@
    <string name="delete">ഇല്ലാതാക്കുക</string>
    <string name="remove_from_library">ലൈബ്രറിയിൽ നിന്ന് നീക്കംചെയ്യുക</string>
    <string name="add_to_library">ലൈബ്രറിയിലേക്ക് ചേർക്കുക</string>
+   <string name="keep_book_in_library">ഈ പുസ്തകം ലൈബ്രറിയിലേക്ക് ചേർക്കണോ?</string>
+   <string name="book_saved_to">%1$s ൽ സംരക്ഷിച്ചു</string>
    <string name="send_snapshot_of_the_page">പേജ് അയയ്‌ക്കുക</string>
    <string name="file_info">ഫയൽ വിവരം</string>
    <string name="archive_files">ആർക്കൈവ് ഫയലുകൾ</string>

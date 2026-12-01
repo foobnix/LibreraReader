@@ -2211,6 +2211,22 @@ public class ExtUtils {
         }
     }
 
+    /**
+     * Takes out the books on storage the app is not allowed to read. A library restored from a
+     * backup onto a fresh install, before the storage permission is granted, lists books whose
+     * files are still there - exists() says so - but cannot be opened. Books on added storage
+     * and in the app's own folders stay.
+     */
+    public static void removeUnreadable(List<FileMeta> all) {
+        Iterator<FileMeta> iterator = all.iterator();
+        while (iterator.hasNext()) {
+            String path = iterator.next().getPath();
+            if (path != null && !isExteralSD(path) && !new File(path).canRead()) {
+                iterator.remove();
+            }
+        }
+    }
+
     public static boolean deleteRecursive(File fileOrDirectory) {
         try {
             LOG.d("deleteRecursive", fileOrDirectory);

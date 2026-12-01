@@ -277,6 +277,8 @@
    <string name="delete">Delete</string>
    <string name="remove_from_library">Remove from Library</string>
    <string name="add_to_library">Add to Library</string>
+   <string name="keep_book_in_library">Add this book to Library?</string>
+   <string name="book_saved_to">Saved to %1$s</string>
    <string name="send_snapshot_of_the_page">Send page</string>
    <string name="file_info">File info</string>
    <string name="archive_files">Archive files</string>

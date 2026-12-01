@@ -275,6 +275,8 @@
    <string name="delete">Iscantzella</string>
    <string name="remove_from_library">Boga dae sa biblioteca</string>
    <string name="add_to_library">Annanghe a sa biblioteca</string>
+   <string name="keep_book_in_library">Annànghere custu libru a sa biblioteca?</string>
+   <string name="book_saved_to">Sarvadu in %1$s</string>
    <string name="send_snapshot_of_the_page">Imbia sa pàgina</string>
    <string name="file_info">Informatziones de su documentu</string>
    <string name="archive_files">Archìvia documentos</string>

@@ -51,9 +51,9 @@ cd ../
 # One gradle run at a time, and nothing is built until the raised version is on disk.
 CODE_BEFORE=$(sed -n 's/^appCodeNumber=//p' app/gradle.properties | tr -d ' \r')
 
-./gradlew clean || exit 1
-./gradlew incVersion || exit 1
-./gradlew updateFDroid || exit 1
+./gradlew --no-build-cache clean || exit 1
+./gradlew --no-build-cache incVersion || exit 1
+./gradlew --no-build-cache updateFDroid || exit 1
 
 CODE_AFTER=$(sed -n 's/^appCodeNumber=//p' app/gradle.properties | tr -d ' \r')
 if [ -z "$CODE_AFTER" ] || [ "$CODE_AFTER" = "$CODE_BEFORE" ]; then
@@ -71,23 +71,23 @@ for MUPDF in "${MUPDF_VERSIONS[@]}"; do
   ./Builder/link_to_mupdf_$MUPDF.sh || exit 1
 
   # the native library of the MuPDF before must not end up in these APKs
-  ./gradlew clean || exit 1
+  ./gradlew --no-build-cache clean || exit 1
 
-  ./gradlew assembleProRelease -Pmupdf=$MUPDF || exit 1
-  ./gradlew assembleLibreraRelease -Pmupdf=$MUPDF || exit 1
-  ./gradlew assembleFdroidRelease -Pmupdf=$MUPDF || exit 1
+  ./gradlew --no-build-cache assembleProRelease -Pmupdf=$MUPDF || exit 1
+  ./gradlew --no-build-cache assembleLibreraRelease -Pmupdf=$MUPDF || exit 1
+  ./gradlew --no-build-cache assembleFdroidRelease -Pmupdf=$MUPDF || exit 1
   
   # proW holds no MuPDF, so -Pmupdf says nothing about what is in it; it is passed all the same
   # so the APK is named like the others and copyApks prunes the previous beta's by the same
   # pattern. Built inside this loop because the clean above would otherwise drop its outputs
   # before copyApks runs.
   
-  ./gradlew assembleFdroidWRelease -Pmupdf=$MUPDF || exit 1
-  ./gradlew assembleProWRelease -Pmupdf=$MUPDF || exit 1
+  ./gradlew --no-build-cache assembleFdroidWRelease -Pmupdf=$MUPDF || exit 1
+  ./gradlew --no-build-cache assembleProWRelease -Pmupdf=$MUPDF || exit 1
 
   ####################################
 
-  ./gradlew copyApks -Pbeta -Pmupdf=$MUPDF || exit 1
+  ./gradlew --no-build-cache copyApks -Pbeta -Pmupdf=$MUPDF || exit 1
 done
 ./gradlew -stop
 

@@ -33,6 +33,7 @@ import com.foobnix.pdf.info.Android6;
 import com.foobnix.pdf.info.ExtUtils;
 import com.foobnix.pdf.info.PasswordDialog;
 import com.foobnix.pdf.info.R;
+import com.foobnix.pdf.info.TempBook;
 import com.foobnix.pdf.info.model.BookCSS;
 import com.foobnix.pdf.info.view.BrightnessHelper;
 import com.foobnix.pdf.info.view.LandscapeSplit;
@@ -94,6 +95,7 @@ public class VerticalViewActivity extends AbstractActionActivity<VerticalViewAct
     }
 
     private Handler handler;
+    private String tempBook;
 
     /**
      * Called when the activity is first created.
@@ -108,6 +110,9 @@ public class VerticalViewActivity extends AbstractActionActivity<VerticalViewAct
             return;
         }
         finishOtherViewer(this, HorizontalViewActivity.class);
+        // Another app's book: its copy stays while a reader has it open
+        tempBook = getIntent().getData().getPath();
+        TempBook.readerOpened(tempBook);
         DocumentController.doRotation(this);
         DocumentController.doContextMenu(this);
 
@@ -331,6 +336,8 @@ public class VerticalViewActivity extends AbstractActionActivity<VerticalViewAct
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        TempBook.readerClosed(tempBook);
+        tempBook = null;
         if (handler != null) {
             handler.removeCallbacksAndMessages(null);
         }

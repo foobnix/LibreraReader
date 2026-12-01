@@ -275,6 +275,8 @@
    <string name="delete">Vymazat</string>
    <string name="remove_from_library">Odstranit z knihovny</string>
    <string name="add_to_library">Přidat do knihovny</string>
+   <string name="keep_book_in_library">Přidat tuto knihu do knihovny?</string>
+   <string name="book_saved_to">Uloženo do %1$s</string>
    <string name="send_snapshot_of_the_page">Odeslat stránku</string>
    <string name="file_info">Informace o souboru</string>
    <string name="archive_files">Archivní soubory</string>

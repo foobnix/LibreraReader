@@ -275,6 +275,8 @@
    <string name="delete">Supprimer</string>
    <string name="remove_from_library">Supprimer de la bibliothèque</string>
    <string name="add_to_library">Ajouter à la bibliothèque</string>
+   <string name="keep_book_in_library">Ajouter ce livre à la bibliothèque ?</string>
+   <string name="book_saved_to">Enregistré dans %1$s</string>
    <string name="send_snapshot_of_the_page">Envoyer instantané de la page</string>
    <string name="file_info">Informations sur le fichier</string>
    <string name="archive_files">Les fichiers d\'archives</string>

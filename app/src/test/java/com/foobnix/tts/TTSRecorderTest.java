@@ -1,9 +1,26 @@
 package com.foobnix.tts;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
+
+import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+
+import com.foobnix.android.utils.LOG;
+import com.foobnix.sys.TempHolder;
 
 import org.junit.Test;
+import org.mockito.MockedStatic;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -60,5 +77,138 @@ public class TTSRecorderTest {
         assertEquals(36 + 12 + 8, read.dataStart);
         assertEquals(1000, read.dataLength);
         Files.delete(file.toPath());
+    }
+
+    // ---------------------------------------------------------------- a page in parts, issue 1706
+
+    /** Three sentences of 400 characters each: three parts at the recorder's 500-character floor. */
+    private static String threePartPage() {
+        final StringBuilder text = new StringBuilder();
+        for (char c = 'A'; c <= 'C'; c++) {
+            text.append(new String(new char[398]).replace('\0', c)).append(". ");
+        }
+        return text.toString().trim();
+    }
+
+    /**
+     * A fake engine: each part is written as an 8-bit WAV whose samples are the part's first
+     * letter (8-bit, so the page is joined as WAV, without the native MP3 encoder); the part
+     * starting with failLetter is answered with an error instead, the one starting with
+     * silentLetter with done and a WAV of no samples.
+     */
+    private static TextToSpeech engine(final char failLetter) {
+        return engine(failLetter, '\0');
+    }
+
+    private static TextToSpeech engine(final char failLetter, final char silentLetter) {
+        final TextToSpeech tts = mock(TextToSpeech.class);
+        final UtteranceProgressListener[] listener = new UtteranceProgressListener[1];
+        doAnswer(inv -> {
+            listener[0] = inv.getArgument(0);
+            return TextToSpeech.SUCCESS;
+        }).when(tts).setOnUtteranceProgressListener(any());
+        when(tts.synthesizeToFile(any(CharSequence.class), any(Bundle.class), any(File.class), anyString())).thenAnswer(inv -> {
+            final char letter = inv.getArgument(0, CharSequence.class).charAt(0);
+            final File file = inv.getArgument(2);
+            final String id = inv.getArgument(3);
+            if (letter == failLetter) {
+                listener[0].onError(id);
+                return TextToSpeech.SUCCESS;
+            }
+            final byte[] samples = new byte[letter == silentLetter ? 0 : 100];
+            java.util.Arrays.fill(samples, (byte) letter);
+            writeWav8(file, samples);
+            listener[0].onDone(id);
+            return TextToSpeech.SUCCESS;
+        });
+        return tts;
+    }
+
+    private static void writeWav8(File file, byte[] samples) throws Exception {
+        final TTSRecorder.WavInfo info = new TTSRecorder.WavInfo();
+        info.bits = 8;
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            out.write(TTSRecorder.wavHeader(info, samples.length));
+            out.write(samples);
+        }
+    }
+
+    /** The letters of the parts in a joined page, in order. */
+    private static String parts(File wav) throws Exception {
+        final TTSRecorder.WavInfo info = TTSRecorder.readWav(wav);
+        final byte[] all = Files.readAllBytes(wav.toPath());
+        final StringBuilder letters = new StringBuilder();
+        for (long i = info.dataStart; i < info.dataStart + info.dataLength; i += 100) {
+            letters.append((char) all[(int) i]);
+        }
+        return letters.toString();
+    }
+
+    @Test public void failedPartKeepsTheEarlierRecordingAndIsReported() throws Exception {
+        final File folder = Files.createTempDirectory("tts-record").toFile();
+        final File mp3 = new File(folder, "page-0001" + TTSEngine.MP3);
+        final File wav = new File(folder, "page-0001" + TTSEngine.WAV);
+        assertEquals(3, TTSRecorder.split(threePartPage(), 500).size());
+        TempHolder.isRecordTTS = true;
+        // the real LOG loads AppsConfig, which loads the native libraries
+        try (MockedStatic<LOG> log = mockStatic(LOG.class)) {
+            assertTrue(TTSRecorder.recordPage(engine('\0'), threePartPage(), folder, "page-0001", mp3));
+            assertEquals("ABC", parts(wav));
+            final byte[] complete = Files.readAllBytes(wav.toPath());
+
+            try {
+                TTSRecorder.recordPage(engine('B'), threePartPage(), folder, "page-0001", mp3);
+                fail("a page with a failed part was reported as recorded, now holding parts " + parts(wav));
+            } catch (TTSRecorder.PartFailed expected) {
+            }
+            assertArrayEquals("the complete recording was replaced", complete, Files.readAllBytes(wav.toPath()));
+            final String[] left = folder.list();
+            assertEquals(java.util.Arrays.toString(left), 1, left.length);
+        } finally {
+            TempHolder.isRecordTTS = false;
+            for (File f : folder.listFiles()) {
+                f.delete();
+            }
+            folder.delete();
+        }
+    }
+
+    @Test public void stoppedPageKeepsTheEarlierRecording() throws Exception {
+        final File folder = Files.createTempDirectory("tts-record").toFile();
+        final File mp3 = new File(folder, "page-0001" + TTSEngine.MP3);
+        final File wav = new File(folder, "page-0001" + TTSEngine.WAV);
+        TempHolder.isRecordTTS = true;
+        // the real LOG loads AppsConfig, which loads the native libraries
+        try (MockedStatic<LOG> log = mockStatic(LOG.class)) {
+            assertTrue(TTSRecorder.recordPage(engine('\0'), threePartPage(), folder, "page-0001", mp3));
+            final byte[] complete = Files.readAllBytes(wav.toPath());
+            TempHolder.isRecordTTS = false;
+            assertFalse(TTSRecorder.recordPage(engine('\0'), threePartPage(), folder, "page-0001", mp3));
+            assertArrayEquals(complete, Files.readAllBytes(wav.toPath()));
+        } finally {
+            TempHolder.isRecordTTS = false;
+            for (File f : folder.listFiles()) {
+                f.delete();
+            }
+            folder.delete();
+        }
+    }
+
+    @Test public void partWithNothingToSayIsLeftOut() throws Exception {
+        final File folder = Files.createTempDirectory("tts-record").toFile();
+        final File mp3 = new File(folder, "page-0001" + TTSEngine.MP3);
+        final File wav = new File(folder, "page-0001" + TTSEngine.WAV);
+        TempHolder.isRecordTTS = true;
+        try (MockedStatic<LOG> log = mockStatic(LOG.class)) {
+            assertTrue(TTSRecorder.recordPage(engine('\0', 'B'), threePartPage(), folder, "page-0001", mp3));
+            assertEquals("AC", parts(wav));
+            assertEquals(1, folder.list().length);
+        } finally {
+            TempHolder.isRecordTTS = false;
+            for (File f : folder.listFiles()) {
+                f.delete();
+            }
+            folder.delete();
+        }
     }
 }

@@ -59,6 +59,7 @@ import com.foobnix.model.AppBook;
 import androidx.fragment.app.Fragment;
 
 import com.foobnix.model.AppProfile;
+import com.foobnix.pdf.info.TempBook;
 import com.foobnix.pdf.info.widget.PrefDialogs;
 import com.foobnix.model.AppSP;
 import com.foobnix.model.AppState;
@@ -654,6 +655,8 @@ public class MainTabs2 extends AdsFragmentActivity {
         // A new start of the app rather than the screen turning: the notice comes back.
         if (savedInstanceState == null) {
             LibreraX.migrateNoticeClosed = false;
+            // Copies of other apps' books left by a process that went down with one open
+            TempBook.sweep(getApplicationContext());
         }
 
         if (!isTaskRoot() && getIntent().hasCategory(Intent.CATEGORY_LAUNCHER) && Intent.ACTION_MAIN.equals(getIntent().getAction())) {

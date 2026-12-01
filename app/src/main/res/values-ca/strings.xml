@@ -275,6 +275,8 @@
    <string name="delete">Suprimeix</string>
    <string name="remove_from_library">Treu de la Biblioteca</string>
    <string name="add_to_library">Afegeix a la biblioteca</string>
+   <string name="keep_book_in_library">Voleu afegir aquest llibre a la biblioteca?</string>
+   <string name="book_saved_to">S\'ha desat a %1$s</string>
    <string name="send_snapshot_of_the_page">Envia la pàgina</string>
    <string name="file_info">Informació del fitxer</string>
    <string name="archive_files">Arxiva els fitxers</string>

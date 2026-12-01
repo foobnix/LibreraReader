@@ -1,6 +1,7 @@
 package org.ebookdroid.droids;
 
 import com.foobnix.android.utils.LOG;
+import com.foobnix.hypen.HypenUtils;
 import com.foobnix.ext.CacheZipUtils;
 import com.foobnix.ext.EpubExtractor;
 import com.foobnix.ext.office.DocToEpub;
@@ -40,7 +41,7 @@ public class OfficeContext extends PdfContext {
     public File getCacheFileName(String fileName) {
         final File source = new File(fileName);
         final int hash = (fileName + source.length() + source.lastModified() + VERSION
-                + BookCSS.get().isAutoHypens + AppSP.get().hypenLang).hashCode();
+                + BookCSS.get().isAutoHypens + AppSP.get().hypenLang + HypenUtils.PATTERNS_VERSION).hashCode();
         cacheFile = new File(CacheZipUtils.CACHE_BOOK_DIR, hash + ".office.epub");
         return cacheFile;
     }

@@ -275,6 +275,8 @@
    <string name="delete">Törlés</string>
    <string name="remove_from_library">Eltávolítás a könyvtárból</string>
    <string name="add_to_library">Hozzáadni a könyvtárhoz</string>
+   <string name="keep_book_in_library">Hozzáadja ezt a könyvet a könyvtárhoz?</string>
+   <string name="book_saved_to">Mentve ide: %1$s</string>
    <string name="send_snapshot_of_the_page">Oldal küldése</string>
    <string name="file_info">Fájlinformációk</string>
    <string name="archive_files">Archív fájlok</string>

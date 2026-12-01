@@ -4,6 +4,12 @@ All notable changes to Librera Reader.
 
 Release builds: https://github.com/foobnix/LibreraReader/releases · [Unreleased APK Direct Download](http://beta.librera.mobi)
 
+* The Library shows books while it is being built: found books appear within a second and fill in with titles and covers as they are read, instead of an empty screen until the scan ends
+* Before you allow access to storage, the Library no longer lists books it cannot open, such as ones left from a backup restored after reinstalling
+* Hyphenation uses the 2026 TeX patterns for every language; already opened books are hyphenated again with them
+* Russian breaks off a leading or trailing «не» (Не-сколь-ким, впол-не), so justified lines no longer stretch two words across the whole line
+* Hindi, Bengali, Gujarati, Kannada, Malayalam, Tamil and Telugu are hyphenated: vowel signs and conjuncts no longer split the words
+* A book opened from another app (browser, mail, file manager) is read from a temporary copy that is deleted on close; the Save button under the top panel keeps it in Download/Librera and the Library, with the reading position. Books already in the Library open as themselves
 * New Sync tab: your synced books, sync status and a Sync button
 * Synced books are sorted by the latest read on any device
 * Switch profile from the Sync tab

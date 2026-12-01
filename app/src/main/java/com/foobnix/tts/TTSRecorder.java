@@ -92,6 +92,8 @@ public final class TTSRecorder {
         final String bookName = controller.getCurrentBook().getName();
         final String fail = controller.getString(R.string.msg_unexpected_error);
         final String noFolder = controller.getString(R.string.file_not_found);
+        final String progress = controller.getString(R.string.record_progress);
+        final String stoppedSaved = controller.getString(R.string.record_stopped);
         final int width = AppSP.get().lastBookWidth > 0 ? AppSP.get().lastBookWidth : controller.getBookWidth();
         final int height = AppSP.get().lastBookHeight > 0 ? AppSP.get().lastBookHeight : controller.getBookHeight();
         // reading aloud and recording share the one engine and its listener
@@ -137,8 +139,16 @@ public final class TTSRecorder {
                         continue;
                     }
                     final String name = "page-" + df.format(page + 1);
-                    if (recordPage(tts, text, folder, name, new File(folder, name + TTSEngine.MP3))) {
-                        saved++;
+                    try {
+                        if (recordPage(tts, text, folder, name, new File(folder, name + TTSEngine.MP3))) {
+                            saved++;
+                        }
+                    } catch (PartFailed e) {
+                        // a page with a gap is not a recording; the engine is stopped here, not skipped past
+                        LOG.e(e);
+                        listener.onFailed(fail + "\n" + String.format(progress, page + 1, last) + "\n"
+                                + String.format(stoppedSaved, saved));
+                        return;
                     }
                 }
                 listener.onFinished(saved, !TempHolder.isRecordTTS);
@@ -195,33 +205,65 @@ public final class TTSRecorder {
         }
     }
 
-    /** Speaks a page part by part into WAV files, then joins them into the page's file. */
-    private static boolean recordPage(TextToSpeech tts, String text, File folder, String name, File out)
+    /** The engine did not speak a part of a page, while the recording was still on. */
+    static final class PartFailed extends IOException {
+        PartFailed(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * Speaks a page part by part into WAV files, then joins them into the page's file. The page's
+     * file is replaced only when every part was spoken: false when stopped, {@link PartFailed} when
+     * the engine failed a part; either way an earlier recording of the page stays as it was.
+     */
+    static boolean recordPage(TextToSpeech tts, String text, File folder, String name, File out)
             throws Exception {
         final List<String> parts = split(text, Math.max(500, TextToSpeech.getMaxSpeechInputLength() - 100));
         final List<File> wavs = new ArrayList<File>();
+        final File tmp = new File(folder, name + ".tmp");
         try {
             for (int i = 0; i < parts.size() && TempHolder.isRecordTTS; i++) {
                 final File wav = new File(folder, name + "-" + i + ".part" + TTSEngine.WAV);
-                if (synthesize(tts, parts.get(i), wav)) {
+                if (!synthesize(tts, parts.get(i), wav)) {
+                    wav.delete();
+                    if (!TempHolder.isRecordTTS) {
+                        return false;
+                    }
+                    throw new PartFailed(name + " part " + (i + 1) + " of " + parts.size());
+                }
+                if (wav.length() > 44) {
                     wavs.add(wav);
+                } else {
+                    // done, with nothing to say: a part of only marks
+                    wav.delete();
                 }
             }
             if (wavs.isEmpty() || !TempHolder.isRecordTTS) {
                 return false;
             }
-            out.delete();
-            toMp3(wavs, out);
-            LOG.d(TAG, "page", out.getName(), out.length());
+            final File done = toMp3(wavs, tmp) ? out : new File(out.getPath().replace(TTSEngine.MP3, TTSEngine.WAV));
+            if (!tmp.renameTo(done)) {
+                done.delete();
+                if (!tmp.renameTo(done)) {
+                    throw new IOException("cannot rename to " + done.getName());
+                }
+            }
+            if (done != out) {
+                // the other format of the page, from an earlier engine, is not this recording
+                out.delete();
+            }
+            LOG.d(TAG, "page", done.getName(), done.length());
             return true;
         } finally {
+            tmp.delete();
             for (File wav : wavs) {
                 wav.delete();
             }
         }
     }
 
-    /** One part into a WAV file; false when the engine fails or is stopped. */
+    /** One part into a WAV file; false when the engine fails, refuses, times out or is stopped. */
     private static boolean synthesize(final TextToSpeech tts, String text, File wav) throws InterruptedException {
         final String id = "record-" + wav.getName();
         final CountDownLatch done = new CountDownLatch(1);
@@ -261,7 +303,7 @@ public final class TTSRecorder {
                 return false;
             }
         }
-        return ok[0] && wav.length() > 44;
+        return ok[0];
     }
 
     /** Text cut into parts no longer than max, at the end of a sentence where one is near. */
@@ -343,12 +385,13 @@ public final class TTSRecorder {
         return info;
     }
 
-    private static void toMp3(List<File> wavs, File out) throws IOException {
+    /** Joins the parts into out: MP3, true; or WAV, false, when the samples are not 16-bit. */
+    private static boolean toMp3(List<File> wavs, File out) throws IOException {
         final WavInfo first = readWav(wavs.get(0));
         if (first.bits != 16) {
             // the encoder takes 16-bit samples only
-            toWav(wavs, new File(out.getPath().replace(TTSEngine.MP3, TTSEngine.WAV)));
-            return;
+            toWav(wavs, out);
+            return false;
         }
         final Lame lame = new Lame();
         lame.open(first.channels, first.sampleRate, 128, 4);
@@ -386,6 +429,7 @@ public final class TTSRecorder {
         } finally {
             lame.close();
         }
+        return true;
     }
 
     private static void toWav(List<File> wavs, File out) throws IOException {

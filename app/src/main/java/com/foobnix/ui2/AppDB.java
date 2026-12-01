@@ -23,6 +23,7 @@ import com.foobnix.model.SimpleMeta;
 import com.foobnix.pdf.info.AppsConfig;
 import com.foobnix.pdf.info.Clouds;
 import com.foobnix.pdf.info.ExtUtils;
+import com.foobnix.pdf.info.TempBook;
 import com.foobnix.pdf.info.R;
 import com.foobnix.pdf.info.wrapper.UITab;
 import com.foobnix.ui2.adapter.FileMetaAdapter;
@@ -195,6 +196,37 @@ public class AppDB {
         }
     }
 
+    /** Every book's path, without reading the rows. */
+    public java.util.Set<String> getAllPaths() {
+        final java.util.Set<String> paths = new java.util.HashSet<>();
+        if (daoSession == null) {
+            return paths;
+        }
+        try (Cursor c = daoSession.getDatabase().rawQuery(
+                "SELECT " + FileMetaDao.Properties.Path.columnName + " FROM " + FileMetaDao.TABLENAME, null)) {
+            while (c.moveToNext()) {
+                paths.add(c.getString(0));
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return paths;
+    }
+
+    /**
+     * Puts these books in place of every book, in one transaction: the library screen, refreshed
+     * while a scan goes on, never reads it empty in between.
+     */
+    public void replaceAll(final List<FileMeta> list) {
+        if (fileMetaDao == null) {
+            return;
+        }
+        daoSession.runInTx(() -> {
+            fileMetaDao.deleteAll();
+            fileMetaDao.insertOrReplaceInTx(list, true);
+        });
+    }
+
     public List<FileMeta> deleteAllSafe() {
         try {
             List<FileMeta> list = fileMetaDao.queryBuilder().whereOr(FileMetaDao.Properties.Tag.isNotNull(), FileMetaDao.Properties.IsStar.eq(1), FileMetaDao.Properties.IsRecent.eq(1)).list();
@@ -250,6 +282,11 @@ public class AppDB {
             LOG.d("Can't add to recent, it's not a file", path);
             return;
         }
+        // Another app's book read from a copy: in Recent only once it is saved
+        if (TempBook.is(path)) {
+            LOG.d("Can't add to recent, a temporary copy", path);
+            return;
+        }
         LOG.d("Add Recent", path);
         if (!path.endsWith("json") && !path.endsWith("temp.txt")) {
             FileMeta load = getOrCreate(path);
@@ -260,6 +297,89 @@ public class AppDB {
             AppData.get().addRecent(new SimpleMeta(path, System.currentTimeMillis()));
         }
 
+    }
+
+    public boolean hasLibraryBookOfSize(long size) {
+        try {
+            return fileMetaDao != null && fileMetaDao.queryBuilder()
+                                                     .where(FileMetaDao.Properties.IsSearchBook.eq(1), FileMetaDao.Properties.Size.eq(size))
+                                                     .count() > 0;
+        } catch (Exception e) {
+            LOG.e(e);
+            return false;
+        }
+    }
+
+    /**
+     * The Library book a handed-over file is a copy of: the same size, and the same file name or,
+     * when the title is given, the same title (and author, if both have one). A file manager
+     * opening a book from a folder of the Library hands it over like any other app does.
+     */
+    public FileMeta findLibraryBook(String name, long size, String title, String author) {
+        if (fileMetaDao == null || size <= 0) {
+            return null;
+        }
+        try {
+            final java.util.LinkedHashMap<String, FileMeta> candidates = new java.util.LinkedHashMap<>();
+            for (FileMeta meta : fileMetaDao.queryBuilder()
+                                            .where(FileMetaDao.Properties.IsSearchBook.eq(1), FileMetaDao.Properties.Size.eq(size))
+                                            .list()) {
+                candidates.put(meta.getPath(), meta);
+            }
+            // Rows the scan left without a size are found by name
+            if (TxtUtils.isNotEmpty(name)) {
+                for (FileMeta meta : fileMetaDao.queryBuilder()
+                                                .where(FileMetaDao.Properties.IsSearchBook.eq(1), FileMetaDao.Properties.Path.like("%/" + name))
+                                                .list()) {
+                    candidates.put(meta.getPath(), meta);
+                }
+            }
+            FileMeta byTitle = null;
+            for (FileMeta meta : candidates.values()) {
+                final String path = meta.getPath();
+                if (path == null || TempBook.is(path) || ExtUtils.isExteralSD(path)) {
+                    continue;
+                }
+                final File file = new File(path);
+                if (!file.isFile() || !file.canRead() || file.length() != size) {
+                    continue;
+                }
+                if (TxtUtils.isNotEmpty(name) && name.equals(file.getName())) {
+                    return meta;
+                }
+                if (byTitle == null && TxtUtils.isNotEmpty(title) && title.trim().equalsIgnoreCase(TxtUtils.nullToEmpty(meta.getTitle()).trim())) {
+                    boolean authorsAgree = TxtUtils.isEmpty(author) || TxtUtils.isEmpty(meta.getAuthor())
+                            || author.trim().equalsIgnoreCase(meta.getAuthor().trim());
+                    if (authorsAgree) {
+                        byTitle = meta;
+                    }
+                }
+            }
+            return byTitle;
+        } catch (Exception e) {
+            LOG.e(e);
+            return null;
+        }
+    }
+
+    /** Whether a book other than this one, not a temporary copy, has its file name. */
+    public boolean isNameUsedElsewhere(String path) {
+        if (fileMetaDao == null) {
+            return true;
+        }
+        try {
+            final String name = ExtUtils.getFileName(path);
+            List<FileMeta> list = fileMetaDao.queryBuilder().where(FileMetaDao.Properties.Path.like("%/" + name)).list();
+            for (FileMeta meta : list) {
+                if (!path.equals(meta.getPath()) && !TempBook.is(meta.getPath()) && name.equals(ExtUtils.getFileName(meta.getPath()))) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Exception e) {
+            LOG.e(e);
+            return true;
+        }
     }
 
     public void addStarFile(String path) {

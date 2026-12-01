@@ -3,6 +3,7 @@ package com.foobnix.model;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.android.utils.MyMath;
 import com.foobnix.android.utils.Objects;
+import com.foobnix.android.utils.TxtUtils;
 import com.foobnix.pdf.info.Urls;
 import com.foobnix.sys.TempHolder;
 
@@ -94,7 +95,25 @@ public class AppBook implements CurrentPageListener {
     }
 
 
-    public void currentPageChanged(int page, int pages) {
+    /**
+     * Writes the page text and the exact place read for the page at {@code p}, scrolled to
+     * {@code y} - only if the book is still there. They were read on a thread of their own while
+     * the reader may have turned the page; the check and the write are one step with
+     * {@link #currentPageChanged}, so the text of a page left behind never sits beside the
+     * percentage of the page turned to.
+     *
+     * @return whether they were written
+     */
+    public synchronized boolean setPlaceIfStillAt(float p, float y, String pt, String cfi) {
+        if (this.p != p || this.y != y) {
+            return false;
+        }
+        this.pt = pt;
+        this.cfi = cfi;
+        return true;
+    }
+
+    public synchronized void currentPageChanged(int page, int pages) {
         if (page <= 0 || pages <= 0) {
             //if (LOG.isEnable) {
             //    throw new RuntimeException("Error!!! " + page + " : " + pages);
@@ -119,6 +138,27 @@ public class AppBook implements CurrentPageListener {
 
     }
 
+
+    /**
+     * Whether two records keep the reader in the same place: the same percentage, page text and
+     * place in the book. A record from another device can keep the percentage, so the page it
+     * points at, and still have its text on the page next to it in this layout.
+     */
+    public static boolean samePlace(AppBook a, AppBook b) {
+        if (a == b) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        return samePlace(a.p, a.pt, a.cfi, b.p, b.pt, b.cfi);
+    }
+
+    static boolean samePlace(float p1, String pt1, String cfi1, float p2, String pt2, String cfi2) {
+        return p1 == p2
+                && TxtUtils.nullToEmpty(pt1).equals(TxtUtils.nullToEmpty(pt2))
+                && TxtUtils.nullToEmpty(cfi1).equals(TxtUtils.nullToEmpty(cfi2));
+    }
 
     public PageIndex getCurrentPage(int pages) {
         if (pages <= 0) {

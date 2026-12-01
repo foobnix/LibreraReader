@@ -17,12 +17,12 @@ import com.foobnix.android.utils.TxtUtils;
 import com.foobnix.dao2.FileMeta;
 import com.foobnix.mobi.parser.IOUtils;
 import com.foobnix.model.AppProfile;
-import com.foobnix.model.AppSP;
 import com.foobnix.model.AppState;
 import com.foobnix.pdf.info.TintUtil;
 import com.foobnix.pdf.info.Android6;
 import com.foobnix.pdf.info.ExtUtils;
 import com.foobnix.pdf.info.R;
+import com.foobnix.pdf.info.TempBook;
 import com.foobnix.ui2.MyContextWrapper;
 
 import java.io.File;
@@ -108,8 +108,8 @@ public class OpenerActivity extends Activity {
         LOG.d(TAG, " Scheme", getIntent().getScheme());
         LOG.d(TAG, " Mime", getIntent().getType());
 
-        File downloadsDir = AppSP.get().getTempDownloadBooks(getApplicationContext());
-        downloadsDir.mkdirs();
+        // Read from a copy that goes when the book is closed, unless the reader saves it
+        File downloadsDir = TempBook.dir(getApplicationContext());
 
         File file = new File("");
 
@@ -200,8 +200,15 @@ public class OpenerActivity extends Activity {
             name = TxtUtils.fixFileName(name);
             file = new File(downloadsDir, name);
 
+            // Saved from here before: the book in the download folder is the one read
+            File savedBook = TempBook.findSaved(name, size);
+            if (savedBook != null) {
+                LOG.d(TAG, "Saved before", savedBook);
+                file = savedBook;
+            }
 
-            if (file.length() != MyMath.longValueOfNoException(size)) {
+
+            if (TempBook.is(file.getPath()) && file.length() != MyMath.longValueOfNoException(size)) {
                 file.delete();
                 LOG.d(TAG, "Delete old file");
             }
@@ -218,6 +225,13 @@ public class OpenerActivity extends Activity {
                 LOG.e(e);
             }
             LOG.d(TAG, "File:", file.getPath());
+        }
+
+        // The copy of a book of the Library, though named otherwise: that book is read
+        File libraryBook = TempBook.findLibraryBook(file);
+        if (libraryBook != null) {
+            LOG.d(TAG, "In the Library", libraryBook);
+            file = libraryBook;
         }
 
         if (file == null || !file.canRead() || !file.isFile()) {

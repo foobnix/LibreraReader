@@ -275,6 +275,8 @@
    <string name="delete">删除</string>
    <string name="remove_from_library">移出书库</string>
    <string name="add_to_library">添加到书库</string>
+   <string name="keep_book_in_library">将这本书添加到书库?</string>
+   <string name="book_saved_to">已保存到 %1$s</string>
    <string name="send_snapshot_of_the_page">发送页面</string>
    <string name="file_info">文件信息</string>
    <string name="archive_files">压缩包</string>

@@ -275,6 +275,8 @@
    <string name="delete">Radera</string>
    <string name="remove_from_library">Ta bort från biblioteket</string>
    <string name="add_to_library">Lägga till i biblioteket</string>
+   <string name="keep_book_in_library">Lägga till den här boken i biblioteket?</string>
+   <string name="book_saved_to">Sparad i %1$s</string>
    <string name="send_snapshot_of_the_page">Skicka ögonblicksbild av sidan</string>
    <string name="file_info">Filinformation</string>
    <string name="archive_files">Arkiv~~POS=TRUNC filer~~POS=HEADCOMP</string>

@@ -275,6 +275,8 @@
    <string name="delete">Trinti</string>
    <string name="remove_from_library">Pašalinti iš bibliotekos</string>
    <string name="add_to_library">Įtraukti į biblioteką</string>
+   <string name="keep_book_in_library">Įtraukti šią knygą į biblioteką?</string>
+   <string name="book_saved_to">Išsaugota į %1$s</string>
    <string name="send_snapshot_of_the_page">Siųsti puslapio kopiją</string>
    <string name="file_info">Failo informacija</string>
    <string name="archive_files">Archyvuoti failus</string>

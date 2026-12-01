@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
@@ -162,6 +163,8 @@ public class SearchFragment2 extends UIFragment<FileMeta> {
         @Override public void onReceive(Context context, Intent intent) {
 
             if (BooksService.RESULT_SEARCH_FINISH.equals(intent.getStringExtra(Intent.EXTRA_TEXT))) {
+                scanHint = null;
+                scanListing = false;
                 searchAndOrderAsync();
                 setSearchHint(R.string.library);
                 isLibraryReady = true;
@@ -175,16 +178,22 @@ public class SearchFragment2 extends UIFragment<FileMeta> {
                 if (count > 0) {
                     countBooks.setText("" + count);
                 }
-                setSearchHint(R.string.searching_please_wait_);
+                scanListing = true;
+                scanHint = getString(R.string.searching_please_wait_);
+                setSearchHint(scanHint);
                 isLibraryReady = false;
             } else if (BooksService.RESULT_BUILD_LIBRARY.equals(intent.getStringExtra(Intent.EXTRA_TEXT))) {
                 isLibraryReady = false;
+                scanListing = false;
                 final int percent = intent.getIntExtra(BooksService.EXTRA_PERCENT, -1);
                 if (percent >= 0 && getContext() != null) {
-                    setSearchHint(getString(R.string.processing_books_percent, percent));
+                    scanHint = getString(R.string.processing_books_percent, percent);
                 } else {
-                    setSearchHint(R.string.extracting_information_from_books);
+                    scanHint = getString(R.string.extracting_information_from_books);
                 }
+                setSearchHint(scanHint);
+            } else if (BooksService.RESULT_BOOKS_SAVED.equals(intent.getStringExtra(Intent.EXTRA_TEXT))) {
+                scheduleScanRefresh();
             } else if (BooksService.RESULT_SEARCH_MESSAGE_TXT.equals(intent.getStringExtra(Intent.EXTRA_TEXT))) {
                 setSearchHint(intent.getStringExtra("TEXT"));
             } else if (BooksService.RESULT_NOTIFY_ALL.equals(intent.getStringExtra(Intent.EXTRA_TEXT))) {
@@ -195,6 +204,42 @@ public class SearchFragment2 extends UIFragment<FileMeta> {
         }
 
     };
+    /** What the field says while a scan goes on: kept when the list is refreshed under it */
+    private String scanHint;
+    /** The scan is still walking the folders: the count shown is of the books found, not listed */
+    private boolean scanListing;
+    /** Between two refreshes while a scan goes on, at least */
+    private static final long SCAN_REFRESH_MS = 2500;
+    private boolean scanRefreshPending;
+    private long scanRefreshedAt;
+    private volatile long lastQueryMs;
+    private final Runnable scanRefresh = new Runnable() {
+        @Override public void run() {
+            scanRefreshPending = false;
+            if (!isAdded() || searchEditText == null || Apps.isDestroyedActivity(getActivity())) {
+                return;
+            }
+            scanRefreshedAt = SystemClock.uptimeMillis();
+            populateQuietly();
+        }
+    };
+
+    /**
+     * Shows the books a scan going on has saved so far. Not on every batch: the list is read
+     * again whole, and on a big library that takes a while, so the refreshes are spaced by
+     * several times what the last one took. The first books of an empty list are shown at once.
+     */
+    private void scheduleScanRefresh() {
+        if (handler == null || scanRefreshPending) {
+            return;
+        }
+        scanRefreshPending = true;
+        final long gap = Math.max(SCAN_REFRESH_MS, lastQueryMs * 4);
+        final boolean empty = searchAdapter == null || searchAdapter.getItemsList().isEmpty();
+        final long delay = empty ? 0 : Math.max(0, scanRefreshedAt + gap - SystemClock.uptimeMillis());
+        handler.postDelayed(scanRefresh, delay);
+    }
+
     Runnable sortAndSeach = new Runnable() {
 
         @Override public void run() {
@@ -701,8 +746,7 @@ public class SearchFragment2 extends UIFragment<FileMeta> {
     private void seachAll() {
         try {
             LOG.d("SeachFragment2", "seachAll");
-            searchAdapter.clearItems();
-            searchAdapter.notifyDataSetChanged();
+            // The books shown stay until the scan has its own to show: it saves them as it finds them
             IMG.clearMemoryCache();
             IMG.clearDiscCache();
             //BooksService.startForeground(getActivity(), BooksService.ACTION_SEARCH_ALL);
@@ -771,6 +815,16 @@ public class SearchFragment2 extends UIFragment<FileMeta> {
 
     @Override public List<FileMeta> prepareDataInBackground() {
         LOG.d("SeachFragment2", "prepareDataInBackground");
+        final long started = SystemClock.uptimeMillis();
+        try {
+            return prepareLibrary();
+        } finally {
+            lastQueryMs = SystemClock.uptimeMillis() - started;
+            LOG.d("SeachFragment2", "prepareDataInBackground took", lastQueryMs);
+        }
+    }
+
+    private List<FileMeta> prepareLibrary() {
         String txt = searchEditText.getText()
                                    .toString()
                                    .trim();
@@ -796,6 +850,10 @@ public class SearchFragment2 extends UIFragment<FileMeta> {
 
             ExtUtils.removeReadBooks(searchBy);
             ExtUtils.removeNotFound(searchBy);
+            if (!Android6.canWrite(LibreraApp.context)) {
+                // Not allowed to read storage yet: what the library knows of it cannot be opened
+                ExtUtils.removeUnreadable(searchBy);
+            }
 
             List<String> result = new ArrayList<String>();
             boolean byGenre = txt.startsWith(SEARCH_IN.GENRE.getDotPrefix());
@@ -919,7 +977,12 @@ public class SearchFragment2 extends UIFragment<FileMeta> {
         String txt = searchEditText.getText()
                                    .toString()
                                    .trim();
-        setSearchHint(R.string.library);
+        if (scanHint != null && BooksService.isRunning) {
+            // Refreshed while the scan goes on: the field keeps saying how far it is
+            setSearchHint(scanHint);
+        } else {
+            setSearchHint(R.string.library);
+        }
 
         //if(AppsConfig.IS_LOG){
         //setSearchHint(Apps.getApplicationName(getContext()));
@@ -1039,7 +1102,9 @@ public class SearchFragment2 extends UIFragment<FileMeta> {
 
         }
 
-        showBookCount();
+        if (!(scanListing && BooksService.isRunning)) {
+            showBookCount();
+        }
 
     }
 
@@ -1254,6 +1319,9 @@ public class SearchFragment2 extends UIFragment<FileMeta> {
         LOG.d("SearchFragment2 onDestroy");
         LocalBroadcastManager.getInstance(getActivity())
                              .unregisterReceiver(broadcastReceiver);
+        if (handler != null) {
+            handler.removeCallbacks(scanRefresh);
+        }
         cacheItems = null;
 
     }

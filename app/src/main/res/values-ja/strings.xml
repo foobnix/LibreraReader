@@ -275,6 +275,8 @@
    <string name="delete">削除</string>
    <string name="remove_from_library">ライブラリから削除する</string>
    <string name="add_to_library">ライブラリに追加する</string>
+   <string name="keep_book_in_library">この本をライブラリに追加しますか?</string>
+   <string name="book_saved_to">%1$s に保存しました</string>
    <string name="send_snapshot_of_the_page">ページのスナップショットを送信</string>
    <string name="file_info">ファイル情報</string>
    <string name="archive_files">アーカイブファイル</string>

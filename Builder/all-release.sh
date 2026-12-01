@@ -30,9 +30,9 @@ cd ../
 # One gradle run at a time, and nothing is built until the raised version is on disk.
 CODE_BEFORE=$(sed -n 's/^appCodeNumber=//p' app/gradle.properties | tr -d ' \r')
 
-./gradlew clean || exit 1
-./gradlew incVersion || exit 1
-./gradlew updateFDroid || exit 1
+./gradlew --no-build-cache clean || exit 1
+./gradlew --no-build-cache incVersion || exit 1
+./gradlew --no-build-cache updateFDroid || exit 1
 
 CODE_AFTER=$(sed -n 's/^appCodeNumber=//p' app/gradle.properties | tr -d ' \r')
 if [ -z "$CODE_AFTER" ] || [ "$CODE_AFTER" = "$CODE_BEFORE" ]; then
@@ -45,22 +45,22 @@ echo "Version raised: $CODE_BEFORE -> $CODE_AFTER"
 #./gradlew assembleEbookaRelease bundleEbookaRelease
 
 
-./gradlew assembleLibreraRelease -Pmupdf=$MUPDF || exit 1
-./gradlew assemblePdf_v2Release -Pmupdf=$MUPDF || exit 1
-./gradlew assembleEbookaRelease -Pmupdf=$MUPDF || exit 1
-./gradlew assemblePdf_classicRelease -Pmupdf=$MUPDF || exit 1
-./gradlew assembleTts_readerRelease -Pmupdf=$MUPDF || exit 1
-./gradlew assembleEpub_readerRelease -Pmupdf=$MUPDF || exit 1
-./gradlew assembleProRelease -Pmupdf=$MUPDF || exit 1
-./gradlew assembleTts_readerRelease -Pmupdf=$MUPDF || exit 1
-./gradlew assembleEpub_readerRelease -Pmupdf=$MUPDF || exit 1
-./gradlew assembleFdroidRelease -Pmupdf=$MUPDF || exit 1
+./gradlew --no-build-cache assembleLibreraRelease -Pmupdf=$MUPDF || exit 1
+./gradlew --no-build-cache assemblePdf_v2Release -Pmupdf=$MUPDF || exit 1
+./gradlew --no-build-cache assembleEbookaRelease -Pmupdf=$MUPDF || exit 1
+./gradlew --no-build-cache assemblePdf_classicRelease -Pmupdf=$MUPDF || exit 1
+./gradlew --no-build-cache assembleTts_readerRelease -Pmupdf=$MUPDF || exit 1
+./gradlew --no-build-cache assembleEpub_readerRelease -Pmupdf=$MUPDF || exit 1
+./gradlew --no-build-cache assembleProRelease -Pmupdf=$MUPDF || exit 1
+./gradlew --no-build-cache assembleTts_readerRelease -Pmupdf=$MUPDF || exit 1
+./gradlew --no-build-cache assembleEpub_readerRelease -Pmupdf=$MUPDF || exit 1
+./gradlew --no-build-cache assembleFdroidRelease -Pmupdf=$MUPDF || exit 1
 
-./gradlew assembleFdroidWRelease -Pmupdf=$MUPDF || exit 1
-./gradlew assembleProWRelease -Pmupdf=$MUPDF || exit 1
+./gradlew --no-build-cache assembleFdroidWRelease -Pmupdf=$MUPDF || exit 1
+./gradlew --no-build-cache assembleProWRelease -Pmupdf=$MUPDF || exit 1
 
 
-./gradlew copyApks -Prelease -Pmupdf=$MUPDF || exit 1
+./gradlew --no-build-cache copyApks -Prelease -Pmupdf=$MUPDF || exit 1
 # Crash reports on Play stay obfuscated for an app uploaded as APKs: Play gets the R8 mapping only
 # inside an .aab. For each app uploaded as APKs, upload "<app>-mapping.txt" from the release folder
 # in Play Console > App bundle explorer > the version > Downloads > ReTrace mapping file.

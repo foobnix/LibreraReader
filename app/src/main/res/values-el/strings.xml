@@ -275,6 +275,8 @@
    <string name="delete">Διαγράφω</string>
    <string name="remove_from_library">Αφαίρεση από τη βιβλιοθήκη</string>
    <string name="add_to_library">Προσθήκη στη βιβλιοθήκη</string>
+   <string name="keep_book_in_library">Προσθήκη αυτού του βιβλίου στη βιβλιοθήκη;</string>
+   <string name="book_saved_to">Αποθηκεύτηκε στο %1$s</string>
    <string name="send_snapshot_of_the_page">Αποστολή σελίδας</string>
    <string name="file_info">Πληροφορίες αρχείου</string>
    <string name="archive_files">Αρχεία αρχειοθέτησης</string>

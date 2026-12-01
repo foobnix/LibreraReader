@@ -275,6 +275,8 @@
    <string name="delete">Slett</string>
    <string name="remove_from_library">Fjern fra biblioteket</string>
    <string name="add_to_library">Legge til i biblioteket</string>
+   <string name="keep_book_in_library">Legge til denne boken i biblioteket?</string>
+   <string name="book_saved_to">Lagret i %1$s</string>
    <string name="send_snapshot_of_the_page">Send øyeblikksbilde av siden</string>
    <string name="file_info">Filinformasjon</string>
    <string name="archive_files">Arkiver filer</string>

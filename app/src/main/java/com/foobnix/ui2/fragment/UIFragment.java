@@ -122,7 +122,7 @@ public abstract class UIFragment<T> extends Fragment {
     @Override
     public void onViewCreated(View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        if (populateAgain) populate();
+        if (populateAgain) populate(populateAgainQuietly);
 
         //TxtUtils.updateAllLinks(view);
         if (AppState.get().appTheme == AppState.THEME_INK) {
@@ -758,7 +758,8 @@ public abstract class UIFragment<T> extends Fragment {
     public void onDestroyView() {
         populateGeneration++;
         populateAgain = true;
-        handler.removeCallbacks(showProgress);
+        populateAgainQuietly = false;
+        populationHandler.removeCallbacks(showProgress);
         super.onDestroyView();
     }
 
@@ -784,54 +785,74 @@ public abstract class UIFragment<T> extends Fragment {
         return MyProgressBar != null && MyProgressBar.getVisibility() == View.VISIBLE;
     }
 
+    // Query completion must still run when the view's handler is cleared on detach.
+    private final Handler populationHandler = new Handler(Looper.getMainLooper());
     private boolean populateAgain;
+    private boolean populateAgainQuietly = true;
     private int populateGeneration;
     private final Runnable showProgress = () -> {
         if (inProgress && MyProgressBar != null) MyProgressBar.setVisibility(View.VISIBLE);
     };
 
     public void populate() {
+        populate(false);
+    }
+
+    /** Refreshes the list without showing the progress bar during a scan. */
+    public void populateQuietly() {
+        populate(true);
+    }
+
+    private void populate(final boolean quietly) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            handler.post(this::populate);
+            populationHandler.post(() -> populate(quietly));
             return;
         }
-        if (inProgress) {
+        if (inProgress || !isAdded() || getView() == null) {
             populateAgain = true;
+            populateAgainQuietly &= quietly;
             return;
         }
-        if (!isAdded() || getView() == null) {
-            populateAgain = true;
-            return;
-        }
+
         final int generation = ++populateGeneration;
         inProgress = true;
         populateAgain = false;
-        handler.postDelayed(showProgress, 100);
-        AppsConfig.executorService.submit(() -> {
-            List<T> result = null;
-            boolean succeeded = false;
-            try {
-                result = prepareDataInBackgroundSync();
-                succeeded = true;
-            } catch (Exception failure) {
-                LOG.e(failure);
-            }
-            final List<T> prepared = result;
-            final boolean ready = succeeded;
-            handler.post(() -> {
-                inProgress = false;
-                handler.removeCallbacks(showProgress);
-                if (MyProgressBar != null) MyProgressBar.setVisibility(View.GONE);
-                if (isAdded() && getView() != null && ready && !populateAgain && generation == populateGeneration) {
-                    try {
-                        populateDataInUI(prepared);
-                    } catch (Exception failure) {
-                        LOG.e(failure);
-                    }
+        populateAgainQuietly = true;
+        if (!quietly) populationHandler.postDelayed(showProgress, 100);
+
+        try {
+            AppsConfig.executorService.submit(() -> {
+                List<T> result = null;
+                boolean succeeded = false;
+                try {
+                    result = prepareDataInBackgroundSync();
+                    succeeded = true;
+                } catch (Exception failure) {
+                    LOG.e(failure);
                 }
-                if (populateAgain) populate();
+                final List<T> prepared = result;
+                final boolean ready = succeeded;
+                populationHandler.post(() -> {
+                    inProgress = false;
+                    populationHandler.removeCallbacks(showProgress);
+                    if (isAdded() && getView() != null) {
+                        if (MyProgressBar != null) MyProgressBar.setVisibility(View.GONE);
+                        if (ready && !populateAgain && generation == populateGeneration) {
+                            try {
+                                populateDataInUI(prepared);
+                            } catch (Exception failure) {
+                                LOG.e(failure);
+                            }
+                        }
+                        if (populateAgain) populate(populateAgainQuietly);
+                    }
+                });
             });
-        });
+        } catch (RuntimeException failure) {
+            inProgress = false;
+            populationHandler.removeCallbacks(showProgress);
+            throw failure;
+        }
     }
 
     /** Width of one grid column in dp, 0 when the list is not a grid. */
