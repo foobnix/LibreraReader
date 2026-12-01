@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Sincronizare (unitate Google)</string>
    <string name="single_tap_to_select_text">Atingeți singur pentru a selecta textul</string>
    <string name="sync_book">Sincronizați o carte</string>
+   <string name="remove_from_cloud">Elimină din cloud</string>
+   <string name="remove_from_cloud_confirm">Cartea rămâne pe acest dispozitiv. Va fi ștearsă din cloud și de pe celelalte dispozitive sincronizate.</string>
    <string name="sync">Sincronizați</string>
    <string name="synchronized_folder">Folderul sincronizat</string>
    <string name="today">Astăzi</string>

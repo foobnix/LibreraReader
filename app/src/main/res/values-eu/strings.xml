@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Sinkronizatu (Google Drive)</string>
    <string name="single_tap_to_select_text">Ukitu bat testua hautatzeko</string>
    <string name="sync_book">Sinkronizatu liburu bat</string>
+   <string name="remove_from_cloud">Kendu hodeitik</string>
+   <string name="remove_from_cloud_confirm">Liburua gailu honetan geratzen da. Hodeitik eta sinkronizatutako beste gailuetatik ezabatuko da.</string>
    <string name="sync">Sinkronizatu</string>
    <string name="synchronized_folder">Karpeta sinkronizatu da</string>
    <string name="today">Gaur</string>

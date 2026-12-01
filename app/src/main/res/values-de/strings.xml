@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Synchronisieren mit Google Drive</string>
    <string name="single_tap_to_select_text">Einmal tippen, um Text auszuwählen</string>
    <string name="sync_book">Dokument synchronisieren</string>
+   <string name="remove_from_cloud">Aus der Cloud entfernen</string>
+   <string name="remove_from_cloud_confirm">Das Buch bleibt auf diesem Gerät. Es wird aus der Cloud und von Ihren anderen synchronisierten Geräten gelöscht.</string>
    <string name="sync">Sync</string>
    <string name="synchronized_folder">Synchronisierter Ordner</string>
    <string name="today">Heute</string>

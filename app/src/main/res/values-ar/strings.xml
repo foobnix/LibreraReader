@@ -586,6 +586,8 @@
    <string name="sync_google_drive">مزامنة (محرك جوجل)</string>
    <string name="single_tap_to_select_text">بنقرة واحدة لتحديد النص</string>
    <string name="sync_book">مزامنة كتاب</string>
+   <string name="remove_from_cloud">إزالة من السحابة</string>
+   <string name="remove_from_cloud_confirm">يبقى الكتاب على هذا الجهاز. سيُحذف من السحابة ومن أجهزتك الأخرى المتزامنة.</string>
    <string name="sync">مزامنة</string>
    <string name="synchronized_folder">مجلد متزامن</string>
    <string name="today">اليوم</string>

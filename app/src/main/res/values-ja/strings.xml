@@ -586,6 +586,8 @@
    <string name="sync_google_drive">同期（Googleドライブ）</string>
    <string name="single_tap_to_select_text">シングルタップでテキストを選択</string>
    <string name="sync_book">本を同期する</string>
+   <string name="remove_from_cloud">クラウドから削除</string>
+   <string name="remove_from_cloud_confirm">本はこのデバイスに残ります。クラウドと、同期している他のデバイスから削除されます。</string>
    <string name="sync">同期する</string>
    <string name="synchronized_folder">同期フォルダ</string>
    <string name="today">今日</string>

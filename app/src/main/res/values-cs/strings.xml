@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Synchronizace (Disk Google)</string>
    <string name="single_tap_to_select_text">Vybrat text jedním klepnutím</string>
    <string name="sync_book">Synchronizovat</string>
+   <string name="remove_from_cloud">Odebrat z cloudu</string>
+   <string name="remove_from_cloud_confirm">Kniha zůstane v tomto zařízení. Bude smazána z cloudu a z vašich dalších synchronizovaných zařízení.</string>
    <string name="sync">Synchronizovat</string>
    <string name="synchronized_folder">Synchronizovat složku</string>
    <string name="today">Dnes</string>

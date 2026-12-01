@@ -586,6 +586,8 @@
    <string name="sync_google_drive">सिंक (Google ड्राइव)</string>
    <string name="single_tap_to_select_text">पाठ का चयन करने के लिए एकल-टैप करें</string>
    <string name="sync_book">एक किताब सिंक करें</string>
+   <string name="remove_from_cloud">क्लाउड से हटाएँ</string>
+   <string name="remove_from_cloud_confirm">पुस्तक इस डिवाइस पर बनी रहेगी। इसे क्लाउड और आपके अन्य सिंक किए गए डिवाइसों से हटा दिया जाएगा।</string>
    <string name="sync">सिंक</string>
    <string name="synchronized_folder">सिंक्रनाइज़ फ़ोल्डर</string>
    <string name="today">आज</string>

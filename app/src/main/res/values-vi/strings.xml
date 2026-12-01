@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Đồng bộ hóa (ổ đĩa google)</string>
    <string name="single_tap_to_select_text">Nhấn một lần để chọn văn bản</string>
    <string name="sync_book">Đồng bộ một cuốn sách</string>
+   <string name="remove_from_cloud">Xóa khỏi đám mây</string>
+   <string name="remove_from_cloud_confirm">Sách vẫn còn trên thiết bị này. Sách sẽ bị xóa khỏi đám mây và khỏi các thiết bị đã đồng bộ khác của bạn.</string>
    <string name="sync">Đồng bộ hóa</string>
    <string name="synchronized_folder">Thư mục đồng bộ</string>
    <string name="today">Hôm nay</string>

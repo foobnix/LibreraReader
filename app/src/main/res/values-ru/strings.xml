@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Синхронизация (Google Drive)</string>
    <string name="single_tap_to_select_text">Выделять текст коротким тапом вместо длинного</string>
    <string name="sync_book">Синхронизировать книгу</string>
+   <string name="remove_from_cloud">Удалить из облака</string>
+   <string name="remove_from_cloud_confirm">Книга останется на этом устройстве. Она будет удалена из облака и с других ваших синхронизированных устройств.</string>
    <string name="sync">Синхронизация</string>
    <string name="synchronized_folder">Синхронизированная папка</string>
    <string name="today">Сегодня,</string>

@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Szinkronizálás (Google meghajtó)</string>
    <string name="single_tap_to_select_text">Egyetlen gombbal válassza ki a szöveget</string>
    <string name="sync_book">Szinkronizál egy könyvet</string>
+   <string name="remove_from_cloud">Eltávolítás a felhőből</string>
+   <string name="remove_from_cloud_confirm">A könyv ezen az eszközön marad. Törlődik a felhőből és a többi szinkronizált eszközödről.</string>
    <string name="sync">Szinkronizál</string>
    <string name="synchronized_folder">Szinkronizált mappát</string>
    <string name="today">Ma</string>

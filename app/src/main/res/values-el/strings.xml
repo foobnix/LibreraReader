@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Συγχρονισμός (Google drive)</string>
    <string name="single_tap_to_select_text">Επιλογή με ένα πάτημα</string>
    <string name="sync_book">Συγχρονισμός</string>
+   <string name="remove_from_cloud">Αφαίρεση από το cloud</string>
+   <string name="remove_from_cloud_confirm">Το βιβλίο παραμένει σε αυτή τη συσκευή. Θα διαγραφεί από το cloud και από τις άλλες συγχρονισμένες συσκευές σας.</string>
    <string name="sync">Συγχρονισμός</string>
    <string name="synchronized_folder">Συγχρονισμένος φάκελος</string>
    <string name="today">Σήμερα</string>

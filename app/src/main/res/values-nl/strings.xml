@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Synchroniseer met google drive</string>
    <string name="single_tap_to_select_text">Tik één keer om tekst te selecteren</string>
    <string name="sync_book">Een boek synchroniseren</string>
+   <string name="remove_from_cloud">Uit de cloud verwijderen</string>
+   <string name="remove_from_cloud_confirm">Het boek blijft op dit apparaat. Het wordt verwijderd uit de cloud en van je andere gesynchroniseerde apparaten.</string>
    <string name="sync">Synchroniseren</string>
    <string name="synchronized_folder">Gesynchroniseerde map</string>
    <string name="today">Vandaag</string>

@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Синхрондау (Google drive)</string>
    <string name="single_tap_to_select_text">Мәтінді таңдау үшін бір рет түртіңіз</string>
    <string name="sync_book">Кітапты синхрондау</string>
+   <string name="remove_from_cloud">Бұлттан жою</string>
+   <string name="remove_from_cloud_confirm">Кітап осы құрылғыда қалады. Ол бұлттан және басқа синхрондалған құрылғыларыңыздан жойылады.</string>
    <string name="sync">Синхрондау</string>
    <string name="synchronized_folder">Синхрондалған қалта</string>
    <string name="today">Бүгін</string>

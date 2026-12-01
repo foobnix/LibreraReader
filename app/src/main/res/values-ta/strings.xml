@@ -586,6 +586,8 @@
    <string name="sync_google_drive">ஒத்திசைவு (கூகிள் இயக்ககம்)</string>
    <string name="single_tap_to_select_text">ஒற்றை-தட்டு தேர்வு</string>
    <string name="sync_book">ஒத்திசைவு</string>
+   <string name="remove_from_cloud">மேகக்கணியிலிருந்து அகற்று</string>
+   <string name="remove_from_cloud_confirm">புத்தகம் இந்தச் சாதனத்தில் இருக்கும். மேகக்கணியிலிருந்தும் ஒத்திசைக்கப்பட்ட உங்கள் பிற சாதனங்களிலிருந்தும் அது நீக்கப்படும்.</string>
    <string name="sync">ஒத்திசைவு</string>
    <string name="synchronized_folder">ஒத்திசைக்கப்பட்ட கோப்புறை</string>
    <string name="today">இன்று</string>

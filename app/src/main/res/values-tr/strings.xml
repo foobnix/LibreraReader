@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Senkronizasyon (Google drive)</string>
    <string name="single_tap_to_select_text">Metni seçmek için tek dokunuşla</string>
    <string name="sync_book">Bir kitabı senkronize et</string>
+   <string name="remove_from_cloud">Buluttan kaldır</string>
+   <string name="remove_from_cloud_confirm">Kitap bu cihazda kalır. Buluttan ve eşitlenmiş diğer cihazlarınızdan silinir.</string>
    <string name="sync">Senkronize etmek</string>
    <string name="synchronized_folder">Senkronize klasör</string>
    <string name="today">Bugün</string>

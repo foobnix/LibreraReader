@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Sincronitza (Google Drive)</string>
    <string name="single_tap_to_select_text">Selecciona el text amb un sol toc</string>
    <string name="sync_book">Sincronitza</string>
+   <string name="remove_from_cloud">Elimina del núvol</string>
+   <string name="remove_from_cloud_confirm">El llibre es queda en aquest dispositiu. S\'esborrarà del núvol i dels altres dispositius sincronitzats.</string>
    <string name="sync">Sincronitza</string>
    <string name="synchronized_folder">Carpeta sincronitzada</string>
    <string name="today">Avui</string>

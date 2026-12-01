@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Сінхранізацыя (гугл дыск)</string>
    <string name="single_tap_to_select_text">Выбар адным націскам</string>
    <string name="sync_book">Сінхранізацыя</string>
+   <string name="remove_from_cloud">Выдаліць з воблака</string>
+   <string name="remove_from_cloud_confirm">Кніга застанецца на гэтай прыладзе. Яна будзе выдалена з воблака і з іншых вашых сінхранізаваных прылад.</string>
    <string name="sync">Сінхранізацыя</string>
    <string name="synchronized_folder">Сінхранізаваная папка</string>
    <string name="today">Сёння</string>

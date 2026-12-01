@@ -586,6 +586,8 @@
    <string name="sync_google_drive">ซิงค์ (Google ไดรฟ์)</string>
    <string name="single_tap_to_select_text">แตะครั้งเดียวเพื่อเลือกข้อความ</string>
    <string name="sync_book">ซิงค์หนังสือ</string>
+   <string name="remove_from_cloud">ลบออกจากคลาวด์</string>
+   <string name="remove_from_cloud_confirm">หนังสือยังคงอยู่ในอุปกรณ์นี้ แต่จะถูกลบออกจากคลาวด์และจากอุปกรณ์อื่นที่ซิงค์ไว้ของคุณ</string>
    <string name="sync">ซิงค์</string>
    <string name="synchronized_folder">โฟลเดอร์ที่ซิงโครไนซ์</string>
    <string name="today">ในวันนี้</string>

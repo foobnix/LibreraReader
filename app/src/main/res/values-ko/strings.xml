@@ -586,6 +586,8 @@
    <string name="sync_google_drive">동기화 (Google 드라이브)</string>
    <string name="single_tap_to_select_text">한 번 탭으로 텍스트 선택</string>
    <string name="sync_book">동기화</string>
+   <string name="remove_from_cloud">클라우드에서 제거</string>
+   <string name="remove_from_cloud_confirm">책은 이 기기에 남습니다. 클라우드와 동기화된 다른 기기에서는 삭제됩니다.</string>
    <string name="sync">동기화</string>
    <string name="synchronized_folder">동기화 된 폴더</string>
    <string name="today">오늘</string>

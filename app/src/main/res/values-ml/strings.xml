@@ -586,6 +586,8 @@
    <string name="sync_google_drive">സമന്വയം (ഗൂഗിൾ ഡ്രൈവ്)</string>
    <string name="single_tap_to_select_text">സിംഗിൾ-ടാപ്പ് തിരഞ്ഞെടുക്കൽ</string>
    <string name="sync_book">സമന്വയം</string>
+   <string name="remove_from_cloud">ക്ലൗഡിൽ നിന്ന് നീക്കം ചെയ്യുക</string>
+   <string name="remove_from_cloud_confirm">പുസ്തകം ഈ ഉപകരണത്തിൽ തുടരും. ക്ലൗഡിൽ നിന്നും സമന്വയിപ്പിച്ച നിങ്ങളുടെ മറ്റ് ഉപകരണങ്ങളിൽ നിന്നും ഇത് ഇല്ലാതാക്കും.</string>
    <string name="sync">സമന്വയം</string>
    <string name="synchronized_folder">സമന്വയിപ്പിച്ച ഫോൾഡർ</string>
    <string name="today">ഇന്ന്</string>

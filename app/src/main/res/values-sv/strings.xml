@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Synkronisera (Google-enhet)</string>
    <string name="single_tap_to_select_text">Tryck en gång för att välja text</string>
    <string name="sync_book">Synkronisera en bok</string>
+   <string name="remove_from_cloud">Ta bort från molnet</string>
+   <string name="remove_from_cloud_confirm">Boken finns kvar på den här enheten. Den raderas från molnet och från dina andra synkroniserade enheter.</string>
    <string name="sync">Synkronisera</string>
    <string name="synchronized_folder">Synkroniserad mapp</string>
    <string name="today">I dag</string>

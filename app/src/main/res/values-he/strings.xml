@@ -586,6 +586,8 @@
    <string name="sync_google_drive">סנכרון (דרייב גוגל)</string>
    <string name="single_tap_to_select_text">הקש אחת כדי לבחור טקסט</string>
    <string name="sync_book">לסנכרן ספר</string>
+   <string name="remove_from_cloud">הסר מהענן</string>
+   <string name="remove_from_cloud_confirm">הספר נשאר במכשיר זה. הוא יימחק מהענן ומהמכשירים המסונכרנים האחרים שלך.</string>
    <string name="sync">סינכרון</string>
    <string name="synchronized_folder">תיקייה מסונכרנת - -</string>
    <string name="today">היום</string>

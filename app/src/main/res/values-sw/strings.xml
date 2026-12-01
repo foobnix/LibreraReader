@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Kusawazisha (Google drive)</string>
    <string name="single_tap_to_select_text">Bomba moja ili kuchagua maandishi</string>
    <string name="sync_book">Kusawazisha kitabu</string>
+   <string name="remove_from_cloud">Ondoa kutoka wingu</string>
+   <string name="remove_from_cloud_confirm">Kitabu kinabaki kwenye kifaa hiki. Kitafutwa kutoka wingu na kutoka vifaa vyako vingine vilivyosawazishwa.</string>
    <string name="sync">Kusawazisha</string>
    <string name="synchronized_folder">Folda iliyosawazishwa</string>
    <string name="today">Leo</string>

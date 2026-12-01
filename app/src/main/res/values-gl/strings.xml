@@ -588,6 +588,8 @@
    <string name="sync_google_drive">Sincronizar (Google Drive)</string>
    <string name="single_tap_to_select_text">Selección cun toque</string>
    <string name="sync_book">Sincronizar</string>
+   <string name="remove_from_cloud">Quitar da nube</string>
+   <string name="remove_from_cloud_confirm">O libro queda neste dispositivo. Eliminarase da nube e dos teus outros dispositivos sincronizados.</string>
    <string name="sync">Sincronizar</string>
    <string name="synchronized_folder">Cartafol sincronizado</string>
    <string name="today">Hoxe</string>

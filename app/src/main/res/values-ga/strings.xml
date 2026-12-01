@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Info (tiomáint google)</string>
    <string name="single_tap_to_select_text">Roghnú aon sconna</string>
    <string name="sync_book">Sioncrónaigh</string>
+   <string name="remove_from_cloud">Bain den scamall</string>
+   <string name="remove_from_cloud_confirm">Fanann an leabhar ar an ngléas seo. Scriosfar é ón scamall agus ó do ghléasanna sioncronaithe eile.</string>
    <string name="sync">Sioncrónú</string>
    <string name="synchronized_folder">Fillteán synced</string>
    <string name="today">Inniu</string>

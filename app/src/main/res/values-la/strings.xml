@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Sync (coegi Google)</string>
    <string name="single_tap_to_select_text">Unum eligere text-ICTUS</string>
    <string name="sync_book">Sync liber</string>
+   <string name="remove_from_cloud">Remove e nube</string>
+   <string name="remove_from_cloud_confirm">Liber in hoc instrumento manet. E nube et ex aliis instrumentis tuis synchronizatis delebitur.</string>
    <string name="sync">Synchronizatio</string>
    <string name="synchronized_folder">Synchronized folder</string>
    <string name="today">Hodie</string>

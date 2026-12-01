@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Sincronizatzione (Google Drive)</string>
    <string name="single_tap_to_select_text">Seletzione a unu tocu ebbia</string>
    <string name="sync_book">Sincroniza</string>
+   <string name="remove_from_cloud">Boga dae sa nue</string>
+   <string name="remove_from_cloud_confirm">Su libru abarrat in custu dispositivu. At a èssere cantzelladu dae sa nue e dae sos àteros dispositivos sincronizados tuos.</string>
    <string name="sync">Sincronizare</string>
    <string name="synchronized_folder">Cartella sincronizada</string>
    <string name="today">Oe</string>

@@ -23,6 +23,7 @@ import com.foobnix.android.utils.IO;
 import com.foobnix.android.utils.Keyboards;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.dao2.FileMeta;
+import com.foobnix.dao2.FileMetaDao;
 import com.foobnix.drive.GFile;
 import com.foobnix.mobi.parser.IOUtils;
 import com.foobnix.model.AppBookmark;
@@ -52,6 +53,7 @@ import com.foobnix.pdf.info.wrapper.UITab;
 import com.foobnix.pdf.search.activity.HorizontalViewActivity;
 import com.foobnix.pdf.search.activity.msg.NotifyAllFragments;
 import com.foobnix.pdf.search.activity.msg.UpdateAllFragments;
+import com.foobnix.pdf.search.view.AsyncProgressResultToastTask;
 import com.foobnix.sys.TempHolder;
 import com.foobnix.ui2.AppDB;
 import com.foobnix.ui2.FileMetaCore;
@@ -350,6 +352,11 @@ public class ShareDialog {
             //items.add(a.getString(R.string.sync_book));
             items.add(iconText(a, "↻", R.string.sync_book));
         }
+        // A synced book is taken out of the sync in the Library, not in the reader it is open in
+        final boolean canUnsync = isMainTabs && !AppsConfig.IS_FDROID && Clouds.isLibreraSyncFile(file);
+        if (canUnsync) {
+            items.add(iconText(a, "☁", R.string.remove_from_cloud));
+        }
 
         if (isMainTabs) {
             //items.add(a.getString(R.string.delete_reading_progress));
@@ -561,6 +568,8 @@ public class ShareDialog {
                     EventBus.getDefault()
                             .post(new UpdateAllFragments());
 
+                } else if (canUnsync && which == i++) {
+                    removeFromCloud(a, file);
                 } else if (isMainTabs && which == i++) {
                     SharedBooks.deleteProgress(file.getPath());
                     EventBus.getDefault()
@@ -591,6 +600,120 @@ public class ShareDialog {
 //        menu.getMenu(R.drawable.glyphicons_2_book_open, R.string.open_with, () -> ExtUtils.openPDFInTextReflow(a, file, page + 1, dc));
 //
 //        menu.show();
+    }
+
+    /**
+     * Takes a synced book out of the sync, the way Sync put it in. Sync copied the book into the
+     * sync folder and hid the file it came from; here that file comes back to the Library, or, if
+     * it is gone, the book is copied out to Downloads. The recent entry, the bookmarks and the
+     * star go over to it; the progress is kept by file name, so the name is kept too. The synced
+     * copy is deleted here and trashed on Drive, so the other devices drop it on their next sync.
+     */
+    private static void removeFromCloud(final Activity a, final File file) {
+        final File synced = Clouds.isLibreraSyncRootFolder(file.getPath())
+                ? file : new File(AppProfile.SYNC_FOLDER_BOOKS, file.getName());
+        AlertDialogs.showDialog(a, a.getString(R.string.remove_from_cloud_confirm), a.getString(R.string.remove_from_cloud), () ->
+                new AsyncProgressResultToastTask(a, result -> {
+                    if (result) {
+                        GFile.runSyncService(a);
+                    }
+                    TempHolder.listHash++;
+                    EventBus.getDefault()
+                            .post(new UpdateAllFragments());
+                    return false;
+                }) {
+                    @Override protected Boolean doInBackground(Object... objects) {
+                        try {
+                            return unsync(synced);
+                        } catch (Exception e) {
+                            LOG.e(e);
+                            return false;
+                        }
+                    }
+                }.execute());
+    }
+
+    private static boolean unsync(final File synced) {
+        if (!synced.isFile()) {
+            return false;
+        }
+        File local = findUnsyncedCopy(synced);
+        if (local == null) {
+            local = new File(AppProfile.DOWNLOADS_DIR, synced.getName());
+            if (local.exists() && local.length() != synced.length()) {
+                // Another file of that name is there already: the book goes beside it
+                final String name = synced.getName();
+                final int dot = name.lastIndexOf('.');
+                final String base = dot > 0 ? name.substring(0, dot) : name;
+                final String ext = dot > 0 ? name.substring(dot) : "";
+                for (int n = 1; local.exists(); n++) {
+                    local = new File(AppProfile.DOWNLOADS_DIR, base + " (" + n + ")" + ext);
+                }
+            }
+            if (!local.exists() && !IO.copyFile(synced, local)) {
+                return false;
+            }
+        }
+        LOG.d("removeFromCloud", synced.getPath(), "->", local.getPath());
+        FileMetaCore.createMetaIfNeed(local.getPath(), true);
+        AppDB.get()
+             .setIsSearchBook(local.getPath(), true);
+
+        final FileMeta meta = AppDB.get()
+                                   .load(synced.getPath());
+        if (meta != null && meta.getIsRecentTime() != null
+                && AppData.contains(AppData.get().getAllRecent(false), synced.getPath())) {
+            AppData.get()
+                   .addRecent(new SimpleMeta(local.getPath(), meta.getIsRecentTime()));
+        }
+        if (meta != null && Boolean.TRUE.equals(meta.getIsStar())) {
+            AppData.get()
+                   .addFavorite(new SimpleMeta(local.getPath()));
+        }
+        for (AppBookmark bookmark : BookmarksData.get()
+                                                 .getBookmarksByBook(synced.getPath())) {
+            bookmark.path = MyPath.toRelative(local.getPath());
+            BookmarksData.get()
+                         .add(bookmark);
+        }
+
+        AppData.get()
+               .removeRecent(new FileMeta(synced.getPath()));
+        AppData.get()
+               .removeFavorite(synced.getPath());
+        AppDB.get()
+             .deleteBy(synced.getPath());
+        synced.delete();
+        // Recorded before it is tried, so a sync later still trashes it on Drive
+        GFile.deleteRemoteFile(synced);
+        return true;
+    }
+
+    /**
+     * The file a synced book was copied from, if it is still there: Sync hid it from the Library,
+     * so it is a hidden book of the same name and size outside the sync folder.
+     */
+    private static File findUnsyncedCopy(final File synced) {
+        try {
+            for (FileMeta meta : AppDB.get()
+                                      .getDao()
+                                      .queryBuilder()
+                                      .where(FileMetaDao.Properties.Path.like("%/" + synced.getName()))
+                                      .list()) {
+                final String path = meta.getPath();
+                if (path == null || Clouds.isLibreraSyncRootFolder(path) || !synced.getName()
+                                                                                   .equals(ExtUtils.getFileName(path))) {
+                    continue;
+                }
+                final File f = new File(path);
+                if (f.isFile() && f.length() == synced.length()) {
+                    return f;
+                }
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return null;
     }
 
     /**

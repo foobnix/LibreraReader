@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Sinchronizuoti („Google“ diskas)</string>
    <string name="single_tap_to_select_text">Vienu bakstelėjimu pasirinkite tekstą</string>
    <string name="sync_book">Sinchronizuoti knygą</string>
+   <string name="remove_from_cloud">Pašalinti iš debesies</string>
+   <string name="remove_from_cloud_confirm">Knyga lieka šiame įrenginyje. Ji bus ištrinta iš debesies ir iš kitų jūsų sinchronizuotų įrenginių.</string>
    <string name="sync">Sinchronizuoti</string>
    <string name="synchronized_folder">Sinchronizuotas aplankas</string>
    <string name="today">Šiandien</string>

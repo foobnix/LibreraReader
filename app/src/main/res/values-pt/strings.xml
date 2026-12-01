@@ -586,6 +586,8 @@
    <string name="sync_google_drive">Sync (Google drive)</string>
    <string name="single_tap_to_select_text">Toque único para selecionar texto</string>
    <string name="sync_book">Sincronizar um livro</string>
+   <string name="remove_from_cloud">Remover da nuvem</string>
+   <string name="remove_from_cloud_confirm">O livro continua neste dispositivo. Ele será excluído da nuvem e dos seus outros dispositivos sincronizados.</string>
    <string name="sync">Sincronizar</string>
    <string name="synchronized_folder">Pasta sincronizada</string>
    <string name="today">Hoje</string>
