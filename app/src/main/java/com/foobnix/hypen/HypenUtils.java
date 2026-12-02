@@ -7,11 +7,11 @@ import com.foobnix.model.AppState;
 import com.foobnix.model.SimpleMeta;
 import com.foobnix.pdf.info.model.BookCSS;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.StringTokenizer;
+import java.util.concurrent.ConcurrentHashMap;
 
 
 public class HypenUtils {
@@ -36,14 +36,123 @@ public class HypenUtils {
      * 3: words keep their combining marks, so Indic scripts are hyphenated.
      */
     public static final int PATTERNS_VERSION = 3;
-    public static Map<String, String> cache = new HashMap<>();
-    static boolean ignore = false;
-    static boolean ignore1 = false;
-    /** The tag being read if it opens a stylesheet or a script, whose text is not book text. */
-    private static String rawOpening = null;
-    /** The stylesheet or script being read: a soft hyphen in `text-anchor` breaks the rule. */
-    private static String rawElement = null;
-    private static DefaultHyphenator instance = new DefaultHyphenator(HyphenPattern.error);
+    /** Every word hyphenated so far, shared by the threads a book is converted on. */
+    public static final Map<String, String> cache = new ConcurrentHashMap<>();
+    private static volatile DefaultHyphenator instance = new DefaultHyphenator(HyphenPattern.error);
+
+    /**
+     * Where the tokenizer is in the markup. It carries over from one line to the next, as a tag or
+     * a stylesheet can span lines, and is reset at the start of each file. Each thread has its
+     * own: an EPUB's files are hyphenated on several at once (EpubExtractor), and one thread
+     * reading another's "inside a tag" would leave a whole line unhyphenated or hyphenate a tag.
+     */
+    public static final class TokenizerState {
+        boolean ignore;
+        boolean ignore1;
+        /** The tag being read if it opens a stylesheet or a script, whose text is not book text. */
+        String rawOpening;
+        /** The stylesheet or script being read: a soft hyphen in `text-anchor` breaks the rule. */
+        String rawElement;
+
+        public TokenizerState copy() {
+            final TokenizerState copy = new TokenizerState();
+            copy.ignore = ignore;
+            copy.ignore1 = ignore1;
+            copy.rawOpening = rawOpening;
+            copy.rawElement = rawElement;
+            return copy;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof TokenizerState)) {
+                return false;
+            }
+            final TokenizerState t = (TokenizerState) o;
+            return ignore == t.ignore && ignore1 == t.ignore1 && eq(rawOpening, t.rawOpening)
+                    && eq(rawElement, t.rawElement);
+        }
+
+        @Override
+        public int hashCode() {
+            return (ignore ? 1 : 0) + (ignore1 ? 2 : 0);
+        }
+
+        @Override
+        public String toString() {
+            return "ignore=" + ignore + " ignore1=" + ignore1 + " rawOpening=" + rawOpening
+                    + " rawElement=" + rawElement;
+        }
+
+        private static boolean eq(String a, String b) {
+            return a == null ? b == null : a.equals(b);
+        }
+    }
+
+    /** A copy of this thread's place in the markup. */
+    public static TokenizerState tokenizerState() {
+        return STATE.get().copy();
+    }
+
+    /** Puts this thread at a place in the markup, as if it had just tokenized up to there. */
+    public static void setTokenizerState(final TokenizerState state) {
+        final TokenizerState mine = STATE.get();
+        mine.ignore = state.ignore;
+        mine.ignore1 = state.ignore1;
+        mine.rawOpening = state.rawOpening;
+        mine.rawElement = state.rawElement;
+    }
+
+    /**
+     * Moves {@code state} past {@code in} exactly as {@link #tokenize} moves its own, without
+     * finding the words: so a long text can be cut in pieces and each piece hyphenated on a
+     * thread of its own, starting from the place the one before it ended. Every change of state
+     * in tokenize has to be here too; HypenUtilsScanTest checks the two agree.
+     */
+    public static void scan(final TokenizerState state, final String in) {
+        boolean ignore = state.ignore;
+        boolean ignore1 = state.ignore1;
+        String rawOpening = state.rawOpening;
+        String rawElement = state.rawElement;
+        final int length = in.length();
+        for (int i = 0; i < length; i++) {
+            final char ch = in.charAt(i);
+            if (ch == '<') {
+                ignore1 = true;
+                if (rawElement != null) {
+                    if (isTagAt(in, i, "</" + rawElement)) {
+                        rawElement = null;
+                    }
+                } else if (isTagAt(in, i, "<style")) {
+                    rawOpening = "style";
+                } else if (isTagAt(in, i, "<script")) {
+                    rawOpening = "script";
+                }
+            } else if (ch == '>') {
+                ignore1 = false;
+                if (rawOpening != null) {
+                    final boolean selfClosed = i > 0 && in.charAt(i - 1) == '/';
+                    rawElement = selfClosed ? null : rawOpening;
+                    rawOpening = null;
+                }
+            } else if (ch == '&') {
+                ignore = true;
+            } else if (ch == ';' || ch == '_') {
+                ignore = false;
+            }
+        }
+        state.ignore = ignore;
+        state.ignore1 = ignore1;
+        state.rawOpening = rawOpening;
+        state.rawElement = rawElement;
+    }
+
+    private static final ThreadLocal<TokenizerState> STATE = new ThreadLocal<TokenizerState>() {
+        @Override
+        protected TokenizerState initialValue() {
+            return new TokenizerState();
+        }
+    };
 
     public static void applyLanguage(String lang) {
         if (lang == null) {
@@ -90,25 +199,24 @@ public class HypenUtils {
         if (input2 == null || input2.length() == 0) {
             return "";
         }
-        //LOG.d("applyHypnesNewMy-input",input);
-
-        String input = input2;
         // Read once per line rather than once per word: AppState.get() is synchronized
-        final boolean bionic = AppState.get().isBionicMode;
-        final boolean hyphens = BookCSS.get().isAutoHypens;
+        final AppState state = AppState.get();
+        return applyHypnes(input2, replacements, state.isBionicMode, BookCSS.get().isAutoHypens,
+                state.isEnableTextReplacement);
+    }
 
-        if (AppState.get().isEnableTextReplacement && replacements != null) {
-            for (SimpleMeta it : replacements) {
-                if (TxtUtils.isNotEmpty(it.name)) {
-                    if (it.name.startsWith("*")) {
-                        String regexp = it.name.substring(1);
-                        input = TxtUtils.replaceAll(input, regexp, it.path);
-                    } else {
-                        input = input.replace(it.name, it.path);
-                    }
-                }
-            }
+    /**
+     * The same, with the settings it reads passed in. A converter reads them once per file: on
+     * the threads a book is converted on, the lock AppState.get() takes on every line is a queue.
+     */
+    public static String applyHypnes(final String input2, List<SimpleMeta> replacements,
+                                      final boolean bionic, final boolean hyphens,
+                                      final boolean textReplacement) {
+        if (input2 == null || input2.length() == 0) {
+            return "";
         }
+        final DefaultHyphenator hyphenator = instance;
+        String input = textReplacement ? replace(input2, replacements) : input2;
 
         // Room for a soft hyphen in a word in every few, so the text is not copied as it grows
         final StringBuilder res = new StringBuilder(input.length() + input.length() / 4);
@@ -142,7 +250,7 @@ public class HypenUtils {
                     } else {
                         try {
                             StringBuilder result = new StringBuilder();
-                            instance.hyphenate(w, result, SHY);
+                            hyphenator.hyphenate(w, result, SHY);
                             String join = result.toString();
                             res.append(join);
                             cache.put(w, join);
@@ -160,6 +268,24 @@ public class HypenUtils {
         //LOG.d("applyHypnesNewMy-out",out);
 
         return out;
+    }
+
+    /** The user's text replacements applied to a line, as applyHypnes does before hyphenating. */
+    public static String replace(String input, List<SimpleMeta> replacements) {
+        if (replacements == null) {
+            return input;
+        }
+        for (SimpleMeta it : replacements) {
+            if (TxtUtils.isNotEmpty(it.name)) {
+                if (it.name.startsWith("*")) {
+                    String regexp = it.name.substring(1);
+                    input = TxtUtils.replaceAll(input, regexp, it.path);
+                } else {
+                    input = input.replace(it.name, it.path);
+                }
+            }
+        }
+        return input;
     }
 
     public static String applyHypnesOld2(String input) {
@@ -251,11 +377,13 @@ public class HypenUtils {
         // return string.replace(SHY + SHY, SHY);
     }
 
+    /** Forgets this thread's place in the markup, at the start of a file. */
     public static void resetTokenizer() {
-        ignore = false;
-        ignore1 = false;
-        rawOpening = null;
-        rawElement = null;
+        final TokenizerState state = STATE.get();
+        state.ignore = false;
+        state.ignore1 = false;
+        state.rawOpening = null;
+        state.rawElement = null;
     }
 
     private static boolean isTagAt(String in, int at, String tag) {
@@ -282,6 +410,13 @@ public class HypenUtils {
     }
 
     public static void tokenize(String in, TokensListener listener) {
+        // Kept in locals while the line is read and stored back at its end: a ThreadLocal per
+        // char would cost more than the tokenizing
+        final TokenizerState state = STATE.get();
+        boolean ignore = state.ignore;
+        boolean ignore1 = state.ignore1;
+        String rawOpening = state.rawOpening;
+        String rawElement = state.rawElement;
         StringBuilder res = new StringBuilder();
         final int length = in.length();
         for (int i = 0; i < length; i++) {
@@ -339,6 +474,10 @@ public class HypenUtils {
             }
 
         }
+        state.ignore = ignore;
+        state.ignore1 = ignore1;
+        state.rawOpening = rawOpening;
+        state.rawElement = rawElement;
         if (res.length() > 0) {
             listener.findText(res.toString());
             res.setLength(0);

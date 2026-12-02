@@ -15,6 +15,7 @@ import com.foobnix.sys.TempHolder;
 import com.foobnix.sys.ZipArchiveInputStream;
 import com.foobnix.sys.Zips;
 
+import net.lingala.zip4j.model.AbstractFileHeader;
 import net.lingala.zip4j.model.FileHeader;
 
 import org.jsoup.Jsoup;
@@ -39,9 +40,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.PrintWriter;
+import java.io.RandomAccessFile;
 import java.net.URLDecoder;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -54,6 +57,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -102,7 +112,119 @@ public class EpubExtractor extends BaseExtractor {
 
     }
 
+    /**
+     * The threads a book is converted on. Measured on 100 EPUBs and a 5593-file Bible
+     * (HyphenThreadsBenchmarkTest, 2026-12-02), with untouched files copied as they are: against
+     * one thread, 4 converted them 1.9x faster on a Galaxy S23, and 2 and 3 threads less so. More
+     * would only add start-up cost: a book's files are few and most convert in milliseconds.
+     */
+    private static final int CONVERT_THREADS = 4;
+
+    /**
+     * How many threads to convert on: {@link #CONVERT_THREADS}, or one per core on a device with
+     * fewer. 1 converts on the calling thread.
+     */
+    public static int convertThreads() {
+        return Math.max(1, Math.min(CONVERT_THREADS, Runtime.getRuntime().availableProcessors()));
+    }
+
+    /**
+     * How much read but not yet written the conversion may hold. The files are written in the
+     * book's order, so everything after a file still being converted waits in memory for it.
+     */
+    private static final long MAX_PENDING_BYTES = 32L * 1024 * 1024;
+
     public static void proccessHypensApache(String input, String output, final Map<String, String> notes) throws Exception {
+        proccessHypensApache(input, output, notes, convertThreads());
+    }
+
+    /**
+     * A file of the book on its way to the output, in the order the book has them: its new
+     * content, or - for a file that is not changed - where it is in the original, to be copied
+     * from there compressed as it is.
+     */
+    private static final class Pending {
+        final String name;
+        final Future<byte[]> content;
+        final AbstractFileHeader original;
+        final int dosTime;
+        final long size;
+
+        Pending(String name, Future<byte[]> content, AbstractFileHeader original, int dosTime, long size) {
+            this.name = name;
+            this.content = content;
+            this.original = original;
+            this.dosTime = dosTime;
+            this.size = size;
+        }
+
+        /** A copy is ready whenever its turn comes; new content once it is made. */
+        boolean isReady() {
+            return original != null || content.isDone();
+        }
+    }
+
+    private static Future<byte[]> done(byte[] bytes) {
+        final FutureTask<byte[]> task = new FutureTask<>(() -> bytes);
+        task.run();
+        return task;
+    }
+
+    /** Whether the converter rewrites a file: a stylesheet, or a page of the book. */
+    private static boolean isRewritten(String nameLow) {
+        return nameLow.endsWith(".css") || nameLow.endsWith("html") || nameLow.endsWith("htm")
+                || nameLow.endsWith("xml");
+    }
+
+    private static byte[] readEntry(InputStream in) throws IOException {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final byte[] buffer = new byte[16 * 1024];
+        int read;
+        while ((read = in.read(buffer)) != -1) {
+            out.write(buffer, 0, read);
+        }
+        return out.toByteArray();
+    }
+
+    private static void writePending(EpubZipWriter zos, RandomAccessFile source, String input, Pending pending)
+            throws Exception {
+        if (pending.original != null) {
+            if (!zos.copy(pending.name, pending.original, source)) {
+                // Not where the zip's directory says: read it the way zip4j finds it instead
+                zos.stored(pending.name, readOriginal(input, pending.original), pending.dosTime);
+            }
+            return;
+        }
+        final byte[] bytes;
+        try {
+            bytes = pending.content.get();
+        } catch (ExecutionException e) {
+            // As if the file had been converted here: the conversion of the whole book fails
+            final Throwable cause = e.getCause();
+            throw cause instanceof Exception ? (Exception) cause : new Exception(cause);
+        }
+        zos.stored(pending.name, bytes, pending.dosTime);
+    }
+
+    private static byte[] readOriginal(String input, AbstractFileHeader header) throws IOException {
+        try (InputStream in = new net.lingala.zip4j.ZipFile(input).getInputStream((FileHeader) header)) {
+            return readEntry(in);
+        }
+    }
+
+    /**
+     * Converts an EPUB, its HTML files on {@code threads} threads at once.
+     *
+     * The zip is read in order and written in that order too, so the converted book holds the very
+     * files one thread makes. This thread reads each file and hands an HTML one to the pool; the
+     * files are written out as those before them are done. An EPUB's files do not depend on each
+     * other: the hyphenator's place in the markup is kept per thread and reset per file, and the
+     * words it has hyphenated are shared. A file that is not rewritten - a picture, a font - is
+     * copied compressed as it is (EpubZipWriter), and one that is, is written stored.
+     */
+    public static void proccessHypensApache(String input, String output, final Map<String, String> notes,
+                                            final int threads) throws Exception {
+        final long started = System.currentTimeMillis();
 
         Fb2Extractor.epub3Pages.clear();
 
@@ -121,8 +243,8 @@ public class EpubExtractor extends BaseExtractor {
 
         }
 
-        ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(outputFile));
-        zos.setLevel(0);
+        final EpubZipWriter zos = new EpubZipWriter(outputFile);
+        final RandomAccessFile source = new RandomAccessFile(input, "r");
 
         HypenUtils.applyLanguage(AppSP.get().hypenLang);
 
@@ -167,78 +289,144 @@ public class EpubExtractor extends BaseExtractor {
             zipInputStream = Zips.buildZipArchiveInputStream(input);
         }
 
-        List<SimpleMeta> replacements = AppData.get().getAllTextReplaces();
+        final List<SimpleMeta> replacements = AppData.get().getAllTextReplaces();
 
-        while ((nextEntry = zipInputStream.getNextEntry()) != null) {
-            if (TempHolder.get().loadingCancelled.get()) {
-                break;
-            }
-            String name = nextEntry.getName();
-            String nameLow = name.toLowerCase(Locale.US);
+        final AtomicInteger threadNumber = new AtomicInteger();
+        final ExecutorService pool = threads <= 1 ? null : Executors.newFixedThreadPool(threads, runnable -> {
+            final Thread thread = new Thread(runnable, "EpubConvert-" + threadNumber.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        });
+        final ArrayDeque<Pending> queue = new ArrayDeque<>();
+        long queuedBytes = 0;
+        int converted = 0;
 
-            if (nameLow.contains("encryption.xml") || //
-                    nameLow.contains("container.xml") || //
-                    nameLow.contains("nav") || //
-                    nameLow.contains("toc")//
-            ) {
-                LOG.d("nextEntry HTML skip", name);
-                Fb2Extractor.writeToZipNoClose(zos, name, zipInputStream);
-                continue;
-            }
-
-            if (nameLow.endsWith(".css")) {
-                InputStreamReader inputStreamReader = new InputStreamReader(zipInputStream);
-                BufferedReader in = new BufferedReader(inputStreamReader);
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                PrintWriter writer = new PrintWriter(out);
-                String line;
-                boolean skipInvalidCss = false;
-
-                while ((line = in.readLine()) != null) {
-                    if (line.indexOf('.', 200) > 0) {
-                        skipInvalidCss = true;
-                        break;
-                    }
-                    writer.println(line);
+        try {
+            while ((nextEntry = zipInputStream.getNextEntry()) != null) {
+                if (TempHolder.get().loadingCancelled.get()) {
+                    break;
                 }
-                writer.close();
+                final String name = nextEntry.getName();
+                String nameLow = name.toLowerCase(Locale.US);
 
-                LOG.d("Skip skipInvalidCss", name, skipInvalidCss);
-                if (!skipInvalidCss) {
-                    Fb2Extractor.writeToZipNoClose(zos, name, new ByteArrayInputStream(out.toByteArray()));
-                }
-            } else if (nameLow.endsWith("html") || nameLow.endsWith("htm") || nameLow.endsWith("xml")) {
-
-                int count = 0;
-                if (AppState.get().isReferenceMode) {
-                    String ch = "";
-                    for (String key : manifest.keySet()) {
-                        if (name.contains(key)) {
-                            ch = manifest.get(key);
-                            break;
+                final AbstractFileHeader header = nextEntry.getHeader();
+                final int dosTime = (int) header.getLastModifiedTime();
+                Future<byte[]> content = null;
+                AbstractFileHeader original = null;
+                final long size;
+                if (nameLow.contains("encryption.xml") || //
+                        nameLow.contains("container.xml") || //
+                        nameLow.contains("nav") || //
+                        nameLow.contains("toc") || //
+                        !isRewritten(nameLow)
+                ) {
+                    // Written as it is
+                    if (EpubZipWriter.canCopy(header)) {
+                        if (queue.isEmpty() && zos.copy(name, header, source)) {
+                            continue;
+                        }
+                        if (!queue.isEmpty()) {
+                            original = header;
                         }
                     }
+                    if (original == null) {
+                        final byte[] bytes = readEntry(zipInputStream);
+                        if (queue.isEmpty()) {
+                            zos.stored(name, bytes, dosTime);
+                            continue;
+                        }
+                        content = done(bytes);
+                    }
+                    // A copy is read when written and holds no memory meanwhile
+                    size = original != null ? 0 : nextEntry.getSize();
+                } else if (nameLow.endsWith(".css")) {
+                    InputStreamReader inputStreamReader = new InputStreamReader(zipInputStream);
+                    BufferedReader in = new BufferedReader(inputStreamReader);
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    PrintWriter writer = new PrintWriter(out);
+                    String line;
+                    boolean skipInvalidCss = false;
 
-                    count = spine.indexOf(ch) + 1;
-                    LOG.d("isReferenceMode ok", name, ch, count);
+                    while ((line = in.readLine()) != null) {
+                        if (line.indexOf('.', 200) > 0) {
+                            skipInvalidCss = true;
+                            break;
+                        }
+                        writer.println(line);
+                    }
+                    writer.close();
+
+                    LOG.d("Skip skipInvalidCss", name, skipInvalidCss);
+                    if (skipInvalidCss) {
+                        continue;
+                    }
+                    final byte[] bytes = out.toByteArray();
+                    content = done(bytes);
+                    size = bytes.length;
+                } else if (nameLow.endsWith("html") || nameLow.endsWith("htm") || nameLow.endsWith("xml")) {
+
+                    int count = 0;
+                    if (AppState.get().isReferenceMode) {
+                        String ch = "";
+                        for (String key : manifest.keySet()) {
+                            if (name.contains(key)) {
+                                ch = manifest.get(key);
+                                break;
+                            }
+                        }
+
+                        count = spine.indexOf(ch) + 1;
+                        LOG.d("isReferenceMode ok", name, ch, count);
+                    }
+
+                    final byte[] raw = readEntry(zipInputStream);
+                    final int number = count;
+                    final Callable<byte[]> convert = () -> {
+                        ByteArrayOutputStream hStream = new ByteArrayOutputStream(raw.length + raw.length / 4);
+                        Fb2Extractor.generateHyphenFileEpub(new InputStreamReader(new ByteArrayInputStream(raw)),
+                                notes, hStream, name, number, replacements);
+                        return hStream.toByteArray();
+                    };
+                    if (pool != null) {
+                        content = pool.submit(convert);
+                    } else {
+                        final FutureTask<byte[]> here = new FutureTask<>(convert);
+                        here.run();
+                        content = here;
+                    }
+                    // What it is held as until written, the converted copy being a little bigger
+                    size = 2L * raw.length;
+                    converted++;
+                } else {
+                    throw new IllegalStateException(name);
                 }
 
-                ByteArrayOutputStream hStream = new ByteArrayOutputStream();
+                queue.addLast(new Pending(name, content, original, dosTime, size));
+                queuedBytes += size;
 
-                Fb2Extractor.generateHyphenFileEpub(new InputStreamReader(zipInputStream), notes, hStream, name, count, replacements);
-
-
-                Fb2Extractor.writeToZipNoClose(zos, name, new ByteArrayInputStream(hStream.toByteArray()));
-            } else {
-                LOG.d("nextEntry cancell", TempHolder.get().loadingCancelled.get(), name);
-                Fb2Extractor.writeToZipNoClose(zos, name, zipInputStream);
+                // Out with whatever is done at the head; and when too much is waiting behind a file
+                // still being converted, wait for it rather than read on
+                while (!queue.isEmpty() && (queue.peekFirst().isReady()
+                        || queue.size() > 4 * threads || queuedBytes > MAX_PENDING_BYTES)) {
+                    final Pending head = queue.pollFirst();
+                    queuedBytes -= head.size;
+                    writePending(zos, source, input, head);
+                }
             }
 
+            while (!queue.isEmpty()) {
+                writePending(zos, source, input, queue.pollFirst());
+            }
+        } finally {
+            if (pool != null) {
+                pool.shutdownNow();
+            }
+            zipInputStream.close();
+            source.close();
+            zos.close();
         }
-
-        zipInputStream.close();
-
-        zos.close();
+        LOG.d("proccessHypens converted", converted, "files on", threads, "threads in",
+                (System.currentTimeMillis() - started) + "ms");
 
     }
 

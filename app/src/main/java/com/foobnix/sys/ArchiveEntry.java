@@ -13,6 +13,11 @@ public class ArchiveEntry {
     }
 
 
+    /** The zip's own record of the entry, for copying it without unpacking it. */
+    public AbstractFileHeader getHeader() {
+        return header;
+    }
+
     public long getSize() {
         return header.getUncompressedSize();
     }

@@ -42,6 +42,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.ArrayDeque;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentSkipListMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -87,7 +96,11 @@ public class Fb2Extractor extends BaseExtractor {
             "   \n" + //
             " </navMap>\n" + //
             "</ncx>";//
-    public static Map<Integer, String> epub3Pages = new HashMap<>();
+    /**
+     * The printed page numbers an EPUB 3 marks, by page, for the contents. Sorted, and written by
+     * every thread an EPUB is converted on (EpubExtractor).
+     */
+    public static final Map<Integer, String> epub3Pages = new ConcurrentSkipListMap<>();
     static Fb2Extractor inst = new Fb2Extractor();
     static Pattern pattern = Pattern.compile("<a id=\"page(\\d+)\"");
     public Map<String, String> genresRus = new HashMap<>();
@@ -173,6 +186,19 @@ public class Fb2Extractor extends BaseExtractor {
 
         HypenUtils.resetTokenizer();
 
+        // Read once per file, not on every line: AppState.get() takes a lock, and the files of an
+        // EPUB are converted on several threads at once
+        final AppState state = AppState.get();
+        final boolean footerNotesInText = state.isShowFooterNotesInText;
+        final boolean showPageNumbers = state.isShowPageNumbers;
+        final boolean referenceMode = state.isReferenceMode;
+        final boolean characterEncoding = state.isCharacterEncoding;
+        final String encoding = state.characterEncoding;
+        final boolean bionic = state.isBionicMode;
+        final boolean textReplacement = state.isEnableTextReplacement;
+        final boolean hyphens = BookCSS.get().isAutoHypens;
+        final boolean isProcess = textReplacement || (hyphens && TxtUtils.isNotEmpty(AppSP.get().hypenLang));
+
         boolean isValidXML = false;
         boolean isValidXMLChecked = false;
 
@@ -202,14 +228,14 @@ public class Fb2Extractor extends BaseExtractor {
             }
 
 
-            if (AppState.get().isShowFooterNotesInText) {
+            if (footerNotesInText) {
                 line = includeFooterNotes(line, notes, name);
             }
 
             // LOG.d("gen-in", line);
             line = accurateLine(line);
 
-            if (AppState.get().isShowPageNumbers) {
+            if (showPageNumbers) {
                 Matcher matcher = pattern.matcher(line);
                 while (matcher.find()) {
                     int pageId = Integer.parseInt(matcher.group(1));
@@ -220,7 +246,7 @@ public class Fb2Extractor extends BaseExtractor {
                 }
             }
 
-            if (AppState.get().isReferenceMode) {
+            if (referenceMode) {
 
                 int index = line.indexOf("<p");
                 while (index >= 0) {
@@ -235,17 +261,15 @@ public class Fb2Extractor extends BaseExtractor {
             line = processRemoteImages(line);
 
 
-            boolean isProcess = AppState.get().isEnableTextReplacement ||
-                    (BookCSS.get().isAutoHypens && TxtUtils.isNotEmpty(AppSP.get().hypenLang));
             if (isProcess) {
-                line = HypenUtils.applyHypnes(line, replacements);
+                line = HypenUtils.applyHypnes(line, replacements, bionic, hyphens, textReplacement);
             }
 
             if (!isValidXML) {
                 writer.println("<p>");
             }
-            if (!isValidXML && AppState.get().isCharacterEncoding) {
-                line = new String(line.getBytes("windows-1252"), AppState.get().characterEncoding);
+            if (!isValidXML && characterEncoding) {
+                line = new String(line.getBytes("windows-1252"), encoding);
             }
             writer.println(line);
 
@@ -263,36 +287,41 @@ public class Fb2Extractor extends BaseExtractor {
         writer.close();
     }
 
-    public static synchronized String processRemoteImages(String line) {
+    public static String processRemoteImages(String line) {
+        // Checked before the lock: it is taken for every line of every file, on each of the
+        // threads a book is converted on, and almost never has anything to do
         if (BookCSS.get().documentStyle == BookCSS.STYLES_ONLY_USER && line.contains("<img src=\"http")) {
-            try {
-                String imgScr = "<img src=\"";
-                int i1 = line.indexOf(imgScr);
-                int i2 = line.indexOf("\"", i1 + imgScr.length());
-                String uri = line.substring(i1 + imgScr.length(), i2);
-                LOG.d("remote-image-url", uri);
+            return downloadRemoteImage(line);
+        }
+        return line;
+    }
 
-                Glide.with(LibreraApp.context).asFile().load(uri).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC).submit().get();
-                Bitmap submit = Glide.with(LibreraApp.context).asBitmap().diskCacheStrategy(DiskCacheStrategy.AUTOMATIC).load(uri).submit().get();
+    private static synchronized String downloadRemoteImage(String line) {
+        try {
+            String imgScr = "<img src=\"";
+            int i1 = line.indexOf(imgScr);
+            int i2 = line.indexOf("\"", i1 + imgScr.length());
+            String uri = line.substring(i1 + imgScr.length(), i2);
+            LOG.d("remote-image-url", uri);
 
-
-                ByteArrayOutputStream stream = new ByteArrayOutputStream();
-                submit.compress(Bitmap.CompressFormat.JPEG, 100, stream);
-                byte[] byteArray = stream.toByteArray();
-                //submit.recycle();
-
-
-                StringBuffer buffer = new StringBuffer("data:image/jpeg;base64,");
-                buffer.append(net.arnx.wmf2svg.util.Base64.encode(byteArray));
-                String data = buffer.toString();
-
-                line = line.substring(0, i1 + imgScr.length()) + data + line.substring(i2);
-                LOG.d("remote-image-line", line);
-            } catch (Exception e) {
-                LOG.e(e);
-            }
+            Glide.with(LibreraApp.context).asFile().load(uri).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC).submit().get();
+            Bitmap submit = Glide.with(LibreraApp.context).asBitmap().diskCacheStrategy(DiskCacheStrategy.AUTOMATIC).load(uri).submit().get();
 
 
+            ByteArrayOutputStream stream = new ByteArrayOutputStream();
+            submit.compress(Bitmap.CompressFormat.JPEG, 100, stream);
+            byte[] byteArray = stream.toByteArray();
+            //submit.recycle();
+
+
+            StringBuffer buffer = new StringBuffer("data:image/jpeg;base64,");
+            buffer.append(net.arnx.wmf2svg.util.Base64.encode(byteArray));
+            String data = buffer.toString();
+
+            line = line.substring(0, i1 + imgScr.length()) + data + line.substring(i2);
+            LOG.d("remote-image-line", line);
+        } catch (Exception e) {
+            LOG.e(e);
         }
         return line;
     }
@@ -1212,21 +1241,27 @@ public class Fb2Extractor extends BaseExtractor {
 
     }
 
+    /** The threads an FB2 is hyphenated on; 0 is EpubExtractor.convertThreads(). For tests. */
+    static volatile int convertThreads;
+
+    /** About how much text a thread hyphenates at a time. */
+    private static final int BATCH_CHARS = 64 * 1024;
+
     public boolean convert(String inputFile, String toName, boolean fixHTML, Map<String, String> notes) {
 
-        try {
-            final FileOutputStream out = new FileOutputStream(new File(toName));
-            ZipOutputStream zos = new ZipOutputStream(out);
-            zos.setLevel(0);
+        try (EpubZipWriter zos = new EpubZipWriter(new File(toName))) {
+            // Written stored, as EpubExtractor writes what it changes: deflating at level 0 is a
+            // second copy through zlib, and it was most of the time an illustrated book took
+            final int time = EpubZipWriter.dosTime(System.currentTimeMillis());
 
-            writeToZip(zos, "mimetype", "application/epub+zip");
-            writeToZip(zos, "META-INF/container.xml", container_xml);
+            zos.stored("mimetype", "application/epub+zip".getBytes(), time);
+            zos.stored("META-INF/container.xml", container_xml.getBytes(), time);
 
             String encoding = findHeaderEncoding(inputFile);
             List<String> titles = getFb2Titles(inputFile, encoding);
 
             String ncx = genetateNCX(titles);
-            writeToZip(zos, "OEBPS/fb2.ncx", ncx);
+            zos.stored("OEBPS/fb2.ncx", ncx.getBytes(), time);
 
             // the images come out of the text as files of their own, listed for foliate to load
             final StringBuilder manifest = new StringBuilder();
@@ -1237,7 +1272,7 @@ public class Fb2Extractor extends BaseExtractor {
                 }
                 try {
                     byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
-                    writeToZip(zos, "OEBPS/" + file, new ByteArrayInputStream(bytes));
+                    zos.stored("OEBPS/" + file, bytes, time);
                     manifest.append("  <item id=\"img").append(written.size()).append("\" href=\"").append(file)
                             .append("\" media-type=\"").append(TextUtils.htmlEncode(contentType)).append("\"/>\n");
                 } catch (Exception e) {
@@ -1247,11 +1282,9 @@ public class Fb2Extractor extends BaseExtractor {
 
             List<SimpleMeta> replacements = AppData.get().getAllTextReplaces();
             ByteArrayOutputStream generateFb2File = generateFb2File(inputFile, encoding, fixHTML, notes, replacements, images);
-            writeToZip(zos, "OEBPS/fb2.fb2", new ByteArrayInputStream(generateFb2File.toByteArray()));
-            writeToZip(zos, "OEBPS/content.opf", content_opf.replace(" </manifest>", manifest + " </manifest>"));
+            zos.stored("OEBPS/fb2.fb2", generateFb2File.toByteArray(), time);
+            zos.stored("OEBPS/content.opf", content_opf.replace(" </manifest>", manifest + " </manifest>").getBytes(), time);
             LOG.d("Fb2Context convert true");
-            zos.close();
-            out.close();
             return true;
         } catch (Exception e) {
             LOG.d("Fb2Context convert false error");
@@ -1260,9 +1293,37 @@ public class Fb2Extractor extends BaseExtractor {
             LOG.e(e);
         }
         LOG.d("Fb2Context convert false");
+        // The writer closes what it had into a whole zip; a book cut short must not open as if
+        // it were all there, and Fb2Context's second try (fixXML) only comes when it does not
+        new File(toName).delete();
         return false;
     }
 
+    /**
+     * Some text on its way through: the pieces of a few lines, which of them are hyphenated, and
+     * the place in the markup the first of them starts at.
+     */
+    private static final class Batch {
+        final List<String> pieces = new ArrayList<>();
+        final List<Boolean> hyphenate = new ArrayList<>();
+        HypenUtils.TokenizerState start;
+        int chars;
+        boolean any;
+        Future<String[]> done;
+    }
+
+    /**
+     * The book as one XHTML document, its text hyphenated.
+     *
+     * An FB2 is one file, so it is cut where EpubExtractor cuts an EPUB - between files - is not
+     * possible. Instead this thread goes through the lines in order, doing everything that
+     * depends on what came before (heading anchors, the capital letter, where the body ends), and
+     * cuts the text into batches of some {@link #BATCH_CHARS}. The hyphenator carries its place in
+     * the markup from one line to the next - inside a tag, an entity, a stylesheet - so each batch
+     * is given the place the one before it ended, found by {@link HypenUtils#scan}, which is much
+     * cheaper than hyphenating. The batches are hyphenated on several threads and written out in
+     * order, so the book is the very one a single thread writes.
+     */
     public ByteArrayOutputStream generateFb2File(String fb2, String encoding, boolean fixXML, Map<String, String> notes, List<SimpleMeta> replacements, Fb2Xhtml.Images images) throws Exception {
         BufferedReader input = new BufferedReader(new InputStreamReader(new FileInputStream(fb2), encoding));
 
@@ -1272,7 +1333,18 @@ public class Fb2Extractor extends BaseExtractor {
 
         int count = 0;
 
-        if (BookCSS.get().isAutoHypens) {
+        // Read once, not on every line: AppState.get() takes a lock
+        final AppState state = AppState.get();
+        final BookCSS css = BookCSS.get();
+        final boolean hyphens = css.isAutoHypens;
+        final boolean textReplacement = state.isEnableTextReplacement;
+        final boolean bionic = state.isBionicMode;
+        final boolean footNotes = state.isShowFooterNotesInText;
+        final boolean capital = css.isCapitalLetter;
+        final boolean dropEmptyLines = css.documentStyle == BookCSS.STYLES_ONLY_USER || fixXML;
+        final boolean isProcess = textReplacement || (hyphens && TxtUtils.isNotEmpty(AppSP.get().hypenLang));
+
+        if (hyphens) {
             HypenUtils.applyLanguage(AppSP.get().hypenLang);
         }
 
@@ -1286,90 +1358,168 @@ public class Fb2Extractor extends BaseExtractor {
         // The skeleton that makes the FictionBook markup a document with a body - see Fb2Xhtml.
         // Without it foliate's paginator measures a null body and the book falls back to MuPDF.
         final Fb2Xhtml xhtml = new Fb2Xhtml(images);
-        HypenUtils.resetTokenizer();
-        while ((line = input.readLine()) != null) {
-            if (TempHolder.get().loadingCancelled.get()) {
-                break;
-            }
-            if (BookCSS.get().documentStyle == BookCSS.STYLES_ONLY_USER || fixXML) {
-                line = line.replace("<empty-line/>", "");
-            }
 
-            if (firstLine) {
-                List<String> encodings = Arrays.asList("utf-8", "windows-1251", "Windows-1251", "windows-1252", "Windows-1252");
-                for (String e : encodings) {
-                    if (line.contains(e)) {
-                        line = line.replace(e, "utf-8");
-                        break;
-                    }
+        final int threads = convertThreads > 0 ? convertThreads : EpubExtractor.convertThreads();
+        final AtomicInteger threadNumber = new AtomicInteger();
+        final ExecutorService pool = threads <= 1 ? null : Executors.newFixedThreadPool(threads, runnable -> {
+            final Thread thread = new Thread(runnable, "Fb2Convert-" + threadNumber.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        });
+        final ArrayDeque<Batch> queue = new ArrayDeque<>();
+        // Where the hyphenator is in the markup at the end of the text read so far
+        final HypenUtils.TokenizerState scan = new HypenUtils.TokenizerState();
+        Batch batch = new Batch();
+        batch.start = scan.copy();
+
+        try {
+            while ((line = input.readLine()) != null) {
+                if (TempHolder.get().loadingCancelled.get()) {
+                    break;
                 }
-                firstLine = false;
-                writer.println(xhtml.apply(line));
-                continue;
-            }
-
-            if (fixXML) {
-                line = line.replace("l:href==", "l:href=");
-            }
-
-            line = accurateLine(line);
-
-
-            if (AppState.get().isShowFooterNotesInText) {
-                line = includeFooterNotes(line, notes, "OEBPS/fb2.fb2");
-            }
-
-            String subLine[] = line.split("</");
-
-            line = null;
-
-            for (int i = 0; i < subLine.length; i++) {
-                if (i == 0) {
-                    line = subLine[i];
-                } else {
-                    line = "</" + subLine[i];
+                if (dropEmptyLines) {
+                    line = line.replace("<empty-line/>", "");
                 }
 
-                if (!isFindBodyEnd) {
-
-                    int indexOf = line.indexOf("</title>");
-                    if (indexOf >= 0) {
-                        ready = true;
-                        count++;
-                        line = line.substring(0, indexOf) + "<a id=\"" + count + "\"></a>" + line.substring(indexOf);
-                    }
-
-                    if (BookCSS.get().isCapitalLetter && ready) {
-                        int indexP = line.indexOf("<p");
-                        if (indexP >= 0) {
-                            line = capitalLetter(line, indexP);
-                            ready = false;
+                if (firstLine) {
+                    List<String> encodings = Arrays.asList("utf-8", "windows-1251", "Windows-1251", "windows-1252", "Windows-1252");
+                    for (String e : encodings) {
+                        if (line.contains(e)) {
+                            line = line.replace(e, "utf-8");
+                            break;
                         }
                     }
+                    firstLine = false;
+                    writer.println(xhtml.apply(line));
+                    continue;
                 }
 
-                if (!isFindBodyEnd && line.contains("<binary")) {
-                    isFindBodyEnd = true;
+                if (fixXML) {
+                    line = line.replace("l:href==", "l:href=");
                 }
 
-                if (!isFindBodyEnd) {
-                    boolean isProcess = AppState.get().isEnableTextReplacement ||
-                            (BookCSS.get().isAutoHypens && TxtUtils.isNotEmpty(AppSP.get().hypenLang));
-                    if (isProcess) {
-                        line = HypenUtils.applyHypnes(line, replacements);
+                line = accurateLine(line);
+
+
+                if (footNotes) {
+                    line = includeFooterNotes(line, notes, "OEBPS/fb2.fb2");
+                }
+
+                String subLine[] = line.split("</");
+
+                line = null;
+
+                for (int i = 0; i < subLine.length; i++) {
+                    if (i == 0) {
+                        line = subLine[i];
+                    } else {
+                        line = "</" + subLine[i];
+                    }
+
+                    if (!isFindBodyEnd) {
+
+                        int indexOf = line.indexOf("</title>");
+                        if (indexOf >= 0) {
+                            ready = true;
+                            count++;
+                            line = line.substring(0, indexOf) + "<a id=\"" + count + "\"></a>" + line.substring(indexOf);
+                        }
+
+                        if (capital && ready) {
+                            int indexP = line.indexOf("<p");
+                            if (indexP >= 0) {
+                                line = capitalLetter(line, indexP);
+                                ready = false;
+                            }
+                        }
+                    }
+
+                    if (!isFindBodyEnd && line.contains("<binary")) {
+                        isFindBodyEnd = true;
+                    }
+
+                    final boolean hyphenate = !isFindBodyEnd && isProcess;
+                    if (hyphenate) {
+                        // Replaced here, in order, so the place in the markup is found in the
+                        // text the hyphenator will see
+                        // (applyHypnes returns an empty line untouched)
+                        if (textReplacement && !line.isEmpty()) {
+                            line = HypenUtils.replace(line, replacements);
+                        }
+                        HypenUtils.scan(scan, line);
+                        batch.any = true;
+                    }
+                    batch.pieces.add(line);
+                    batch.hyphenate.add(hyphenate);
+                    batch.chars += line.length();
+                }
+
+                if (batch.chars >= BATCH_CHARS) {
+                    submit(batch, pool, bionic, hyphens);
+                    queue.addLast(batch);
+                    batch = new Batch();
+                    batch.start = scan.copy();
+                    // Out with what is done; and no further ahead than the threads can use
+                    while (!queue.isEmpty() && (queue.peekFirst().done.isDone() || queue.size() > 4 * threads)) {
+                        write(queue.pollFirst(), writer, xhtml);
                     }
                 }
-                writer.print(xhtml.apply(line));
             }
-
+            submit(batch, pool, bionic, hyphens);
+            queue.addLast(batch);
+            while (!queue.isEmpty()) {
+                write(queue.pollFirst(), writer, xhtml);
+            }
+        } finally {
+            if (pool != null) {
+                pool.shutdownNow();
+            }
+            input.close();
         }
 
         long delta = System.currentTimeMillis() - init;
-        LOG.d("generateFb2File", delta / 1000.0);
-        input.close();
+        LOG.d("generateFb2File", delta / 1000.0, "threads", threads);
         writer.close();
 
         return out;
+    }
+
+    /** Hyphenates a batch on the pool, or here when there is none. */
+    private static void submit(final Batch batch, final ExecutorService pool, final boolean bionic,
+                               final boolean hyphens) {
+        final Callable<String[]> job = () -> {
+            final String[] result = new String[batch.pieces.size()];
+            HypenUtils.setTokenizerState(batch.start);
+            for (int i = 0; i < result.length; i++) {
+                final String piece = batch.pieces.get(i);
+                // The replacements were made when the batch was read
+                result[i] = batch.hyphenate.get(i)
+                        ? HypenUtils.applyHypnes(piece, null, bionic, hyphens, false)
+                        : piece;
+            }
+            return result;
+        };
+        if (pool != null && batch.any) {
+            batch.done = pool.submit(job);
+        } else {
+            final FutureTask<String[]> here = new FutureTask<>(job);
+            here.run();
+            batch.done = here;
+        }
+    }
+
+    /** Writes a batch, in order: the XHTML skeleton and the pictures are made as it goes. */
+    private static void write(final Batch batch, final PrintWriter writer, final Fb2Xhtml xhtml) throws Exception {
+        final String[] pieces;
+        try {
+            pieces = batch.done.get();
+        } catch (ExecutionException e) {
+            final Throwable cause = e.getCause();
+            throw cause instanceof Exception ? (Exception) cause : new Exception(cause);
+        }
+        for (String piece : pieces) {
+            writer.print(xhtml.apply(piece));
+        }
     }
 
     public String capitalLetter(String line, int indexOf) {

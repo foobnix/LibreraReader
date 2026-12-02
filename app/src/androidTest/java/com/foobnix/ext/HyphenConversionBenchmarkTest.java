@@ -1,5 +1,6 @@
 package com.foobnix.ext;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -182,18 +183,32 @@ public class HyphenConversionBenchmarkTest {
         }
         final long warm = System.currentTimeMillis() - started;
 
-        // ---- the conversion itself, as on a first open and then with every word known
+        // ---- the conversion itself on one thread, as on a first open and then with every word known
         final File out = new File(CacheZipUtils.CACHE_TEMP, "hyphens-" + book.getName());
         HypenUtils.cache.clear();
         started = System.currentTimeMillis();
-        EpubExtractor.proccessHypens(book.getPath(), out.getPath(), null);
+        EpubExtractor.proccessHypensApache(book.getPath(), out.getPath(), null, 1);
         final long convert = System.currentTimeMillis() - started;
         started = System.currentTimeMillis();
-        EpubExtractor.proccessHypens(book.getPath(), out.getPath(), null);
+        EpubExtractor.proccessHypensApache(book.getPath(), out.getPath(), null, 1);
         final long convertWarm = System.currentTimeMillis() - started;
         assertTrue("converted " + name, out.isFile());
-
         final String digest = digest(out);
+
+        // ---- and on as many as an open uses, which has to write the very same book
+        final int threads = EpubExtractor.convertThreads();
+        HypenUtils.cache.clear();
+        started = System.currentTimeMillis();
+        EpubExtractor.proccessHypens(book.getPath(), out.getPath(), null);
+        final long parallel = System.currentTimeMillis() - started;
+        started = System.currentTimeMillis();
+        EpubExtractor.proccessHypens(book.getPath(), out.getPath(), null);
+        final long parallelWarm = System.currentTimeMillis() - started;
+        final String parallelDigest = digest(out);
+        Log.i(TAG, String.format(Locale.US, "%s %s: 1 thread %d ms (%d warm), %d threads %d ms (%d warm), digest %s",
+                name, lang, convert, convertWarm, threads, parallel, parallelWarm,
+                digest.equals(parallelDigest) ? "same" : "DIFFERENT " + parallelDigest));
+        assertEquals("the book converted on " + threads + " threads", digest, parallelDigest);
         shell("cp " + out.getPath() + " " + DIR + "converted/" + book.getName());
 
         Log.i(TAG, String.format(Locale.US, "%s %s: convert %d ms (%d with every word known), %d pages,"

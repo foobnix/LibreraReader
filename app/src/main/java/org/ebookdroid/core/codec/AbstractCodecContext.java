@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.ext.CacheZipUtils;
 import com.foobnix.ext.CacheZipUtils.CacheDir;
+import com.foobnix.ext.ConvertedBooks;
 import com.foobnix.model.AppSP;
 import com.foobnix.pdf.info.AppsConfig;
 import com.foobnix.pdf.info.ExtUtils;
@@ -89,8 +90,8 @@ public abstract class AbstractCodecContext implements CodecContext {
 
         File cacheFileName = getCacheFileName(fileNameOriginal + getFileNameSalt(fileNameOriginal));
         if (!BookType.ODT.is(fileNameOriginal)) {
-            CacheZipUtils.removeFiles(CacheZipUtils.CACHE_BOOK_DIR.listFiles(), cacheFileName);
-            CacheZipUtils.removeDirs(CacheZipUtils.CACHE_BOOK_DIR.listFiles(), new File(cacheFileName+"-source"));
+            // The books opened before this one stay converted, so going back to one is quick
+            ConvertedBooks.keep(CacheZipUtils.CACHE_BOOK_DIR, cacheFileName);
         }
 
         if (cacheFileName != null && cacheFileName.isFile()) {
