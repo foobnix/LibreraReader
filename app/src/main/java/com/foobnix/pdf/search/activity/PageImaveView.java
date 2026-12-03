@@ -124,6 +124,8 @@ public class PageImaveView extends View {
     private boolean isReadyForMove = false;
     private boolean isLognPress = false;
     private boolean isIgronerClick = false;
+    // A second finger came down since ACTION_DOWN: a pinch, never a tap or a swipe
+    private boolean wasMultiTouch = false;
     private float downAcross = 1f;
     private int isMoveNextPrev = 0;
     private int pageNumber;
@@ -1695,7 +1697,12 @@ public class PageImaveView extends View {
                     isLognPress = false;
                 }
                 isMoveNextPrev = 0;
+                wasMultiTouch = false;
                 EventBus.getDefault().post(new MessagePageXY(MessagePageXY.TYPE_HIDE));
+            } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
+                wasMultiTouch = true;
+                isIgronerClick = true;
+                isMoveNextPrev = 0;
             } else if (action == MotionEvent.ACTION_MOVE) {
                 if (event.getPointerCount() == 1) {
                     LOG.d("TEST", "action ACTION_MOVE 1");
@@ -1848,7 +1855,13 @@ public class PageImaveView extends View {
                     }
                 }
 
-                if (!isIgronerClick && onMarkTap(event.getX(), event.getY())) {
+                if (wasMultiTouch) {
+                    // The end of a pinch, whichever finger is lifted last. The finger left on the
+                    // screen moves on its own, and on a locked page that move cleared
+                    // isIgronerClick: the lift came as a tap and showed the panels (or turned the
+                    // page, as a swipe or an edge tap).
+                    isMoveNextPrev = 0;
+                } else if (!isIgronerClick && onMarkTap(event.getX(), event.getY())) {
                     // The tap was on a mark, and that is all it meant
                     isIgronerClick = false;
                 } else if (!isIgronerClick && onEraseTap(event.getX(), event.getY())) {
@@ -1903,9 +1916,11 @@ public class PageImaveView extends View {
                 }
 
                 isIgronerClick = false;
+                wasMultiTouch = false;
             } else if (action == MotionEvent.ACTION_CANCEL) {
                 LOG.d("TEST", "action ACTION_CANCEL");
                 setPinching(false);
+                wasMultiTouch = false;
             }
 
             return true;

@@ -4,6 +4,7 @@ All notable changes to Librera Reader.
 
 Release builds: https://github.com/foobnix/LibreraReader/releases · [Unreleased APK Direct Download](http://beta.librera.mobi)
 
+* Zooming with two fingers in page-by-page mode no longer shows the top and bottom panels when the fingers are lifted
 * The Library shows books while it is being built: found books appear within a second and fill in with titles and covers as they are read, instead of an empty screen until the scan ends
 * Before you allow access to storage, the Library no longer lists books it cannot open, such as ones left from a backup restored after reinstalling
 * Hyphenation uses the 2026 TeX patterns for every language; already opened books are hyphenated again with them
