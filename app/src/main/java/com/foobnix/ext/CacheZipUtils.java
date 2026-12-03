@@ -53,7 +53,11 @@ public class CacheZipUtils {
     /** The last file asked about and its answer, as one value: the library scan asks from several threads. */
     private static volatile Pair<String, Pair<Boolean, String>> singleEntryCache;
 
+    /** To ask the system for the app's own folder again, see {@link #createAllCacheDirs()}. */
+    private static Context appContext;
+
     public static void init(Context c) {
+        appContext = c.getApplicationContext() != null ? c.getApplicationContext() : c;
         File externalCacheDir = c.getExternalCacheDir();
         if (externalCacheDir == null) {
             externalCacheDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
@@ -71,7 +75,21 @@ public class CacheZipUtils {
         CacheDir.createCacheDirs();
     }
 
+    /**
+     * Checks the cache folders and makes again the ones that are gone. They can go while the app
+     * runs: a file manager or a cleaner deletes the app's folder in Android/data, and then a book
+     * could not be converted nor its page counts saved, and it opened with no pages until the app
+     * was restarted. The app may not make that folder itself - mkdirs fails there on Android 11 and
+     * later, only the system makes it - but asking where it is makes the system create it again.
+     */
     public static void createAllCacheDirs() {
+        final File root = CacheDir.parent;
+        if (root != null && !root.isDirectory() && appContext != null) {
+            // The whole folder of the app went: the files folder beside the cache too
+            final File cache = appContext.getExternalCacheDir();
+            final File files = appContext.getExternalFilesDir(null);
+            LOG.d("CacheZipUtils", "the app's folder was gone, made again", cache, files, root.isDirectory());
+        }
         if (!CACHE_BOOK_DIR.exists()) {
             CACHE_BOOK_DIR.mkdirs();
         }

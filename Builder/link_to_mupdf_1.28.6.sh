@@ -77,6 +77,9 @@ cp -rpv $DEST/html/css-apply.c    $SRC/css-apply.c
 cp -rpv $DEST/html/epub-doc.c     $SRC/epub-doc.c
 cp -rpv $DEST/html/html-layout.c  $SRC/html-layout.c
 cp -rpv $DEST/html/html-parse.c   $SRC/html-parse.c
+cp -rpv $DEST/html/html-font.c    $SRC/html-font.c
+cp -rpv $DEST/html/css-parse.c    $SRC/css-parse.c
+cp -rpv $DEST/html/html-imp.h     $SRC/html-imp.h
 
 cp -rpv $DEST/cbz/mucbz.c         $SRC/mucbz.c
 cp -rpv $DEST/cbz/muimg.c         $SRC/muimg.c
@@ -88,11 +91,14 @@ cp -rpv $DEST/fitz/directory.c    $SRC/directory.c
 cp -rpv $DEST/fitz/xml.c          $SRC/xml.c
 cp -rpv $DEST/fitz/list-device.c  $SRC/list-device.c
 cp -rpv $DEST/fitz/stext-search.c $SRC/stext-search.c
+cp -rpv $DEST/fitz/bidi.c         $SRC/bidi.c
+cp -rpv $DEST/fitz/font.c         $SRC/font.c
 cp -rpv $DEST/pdf/pdf-xref.c      $SRC/pdf-xref.c
 
 cp -rpv $DEST/fitz/image-imp.h                              $SRC/image-imp.h
 cp -rpv $MUPDF_ROOT/include/mupdf/fitz/compressed-buffer.h  $SRC/compressed-buffer.h
 cp -rpv $MUPDF_ROOT/include/mupdf/fitz/context.h            $SRC/context.h
+cp -rpv $MUPDF_ROOT/include/mupdf/fitz/font.h               $SRC/font.h
 
 cp -rpv $MUPDF_ROOT/thirdparty/openjpeg/src/lib/openjp2/j2k.c $SRC/j2k.c
 cp -rpv $MUPDF_ROOT/thirdparty/openjpeg/src/lib/openjp2/pi.c  $SRC/pi.c
@@ -103,6 +109,9 @@ cp -rpv $SRC/css-apply.c         $DEST/html/css-apply.c
 cp -rpv $SRC/epub-doc.c          $DEST/html/epub-doc.c
 cp -rpv $SRC/html-layout.c       $DEST/html/html-layout.c
 cp -rpv $SRC/html-parse.c        $DEST/html/html-parse.c
+cp -rpv $SRC/html-font.c         $DEST/html/html-font.c
+cp -rpv $SRC/css-parse.c         $DEST/html/css-parse.c
+cp -rpv $SRC/html-imp.h          $DEST/html/html-imp.h
 
 cp -rpv $SRC/mucbz.c             $DEST/cbz/mucbz.c
 cp -rpv $SRC/muimg.c             $DEST/cbz/muimg.c
@@ -114,11 +123,14 @@ cp -rpv $SRC/directory.c         $DEST/fitz/directory.c
 cp -rpv $SRC/xml.c               $DEST/fitz/xml.c
 cp -rpv $SRC/list-device.c       $DEST/fitz/list-device.c
 cp -rpv $SRC/stext-search.c      $DEST/fitz/stext-search.c
+cp -rpv $SRC/bidi.c              $DEST/fitz/bidi.c
+cp -rpv $SRC/font.c              $DEST/fitz/font.c
 cp -rpv $SRC/pdf-xref.c          $DEST/pdf/pdf-xref.c
 
 cp -rpv $SRC/image-imp.h         $DEST/fitz/image-imp.h
 cp -rpv $SRC/compressed-buffer.h $MUPDF_ROOT/include/mupdf/fitz/compressed-buffer.h
 cp -rpv $SRC/context.h $MUPDF_ROOT/include/mupdf/fitz/context.h
+cp -rpv $SRC/font.h    $MUPDF_ROOT/include/mupdf/fitz/font.h
 
 cp -rpv $SRC/j2k.c $MUPDF_ROOT/thirdparty/openjpeg/src/lib/openjp2/j2k.c
 cp -rpv $SRC/pi.c $MUPDF_ROOT/thirdparty/openjpeg/src/lib/openjp2/pi.c

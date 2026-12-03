@@ -1049,6 +1049,427 @@ add_property(fz_css_match *match, int name, fz_css_value *value, int spec)
 	}
 }
 
+
+/*
+ * Librera: the rules of a stylesheet by the key of each of their selectors - the id, else a
+ * class, else the tag that the rightmost part of the selector demands of the element itself -
+ * so fz_match_css tries an element only against rules it could match. A rule none of whose
+ * selectors demands one of these is tried on every element.
+ */
+enum { KEY_ID, KEY_CLASS, KEY_TAG, KEY_ANCESTOR_ID, KEY_ANCESTOR_CLASS, KEY_ANCESTOR_TAG };
+
+/* Below this many, rules that could be found by an ancestor are just tried on every element:
+ * looking the ancestors of each element up would cost more than trying a handful of rules. */
+enum { ANCESTOR_KEYS_MIN = 8, ANCESTOR_BLOOM_WORDS = 8 };
+
+typedef struct
+{
+	int type;
+	const char *key;
+	int rule;
+	/* What the selector demands of an ancestor besides - `.note p` has the key `p` and needs
+	 * an ancestor of class `note` - as the hash of that id, class or tag; 0 for nothing. An
+	 * element none of whose ancestors has it cannot match, and is not tried. */
+	uint32_t need;
+} css_index_entry;
+
+typedef struct fz_css_rule_index_s
+{
+	int nrules;
+	fz_css_rule **rules;
+	int nentries;
+	css_index_entry *entries;
+	int nuniversal;
+	int *universal;
+	/* The rules with an @page selector, for fz_match_css_at_page */
+	int npage;
+	int *page;
+
+	/* Whether there are KEY_ANCESTOR_* entries: rules that end in `*` (or in some other part
+	 * with no id, class or tag) but demand an ancestor with one - `.note *`. A stylesheet
+	 * with two thousand of those tried them all on every element of the book. */
+	int ancestor_keys;
+	/* Whether any entry has a `need`. */
+	int needs;
+
+	/* What is known of the ancestors of the element matched last - the next element is most
+	 * often its sibling, with the same ones: the ids, classes and tags they have, as a Bloom
+	 * filter (it may say one is there that is not, never the other way), and the rules found
+	 * by them, in order and without repeats. Forgotten for each document, as a node of the
+	 * next one can be where a node of this one was (fz_css_forget_nodes). */
+	int ancestor_valid;
+	fz_xml *ancestor_of;
+	uint64_t ancestor_bloom[ANCESTOR_BLOOM_WORDS];
+	int ancestor_count;
+	int *ancestor_rules;
+} css_rule_index;
+
+/* The hash of an id (0), class (1) or tag (2) for the filter; never 0. */
+static uint32_t token_hash(int kind, const char *s, size_t n)
+{
+	uint32_t h = 2166136261u ^ (uint32_t)(kind + 1);
+	size_t i;
+	h *= 16777619u;
+	for (i = 0; i < n; i++)
+		h = (h ^ (unsigned char)s[i]) * 16777619u;
+	return h ? h : 1;
+}
+
+static void bloom_add(uint64_t *bloom, uint32_t h)
+{
+	uint32_t a = h % (ANCESTOR_BLOOM_WORDS * 64), b = (h >> 16) % (ANCESTOR_BLOOM_WORDS * 64);
+	bloom[a >> 6] |= (uint64_t)1 << (a & 63);
+	bloom[b >> 6] |= (uint64_t)1 << (b & 63);
+}
+
+static int bloom_has(const uint64_t *bloom, uint32_t h)
+{
+	uint32_t a = h % (ANCESTOR_BLOOM_WORDS * 64), b = (h >> 16) % (ANCESTOR_BLOOM_WORDS * 64);
+	return ((bloom[a >> 6] >> (a & 63)) & 1) && ((bloom[b >> 6] >> (b & 63)) & 1);
+}
+
+static int cmp_int(const void *a, const void *b)
+{
+	int x = *(const int *)a, y = *(const int *)b;
+	return x < y ? -1 : x > y;
+}
+
+static int cmp_entry(const void *a, const void *b)
+{
+	const css_index_entry *x = a, *y = b;
+	int c;
+	if (x->type != y->type)
+		return x->type - y->type;
+	c = strcmp(x->key, y->key);
+	if (c)
+		return c;
+	return x->rule - y->rule;
+}
+
+/* The key of one part of a selector - `p.note`, not `div p.note` - or -1. */
+static int simple_key(fz_css_selector *sel, const char **key);
+
+/*
+ * For a selector whose own key is none: what it demands of an ancestor of the element, or -1.
+ *
+ * `A B` and `A > B` are a node with B on the right and A - which may be such a node again - on
+ * the left, and B matches the element while A has to match an ancestor of it (its parent, for
+ * `>`). So when B has no key, the last part of A is one some ancestor must have. When that has
+ * none either, what A in turn demands of an ancestor - an ancestor of the element as well - will
+ * do. `A + B` asks for a sibling, which is no ancestor, and ends the search.
+ */
+static int ancestor_key(fz_css_selector *sel, const char **key)
+{
+	while (sel->combine == ' ' || sel->combine == '>')
+	{
+		fz_css_selector *left = sel->left;
+		fz_css_selector *part = left;
+		int type;
+		if (!left)
+			break;
+		while (part->combine && part->right)
+			part = part->right;
+		type = simple_key(part, key);
+		if (type >= 0)
+			return type + KEY_ANCESTOR_ID;
+		sel = left;
+	}
+	return -1;
+}
+
+static int selector_key(fz_css_selector *sel, const char **key)
+{
+	while (sel->combine && sel->right)
+		sel = sel->right;
+	return simple_key(sel, key);
+}
+
+static int simple_key(fz_css_selector *sel, const char **key)
+{
+	fz_css_condition *c;
+	for (c = sel->cond; c; c = c->next)
+		if (c->type == '#' && c->val)
+		{
+			*key = c->val;
+			return KEY_ID;
+		}
+	for (c = sel->cond; c; c = c->next)
+		if (c->type == '.' && c->val)
+		{
+			*key = c->val;
+			return KEY_CLASS;
+		}
+	if (sel->name && strcmp(sel->name, "*"))
+	{
+		*key = sel->name;
+		return KEY_TAG;
+	}
+	return -1;
+}
+
+static css_rule_index *css_index(fz_context *ctx, fz_css *css)
+{
+	css_rule_index *index;
+	fz_css_rule *rule;
+	fz_css_selector *sel;
+	int nrules = 0, nsel = 0, nancestor = 0, i;
+
+	if (css->index)
+		return css->index;
+
+	for (rule = css->rule; rule; rule = rule->next)
+	{
+		nrules++;
+		for (sel = rule->selector; sel; sel = sel->next)
+		{
+			const char *key = NULL;
+			nsel++;
+			if (selector_key(sel, &key) < 0 && ancestor_key(sel, &key) >= 0)
+				nancestor++;
+		}
+	}
+
+	index = fz_pool_alloc(ctx, css->pool, sizeof *index);
+	index->nrules = nrules;
+	index->rules = fz_pool_alloc(ctx, css->pool, sizeof(fz_css_rule *) * (nrules + 1));
+	index->entries = fz_pool_alloc(ctx, css->pool, sizeof(css_index_entry) * (nsel + 1));
+	index->universal = fz_pool_alloc(ctx, css->pool, sizeof(int) * (nrules + 1));
+	index->page = fz_pool_alloc(ctx, css->pool, sizeof(int) * (nrules + 1));
+	index->nentries = 0;
+	index->nuniversal = 0;
+	index->npage = 0;
+	index->ancestor_keys = nancestor >= ANCESTOR_KEYS_MIN;
+	index->needs = 0;
+	index->ancestor_valid = 0;
+	index->ancestor_of = NULL;
+	index->ancestor_count = 0;
+	/* room for every rule an ancestor can find, so they are always kept */
+	index->ancestor_rules = index->ancestor_keys ? fz_pool_alloc(ctx, css->pool, sizeof(int) * (nancestor + 1)) : NULL;
+
+	for (i = 0, rule = css->rule; rule; rule = rule->next, i++)
+	{
+		int universal = 0;
+		index->rules[i] = rule;
+		for (sel = rule->selector; sel; sel = sel->next)
+			if (sel->name && !strcmp(sel->name, "@page"))
+			{
+				index->page[index->npage++] = i;
+				break;
+			}
+		for (sel = rule->selector; sel; sel = sel->next)
+		{
+			const char *key = NULL;
+			int type = selector_key(sel, &key);
+			if (type < 0 && index->ancestor_keys)
+				type = ancestor_key(sel, &key);
+			if (type < 0)
+				universal = 1;
+			else
+			{
+				css_index_entry *e = &index->entries[index->nentries++];
+				const char *needed = NULL;
+				int kind = type < KEY_ANCESTOR_ID ? ancestor_key(sel, &needed) : -1;
+				e->type = type;
+				e->key = key;
+				e->rule = i;
+				e->need = 0;
+				if (kind >= 0)
+				{
+					e->need = token_hash(kind - KEY_ANCESTOR_ID, needed, strlen(needed));
+					index->needs = 1;
+				}
+			}
+		}
+		if (universal)
+			index->universal[index->nuniversal++] = i;
+	}
+	qsort(index->entries, index->nentries, sizeof(css_index_entry), cmp_entry);
+
+	css->index = index;
+	return index;
+}
+
+/* Adds a rule to try; 0 when there is no memory for it, and every rule is tried instead. */
+static int cand_add(fz_context *ctx, int **cand, int *n, int *cap, int *stack, int rule)
+{
+	if (*n == *cap)
+	{
+		int newcap = *cap * 2;
+		int *grown = fz_malloc_no_throw(ctx, sizeof(int) * newcap);
+		if (!grown)
+			return 0;
+		memcpy(grown, *cand, sizeof(int) * *n);
+		if (*cand != stack)
+			fz_free(ctx, *cand);
+		*cand = grown;
+		*cap = newcap;
+	}
+	(*cand)[(*n)++] = rule;
+	return 1;
+}
+
+/* The entry's key against the first n chars of s: as strcmp would if s ended there. */
+static int key_cmp(const char *key, const char *s, size_t n)
+{
+	int c = strncmp(key, s, n);
+	if (c)
+		return c;
+	return key[n] ? 1 : 0;
+}
+
+static int index_lookup(fz_context *ctx, css_rule_index *index, int type, const char *s, size_t n,
+	const uint64_t *bloom, int **cand, int *ncand, int *cap, int *stack)
+{
+	int lo = 0, hi = index->nentries;
+	/* the first entry not less than (type, s) */
+	while (lo < hi)
+	{
+		int mid = (lo + hi) / 2;
+		css_index_entry *e = &index->entries[mid];
+		int c = e->type != type ? e->type - type : key_cmp(e->key, s, n);
+		if (c < 0)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	for (; lo < index->nentries; lo++)
+	{
+		css_index_entry *e = &index->entries[lo];
+		if (e->type != type || key_cmp(e->key, s, n))
+			break;
+		/* no ancestor has what this selector needs of one */
+		if (bloom && e->need && !bloom_has(bloom, e->need))
+			continue;
+		if (!cand_add(ctx, cand, ncand, cap, stack, e->rule))
+			return 0;
+	}
+	return 1;
+}
+
+/* The rules keyed by a node's id, classes and tag; `first` is KEY_ID for the element being
+ * matched and KEY_ANCESTOR_ID for one of its ancestors. 0 when out of memory. */
+static int node_lookup(fz_context *ctx, css_rule_index *index, fz_xml *node, int first,
+	const uint64_t *bloom, int **cand, int *ncand, int *cap, int *stack)
+{
+	const char *att;
+	int ok = 1;
+
+	att = fz_xml_att(node, "id");
+	if (att)
+		ok = index_lookup(ctx, index, first + KEY_ID, att, strlen(att), bloom, cand, ncand, cap, stack);
+	att = fz_xml_att(node, "class");
+	if (ok && att)
+	{
+		const char *p = att;
+		while (ok && *p)
+		{
+			const char *e = strchr(p, ' ');
+			size_t n = e ? (size_t)(e - p) : strlen(p);
+			if (n)
+				ok = index_lookup(ctx, index, first + KEY_CLASS, p, n, bloom, cand, ncand, cap, stack);
+			if (!e)
+				break;
+			p = e + 1;
+		}
+	}
+	att = fz_xml_tag(node);
+	if (ok && att)
+		ok = index_lookup(ctx, index, first + KEY_TAG, att, strlen(att), bloom, cand, ncand, cap, stack);
+	return ok;
+}
+
+/* Sorts and drops repeats; returns how many are left. */
+static int sort_unique(int *list, int n)
+{
+	int i, k = 0;
+	qsort(list, n, sizeof *list, cmp_int);
+	for (i = 0; i < n; i++)
+		if (i == 0 || list[i] != list[i - 1])
+			list[k++] = list[i];
+	return k;
+}
+
+/*
+ * Makes what is kept of an element's ancestors be about this node's: the filter of what they
+ * have, and the rules they could let it match. They are the same for every child of one
+ * element, so nothing is done for the next child. 0 when out of memory.
+ */
+static int ancestors_of(fz_context *ctx, css_rule_index *index, fz_xml *node)
+{
+	fz_xml *parent = fz_xml_up(node);
+	fz_xml *up;
+	int mine[256];
+	int *list = mine, n = 0, listcap = (int)nelem(mine);
+	int ok = 1;
+
+	if (index->ancestor_valid && index->ancestor_of == parent)
+		return 1;
+	index->ancestor_valid = 0;
+
+	if (index->needs)
+	{
+		memset(index->ancestor_bloom, 0, sizeof index->ancestor_bloom);
+		for (up = parent; up; up = fz_xml_up(up))
+		{
+			const char *att = fz_xml_tag(up);
+			if (att)
+				bloom_add(index->ancestor_bloom, token_hash(KEY_TAG, att, strlen(att)));
+			att = fz_xml_att(up, "id");
+			if (att)
+				bloom_add(index->ancestor_bloom, token_hash(KEY_ID, att, strlen(att)));
+			att = fz_xml_att(up, "class");
+			if (att)
+			{
+				const char *p = att;
+				while (*p)
+				{
+					const char *e = strchr(p, ' ');
+					size_t len = e ? (size_t)(e - p) : strlen(p);
+					if (len)
+						bloom_add(index->ancestor_bloom, token_hash(KEY_CLASS, p, len));
+					if (!e)
+						break;
+					p = e + 1;
+				}
+			}
+		}
+	}
+
+	index->ancestor_count = 0;
+	if (index->ancestor_keys)
+	{
+		for (up = parent; ok && up; up = fz_xml_up(up))
+			ok = node_lookup(ctx, index, up, KEY_ANCESTOR_ID, NULL, &list, &n, &listcap, mine);
+		if (ok)
+		{
+			/* no more of them than there are such rules, which is what there is room for */
+			n = sort_unique(list, n);
+			memcpy(index->ancestor_rules, list, sizeof(int) * n);
+			index->ancestor_count = n;
+		}
+		if (list != mine)
+			fz_free(ctx, list);
+		if (!ok)
+			return 0;
+	}
+
+	index->ancestor_of = parent;
+	index->ancestor_valid = 1;
+	return 1;
+}
+
+/* The nodes of one document are about to give way to those of another: nothing kept about a
+ * node may be used for one that turns up at the same address. */
+void
+fz_css_forget_nodes(fz_css *css)
+{
+	if (css && css->index)
+	{
+		css->index->ancestor_valid = 0;
+		css->index->ancestor_of = NULL;
+	}
+}
+
 void
 fz_match_css(fz_context *ctx, fz_css_match *match, fz_css_match *up, fz_css *css, fz_xml *node, int pseudo, int publisher_css)
 {
@@ -1065,19 +1486,67 @@ fz_match_css(fz_context *ctx, fz_css_match *match, fz_css_match *up, fz_css *css
 		match->value[i] = NULL;
 	}
 
-	for (rule = css->rule; rule; rule = rule->next)
 	{
-		sel = rule->selector;
-		while (sel)
+		/* Librera: only the rules an element can match - by its id, its classes, its tag, or
+		 * none of these - in the order they come, each still checked as before. A book with a
+		 * stylesheet of hundreds of rules tried every one on every element. */
+		css_rule_index *index = css_index(ctx, css);
+		int stack[256];
+		int *cand = stack, ncand = 0, capcand = (int)nelem(stack), k;
+		int ok = 1;
+
+		if (index->ancestor_keys || index->needs)
+			ok = ancestors_of(ctx, index, node);
+		for (k = 0; ok && k < index->nuniversal; k++)
+			ok = cand_add(ctx, &cand, &ncand, &capcand, stack, index->universal[k]);
+		if (ok)
+			ok = node_lookup(ctx, index, node, KEY_ID, index->needs ? index->ancestor_bloom : NULL,
+				&cand, &ncand, &capcand, stack);
+		for (k = 0; ok && k < index->ancestor_count; k++)
+			ok = cand_add(ctx, &cand, &ncand, &capcand, stack, index->ancestor_rules[k]);
+
+		/* Nothing between here and the free below throws. */
+		if (ok)
 		{
-			if (match_selector(sel, node, pseudo))
+			qsort(cand, ncand, sizeof *cand, cmp_int);
+			for (k = 0; k < ncand; k++)
 			{
-				for (prop = rule->declaration; prop; prop = prop->next)
-					add_property(match, prop->name, prop->value, selector_specificity(sel, prop->important));
-				break;
+				if (k > 0 && cand[k] == cand[k - 1])
+					continue;
+				rule = index->rules[cand[k]];
+				sel = rule->selector;
+				while (sel)
+				{
+					if (match_selector(sel, node, pseudo))
+					{
+						for (prop = rule->declaration; prop; prop = prop->next)
+							add_property(match, prop->name, prop->value, selector_specificity(sel, prop->important));
+						break;
+					}
+					sel = sel->next;
+				}
 			}
-			sel = sel->next;
 		}
+		else
+		{
+			/* No memory to list them: every rule, as it was. */
+			for (rule = css->rule; rule; rule = rule->next)
+			{
+				sel = rule->selector;
+				while (sel)
+				{
+					if (match_selector(sel, node, pseudo))
+					{
+						for (prop = rule->declaration; prop; prop = prop->next)
+							add_property(match, prop->name, prop->value, selector_specificity(sel, prop->important));
+						break;
+					}
+					sel = sel->next;
+				}
+			}
+		}
+		if (cand != stack)
+			fz_free(ctx, cand);
 	}
 
 	if (publisher_css)
@@ -1087,7 +1556,7 @@ fz_match_css(fz_context *ctx, fz_css_match *match, fz_css_match *up, fz_css *css
 		{
 			fz_try(ctx)
 			{
-				prop = fz_parse_css_properties(ctx, css->pool, s);
+				prop = fz_parse_css_properties(ctx, css->scratch ? css->scratch : css->pool, s);
 				while (prop)
 				{
 					add_property(match, prop->name, prop->value, INLINE_SPECIFICITY);
@@ -1111,7 +1580,8 @@ fz_match_css_at_page(fz_context *ctx, fz_css_match *match, fz_css *css)
 	fz_css_rule *rule;
 	fz_css_selector *sel;
 	fz_css_property *prop;
-	int i;
+	css_rule_index *index;
+	int i, k;
 
 	match->up = NULL;
 	for (i = 0; i < NUM_PROPERTIES; ++i)
@@ -1120,8 +1590,12 @@ fz_match_css_at_page(fz_context *ctx, fz_css_match *match, fz_css *css)
 		match->value[i] = NULL;
 	}
 
-	for (rule = css->rule; rule; rule = rule->next)
+	/* Librera: the @page rules are known to the index; every rule of the stylesheet was looked
+	 * at for each chapter. */
+	index = css_index(ctx, css);
+	for (k = 0; k < index->npage; k++)
 	{
+		rule = index->rules[index->page[k]];
 		sel = rule->selector;
 		while (sel)
 		{
@@ -1181,6 +1655,14 @@ fz_add_css_font_face(fz_context *ctx, fz_html_font_set *set, fz_archive *zip, co
 				custom->is_small_caps == is_small_caps)
 			return; /* already loaded */
 
+	/* Librera: nor is a face that could not be loaded tried again for the next chapter. */
+	for (custom = set->failed; custom; custom = custom->next)
+		if (!strcmp(custom->src, path) && !strcmp(custom->family, family) &&
+				custom->is_bold == is_bold &&
+				custom->is_italic == is_italic &&
+				custom->is_small_caps == is_small_caps)
+			return;
+
 	fz_var(buf);
 	fz_var(font);
 	fz_var(stm);
@@ -1217,6 +1699,7 @@ fz_add_css_font_face(fz_context *ctx, fz_html_font_set *set, fz_archive *zip, co
 		fz_rethrow_if(ctx, FZ_ERROR_SYSTEM);
 		fz_report_error(ctx);
 		fz_warn(ctx, "cannot load font-face: %s", src);
+		fz_note_failed_html_font_face(ctx, set, family, is_bold, is_italic, is_small_caps, path);
 	}
 }
 

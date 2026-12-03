@@ -80,6 +80,9 @@ public abstract class AbstractCodecContext implements CodecContext {
     @Override
     public CodecDocument openDocument(String fileNameOriginal, String password) {
         LOG.d("Open-Document", fileNameOriginal);
+        // The converted book and the saved page counts go into the cache folders: the app's folder
+        // may have been deleted since the app started
+        CacheZipUtils.createAllCacheDirs();
         // TempHolder.loadingCancelled = false;
         if (ExtUtils.isZip(fileNameOriginal)) {
             LOG.d("Open-Document ZIP", fileNameOriginal);

@@ -834,12 +834,25 @@ JNIEXPORT jint
         fz_layout_document(doc->ctx, doc->document, width, height, size);
 
         count = fz_count_pages(doc->ctx, doc->document);
-        fz_save_accelerator(doc->ctx, doc->document, doc->accel);
     }
     fz_catch(doc->ctx)
     {
         // mupdf_throw_exception(env, "page count 0");
         count = 0;
+    }
+    // The saved page counts are only a cache. Saving them in the same try lost the count when the
+    // save failed - the cache folder deleted while the app ran - and the book opened with no
+    // pages; now it opens, and is laid out again the next time.
+    if (count > 0 && doc->accel)
+    {
+        fz_try(doc->ctx)
+        {
+            fz_save_accelerator(doc->ctx, doc->document, doc->accel);
+        }
+        fz_catch(doc->ctx)
+        {
+            ERROR("page counts not saved: %s", fz_caught_message(doc->ctx));
+        }
     }
     return count;
 }

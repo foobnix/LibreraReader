@@ -2124,6 +2124,127 @@ collect_text(fz_context *ctx, fz_pool *pool, fz_xml *node)
 	return s;
 }
 
+/*
+ * Librera: the stylesheet of a chapter, kept for the next chapter that makes the same one.
+ *
+ * Every chapter parsed the stylesheets it links from scratch: read out of the archive,
+ * tokenized, turned into rules, indexed. The chapters of a book nearly always link the very
+ * same ones, and for a book of thousands of chapters with a 50 KB stylesheet that was a
+ * third of the time it took to open. What a chapter's stylesheet is made from - in order:
+ * the kind of document, where the chapter is, each stylesheet it links by the path it comes
+ * to, each <style> by its text, and the user's stylesheet - is its key; the same key gives
+ * the same rules, as nothing in the archive changes while the document is open. The few
+ * kept live on the font set, which is the document's.
+ */
+static fz_buffer *
+css_cache_key(fz_context *ctx, struct genstate *g, fz_xml *root, fz_html_flavor flavor, int publisher_css, const char *user_css)
+{
+	fz_buffer *key = fz_new_buffer(ctx, 512);
+	fz_xml *html, *head, *node;
+
+	fz_try(ctx)
+	{
+		fz_append_byte(ctx, key, (g->is_fb2 ? 1 : 0) | ((flavor == FZ_HTML_FLAVOR_MARKDOWN && publisher_css) ? 2 : 0) | (publisher_css ? 4 : 0));
+		fz_append_string(ctx, key, g->base_uri ? g->base_uri : "");
+		fz_append_byte(ctx, key, 0);
+		if (!g->is_fb2 && publisher_css)
+		{
+			/* As html_load_css finds them */
+			html = fz_xml_find(root, "html");
+			head = fz_xml_find_down(html, "head");
+			for (node = fz_xml_down(head); node; node = fz_xml_next(node))
+			{
+				if (fz_xml_is_tag(node, "link"))
+				{
+					char *rel = fz_xml_att(node, "rel");
+					if (rel && !fz_strcasecmp(rel, "stylesheet"))
+					{
+						char *type = fz_xml_att(node, "type");
+						if ((type && !strcmp(type, "text/css")) || !type)
+						{
+							char *href = fz_xml_att(node, "href");
+							if (href)
+							{
+								/* As html_load_css_link names it */
+								char path[2048];
+								fz_strlcpy(path, g->base_uri, sizeof path);
+								fz_strlcat(path, "/", sizeof path);
+								fz_strlcat(path, href, sizeof path);
+								fz_urldecode(path);
+								fz_cleanname(path);
+								fz_append_byte(ctx, key, 'L');
+								fz_append_string(ctx, key, path);
+								fz_append_byte(ctx, key, 0);
+							}
+						}
+					}
+				}
+				else if (fz_xml_is_tag(node, "style"))
+				{
+					char *text = fz_new_text_from_xml(ctx, node);
+					fz_try(ctx)
+					{
+						fz_append_byte(ctx, key, 'S');
+						fz_append_string(ctx, key, text ? text : "");
+						fz_append_byte(ctx, key, 0);
+					}
+					fz_always(ctx)
+						fz_free(ctx, text);
+					fz_catch(ctx)
+						fz_rethrow(ctx);
+				}
+			}
+		}
+		fz_append_byte(ctx, key, 'U');
+		fz_append_string(ctx, key, user_css ? user_css : "");
+		fz_append_byte(ctx, key, 0);
+	}
+	fz_catch(ctx)
+	{
+		fz_drop_buffer(ctx, key);
+		fz_rethrow(ctx);
+	}
+	return key;
+}
+
+static fz_css *
+css_cache_find(fz_context *ctx, fz_html_font_set *set, fz_buffer *key)
+{
+	unsigned char *data;
+	size_t len = fz_buffer_storage(ctx, key, &data);
+	int i;
+	for (i = 0; i < (int)nelem(set->css_cache); i++)
+		if (set->css_cache[i].css && set->css_cache[i].len == len && !memcmp(set->css_cache[i].key, data, len))
+			return set->css_cache[i].css;
+	return NULL;
+}
+
+/* The set takes the stylesheet over: 1, or 0 when it could not and the caller still owns it. */
+static int
+css_cache_store(fz_context *ctx, fz_html_font_set *set, fz_buffer *key, fz_css *css)
+{
+	unsigned char *data;
+	size_t len = fz_buffer_storage(ctx, key, &data);
+	fz_html_css_cache *slot = &set->css_cache[set->css_next];
+	char *copy = NULL;
+
+	fz_try(ctx)
+	{
+		copy = fz_malloc(ctx, len ? len : 1);
+		memcpy(copy, data, len);
+	}
+	fz_catch(ctx)
+		return 0;
+
+	fz_free(ctx, slot->key);
+	fz_drop_css(ctx, slot->css);
+	slot->key = copy;
+	slot->len = len;
+	slot->css = css;
+	set->css_next = (set->css_next + 1) % (int)nelem(set->css_cache);
+	return 1;
+}
+
 static void
 xml_to_boxes(fz_context *ctx,
 	fz_html_font_set *set,
@@ -2144,6 +2265,14 @@ xml_to_boxes(fz_context *ctx,
 
 	fz_css_match root_match, match;
 	struct genstate g = {0};
+	/* Librera: the stylesheet is the set's, not this chapter's, and must not be dropped */
+	int css_kept = 0;
+	fz_buffer *css_key = NULL;
+	fz_pool *css_scratch = NULL;
+
+	fz_var(css_kept);
+	fz_var(css_key);
+	fz_var(css_scratch);
 
 	g.pool = NULL;
 	g.set = set;
@@ -2185,6 +2314,8 @@ xml_to_boxes(fz_context *ctx,
 
 	fz_try(ctx)
 	{
+		fz_css *kept;
+
 		if (fz_xml_find(fz_xml_root(xml), "FictionBook"))
 		{
 			g.is_fb2 = 1;
@@ -2197,28 +2328,53 @@ xml_to_boxes(fz_context *ctx,
 		else
 		{
 			g.is_fb2 = 0;
-			//fz_parse_css(ctx, g.css, html_default_css, "<default:html>");
-			//if (flavor == FZ_HTML_FLAVOR_MOBI)
-			//	fz_parse_css(ctx, g.css, mobi_default_css, "<default:mobi>");
-			/* Our markdown overrides count as the publisher_css for md files. */
-			if (flavor == FZ_HTML_FLAVOR_MARKDOWN && publisher_css)
-				fz_parse_css(ctx, g.css, markdown_publisher_css, "<default:markdown>");
-			if (publisher_css)
-				html_load_css(ctx, g.set, g.zip, g.base_uri, g.css, root);
 		}
 
-		if (user_css)
+		/* Librera: the stylesheet another chapter made from the same sources, if there is one */
+		css_key = css_cache_key(ctx, &g, root, flavor, publisher_css, user_css);
+		kept = css_cache_find(ctx, g.set, css_key);
+		if (kept)
 		{
-
+			fz_drop_css(ctx, g.css);
+			g.css = kept;
+			css_kept = 1;
 		}
-		fz_parse_css(ctx, g.css, user_css, "<user>");
-		fz_add_css_font_faces(ctx, g.set, g.zip, ".", g.css, 0);
+		else
+		{
+			if (!g.is_fb2)
+			{
+				//fz_parse_css(ctx, g.css, html_default_css, "<default:html>");
+				//if (flavor == FZ_HTML_FLAVOR_MOBI)
+				//	fz_parse_css(ctx, g.css, mobi_default_css, "<default:mobi>");
+				/* Our markdown overrides count as the publisher_css for md files. */
+				if (flavor == FZ_HTML_FLAVOR_MARKDOWN && publisher_css)
+					fz_parse_css(ctx, g.css, markdown_publisher_css, "<default:markdown>");
+				if (publisher_css)
+					html_load_css(ctx, g.set, g.zip, g.base_uri, g.css, root);
+			}
+
+			if (user_css)
+			{
+
+			}
+			fz_parse_css(ctx, g.css, user_css, "<user>");
+			fz_add_css_font_faces(ctx, g.set, g.zip, ".", g.css, 0);
+
+			css_kept = css_cache_store(ctx, g.set, css_key, g.css);
+		}
+	}
+	fz_always(ctx)
+	{
+		fz_drop_buffer(ctx, css_key);
+		css_key = NULL;
 	}
 	fz_catch(ctx)
 	{
 		drop_table_styles(ctx, &g.tab_styles);
 		fz_drop_tree(ctx, g.images, (void(*)(fz_context*,void*))fz_drop_image);
-		fz_drop_css(ctx, g.css);
+		if (!css_kept)
+			fz_drop_css(ctx, g.css);
+		css_kept = 0;
 		fz_rethrow_if(ctx, FZ_ERROR_TRYLATER);
 		fz_rethrow_if(ctx, FZ_ERROR_SYSTEM);
 		fz_report_error(ctx);
@@ -2226,6 +2382,7 @@ xml_to_boxes(fz_context *ctx,
 		g.css = fz_new_css(ctx);
 		g.images = NULL;
 	}
+
 
 #ifndef NDEBUG
 	if (fz_atoi(getenv("FZ_DEBUG_CSS")))
@@ -2236,6 +2393,16 @@ xml_to_boxes(fz_context *ctx,
 	{
 		fz_css_style style;
 		int display;
+
+		/* Librera: a kept stylesheet outlives the chapter, and the style attributes of a whole
+		 * book would pile up in it; they go to a pool of this chapter's instead. */
+		if (css_kept)
+		{
+			css_scratch = fz_new_pool(ctx);
+			g.css->scratch = css_scratch;
+		}
+		/* and what its index kept of the last chapter's nodes is not about this one's */
+		fz_css_forget_nodes(g.css);
 
 		fz_match_css_at_page(ctx, &root_match, g.css);
 		fz_apply_css_style(ctx, g.set, &style, &root_match);
@@ -2331,7 +2498,11 @@ xml_to_boxes(fz_context *ctx,
 	{
 		drop_table_styles(ctx, &g.tab_styles);
 		fz_drop_tree(ctx, g.images, (void(*)(fz_context*,void*))fz_drop_image);
-		fz_drop_css(ctx, g.css);
+		if (css_kept)
+			g.css->scratch = NULL;
+		else
+			fz_drop_css(ctx, g.css);
+		fz_drop_pool(ctx, css_scratch);
 	}
 	fz_catch(ctx)
 	{

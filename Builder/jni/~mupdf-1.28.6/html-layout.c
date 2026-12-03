@@ -332,14 +332,142 @@ static const char *get_node_text(fz_context *ctx, fz_html_flow *node)
 		return "";
 }
 
+/*
+ * Librera: the width of each word, kept per font.
+ *
+ * To lay a chapter out every word, space and soft hyphen in it is shaped by HarfBuzz just to
+ * add up its glyphs' advances - near half the time an ordinary novel takes to open, and a book
+ * says the same few thousand words over and over. What shaping a string gives depends on the
+ * font, the direction, the script, the language, small caps and the string, so the sum for
+ * those is kept and the shaping skipped the next time. Only a string that one font covers is
+ * kept (nearly all are): its width is then the one sum over the font's units per em, worked
+ * out below exactly as it was.
+ */
+typedef struct word_width_s word_width;
+struct word_width_s
+{
+	word_width *next;
+	uint32_t hash;
+	int script;
+	int lang;
+	int x;
+	int scale;
+	unsigned char flags;
+	char text[1];
+};
+
+enum { WORD_WIDTH_BUCKETS = 1 << 14, WORD_WIDTH_MAX_COUNT = 200000, WORD_WIDTH_MAX_TEXT = 96 };
+
+typedef struct
+{
+	fz_pool *pool;
+	int count;
+	word_width *buckets[WORD_WIDTH_BUCKETS];
+} word_widths;
+
+static void drop_word_widths(fz_context *ctx, void *widths_)
+{
+	word_widths *widths = widths_;
+	fz_pool *pool = widths->pool;
+	/* the table itself is in the pool */
+	fz_drop_pool(ctx, pool);
+}
+
+static uint32_t word_width_hash(const char *s, size_t n, int flags, int script, int lang)
+{
+	uint32_t h = 2166136261u;
+	size_t i;
+	for (i = 0; i < n; i++)
+		h = (h ^ (unsigned char)s[i]) * 16777619u;
+	h = (h ^ (uint32_t)flags) * 16777619u;
+	h = (h ^ (uint32_t)script) * 16777619u;
+	h = (h ^ (uint32_t)lang) * 16777619u;
+	return h;
+}
+
+static word_width *find_word_width(fz_font *font, uint32_t hash, const char *s, int flags, int script, int lang)
+{
+	word_widths *widths = font->word_widths;
+	word_width *w;
+	if (!widths)
+		return NULL;
+	for (w = widths->buckets[hash & (WORD_WIDTH_BUCKETS - 1)]; w; w = w->next)
+		if (w->hash == hash && w->flags == flags && w->script == script && w->lang == lang && !strcmp(w->text, s))
+			return w;
+	return NULL;
+}
+
+/* Never throws: a width that cannot be kept is measured again. */
+static void keep_word_width(fz_context *ctx, fz_font *font, uint32_t hash, const char *s, size_t n, int flags, int script, int lang, int x, int scale)
+{
+	word_widths *widths = font->word_widths;
+	word_width *w;
+
+	fz_try(ctx)
+	{
+		if (!widths)
+		{
+			fz_pool *pool = fz_new_pool(ctx);
+			fz_try(ctx)
+				widths = fz_pool_alloc(ctx, pool, sizeof *widths);
+			fz_catch(ctx)
+			{
+				fz_drop_pool(ctx, pool);
+				fz_rethrow(ctx);
+			}
+			widths->pool = pool;
+			font->word_widths = widths;
+			font->drop_word_widths = drop_word_widths;
+		}
+		if (widths->count < WORD_WIDTH_MAX_COUNT)
+		{
+			w = fz_pool_alloc(ctx, widths->pool, offsetof(word_width, text) + n + 1);
+			memcpy(w->text, s, n + 1);
+			w->hash = hash;
+			w->flags = flags;
+			w->script = script;
+			w->lang = lang;
+			w->x = x;
+			w->scale = scale;
+			w->next = widths->buckets[hash & (WORD_WIDTH_BUCKETS - 1)];
+			widths->buckets[hash & (WORD_WIDTH_BUCKETS - 1)] = w;
+			widths->count++;
+		}
+	}
+	fz_catch(ctx)
+	{
+		/* out of memory: this word is measured again */
+	}
+}
+
 static void measure_string_w(fz_context *ctx, fz_html_flow *node, hb_buffer_t *hb_buf)
 {
 	float em = node->box->s.layout.em;
 	string_walker walker;
 	unsigned int i;
 	const char *s;
+	fz_font *font = node->box->style->font;
+	int flags = (node->bidi_level & 1) | (node->box->style->small_caps ? 2 : 0);
+	size_t len;
+	uint32_t hash = 0;
+	word_width *kept;
+	int segments = 0, last_x = 0, last_scale = 0;
+
 	node->w = 0;
 	s = get_node_text(ctx, node);
+
+	len = strlen(s);
+	if (font && len <= WORD_WIDTH_MAX_TEXT)
+	{
+		hash = word_width_hash(s, len, flags, node->script, node->markup_lang);
+		kept = find_word_width(font, hash, s, flags, node->script, node->markup_lang);
+		if (kept)
+		{
+			node->w += kept->x * em / kept->scale;
+			return;
+		}
+	}
+
 	init_string_walker(ctx, &walker, hb_buf, node->bidi_level & 1, node->box->style->font, node->script, node->markup_lang, node->box->style->small_caps, s, 0);
 	while (walk_string(&walker))
 	{
@@ -347,7 +475,13 @@ static void measure_string_w(fz_context *ctx, fz_html_flow *node, hb_buffer_t *h
 		for (i = 0; i < walker.glyph_count; i++)
 			x += walker.glyph_pos[i].x_advance;
 		node->w += x * em / walker.scale;
+		segments++;
+		last_x = x;
+		last_scale = walker.scale;
 	}
+
+	if (segments == 1 && font && len <= WORD_WIDTH_MAX_TEXT)
+		keep_word_width(ctx, font, hash, s, len, flags, node->script, node->markup_lang, last_x, last_scale);
 }
 
 static void measure_string_h(fz_context *ctx, fz_html_flow *node)

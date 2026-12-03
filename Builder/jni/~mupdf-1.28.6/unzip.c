@@ -49,12 +49,29 @@ typedef struct
 	uint64_t offset, csize, usize;
 } zip_entry;
 
+/* Librera: an entry by its name, for the index below. */
+typedef struct
+{
+	const char *name;
+	int idx;
+} zip_sorted;
+
 typedef struct
 {
 	fz_archive super;
 
 	int count;
 	zip_entry *entries;
+
+	/* Librera: the entries in name order - as fz_strcasecmp orders names, and by number where
+	 * it calls two the same - made on the first lookup. An entry was found by comparing the
+	 * name with every entry in turn, and an EPUB of thousands of files asks for several of
+	 * them per chapter: a quarter of the time such a book took to open. */
+	zip_sorted *sorted;
+	int sorted_count;
+	/* How many names have been looked for: the index is only worth making for an archive
+	 * asked many times, not for one opened to see what kind of document it is. */
+	int lookups;
 } fz_zip_archive;
 
 static void drop_zip_archive(fz_context *ctx, fz_archive *arch)
@@ -64,6 +81,16 @@ static void drop_zip_archive(fz_context *ctx, fz_archive *arch)
 	for (i = 0; i < zip->count; ++i)
 		fz_free(ctx, zip->entries[i].name);
 	fz_free(ctx, zip->entries);
+	fz_free(ctx, zip->sorted);
+}
+
+static int cmp_zip_sorted(const void *a_, const void *b_)
+{
+	const zip_sorted *a = a_, *b = b_;
+	int c = fz_strcasecmp(a->name, b->name);
+	if (c)
+		return c;
+	return a->idx - b->idx;
 }
 
 static int ishex(char c)
@@ -496,12 +523,53 @@ static void ensure_zip_entries(fz_context *ctx, fz_zip_archive *zip)
 
 static zip_entry *lookup_zip_entry(fz_context *ctx, fz_zip_archive *zip, const char *name)
 {
-	int i;
+	int i, lo, hi;
 	if (name[0] == '/')
 		++name;
-	for (i = 0; i < zip->count; i++)
-		if (!fz_strcasecmp(name, zip->entries[i].name))
-			return &zip->entries[i];
+
+	if (zip->count < 16 || (!zip->sorted && ++zip->lookups <= 8))
+	{
+		for (i = 0; i < zip->count; i++)
+			if (!fz_strcasecmp(name, zip->entries[i].name))
+				return &zip->entries[i];
+		return NULL;
+	}
+
+	if (!zip->sorted || zip->sorted_count != zip->count)
+	{
+		fz_free(ctx, zip->sorted);
+		zip->sorted = fz_malloc_no_throw(ctx, sizeof(zip_sorted) * (size_t)zip->count);
+		if (!zip->sorted)
+		{
+			/* no memory for it: one entry after another, as it was */
+			for (i = 0; i < zip->count; i++)
+				if (!fz_strcasecmp(name, zip->entries[i].name))
+					return &zip->entries[i];
+			return NULL;
+		}
+		for (i = 0; i < zip->count; i++)
+		{
+			zip->sorted[i].name = zip->entries[i].name;
+			zip->sorted[i].idx = i;
+		}
+		qsort(zip->sorted, zip->count, sizeof(zip_sorted), cmp_zip_sorted);
+		zip->sorted_count = zip->count;
+	}
+
+	/* The first in name order that is not before the name: of several entries with the
+	 * name, the one that comes first in the archive, as the scan above finds. */
+	lo = 0;
+	hi = zip->count;
+	while (lo < hi)
+	{
+		int mid = lo + (hi - lo) / 2;
+		if (fz_strcasecmp(zip->sorted[mid].name, name) < 0)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	if (lo < zip->count && !fz_strcasecmp(zip->sorted[lo].name, name))
+		return &zip->entries[zip->sorted[lo].idx];
 	return NULL;
 }
 

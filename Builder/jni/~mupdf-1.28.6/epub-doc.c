@@ -666,6 +666,87 @@ rel_path_from_idref(fz_xml *manifest, const char *idref)
 	return NULL;
 }
 
+/*
+ * Librera: the manifest by id, for the spine. Each spine item was looked for by going through
+ * the manifest from its start - twice, once to count the chapters and once to load them - so
+ * a book of five thousand chapters compared ids thirty million times before it was even open:
+ * a second and a half on a phone. Sorted by id, and by their order in the manifest where two
+ * have the same id, so the one found is the one the search from the start finds.
+ */
+typedef struct
+{
+	const char *id;
+	const char *href;
+	int order;
+} manifest_entry;
+
+static int
+cmp_manifest_entry(const void *a_, const void *b_)
+{
+	const manifest_entry *a = a_, *b = b_;
+	int c = strcmp(a->id, b->id);
+	if (c)
+		return c;
+	return a->order - b->order;
+}
+
+static manifest_entry *
+index_manifest(fz_context *ctx, fz_xml *manifest, int *count)
+{
+	manifest_entry *index = NULL;
+	fz_xml *item;
+	int n = 0, i = 0;
+
+	for (item = fz_xml_find_down(manifest, "item"); item; item = fz_xml_find_next(item, "item"))
+		if (fz_xml_att(item, "id"))
+			n++;
+	index = fz_malloc_array(ctx, n ? n : 1, manifest_entry);
+	for (item = fz_xml_find_down(manifest, "item"); item; item = fz_xml_find_next(item, "item"))
+	{
+		const char *id = fz_xml_att(item, "id");
+		if (id)
+		{
+			index[i].id = id;
+			index[i].href = fz_xml_att(item, "href");
+			index[i].order = i;
+			i++;
+		}
+	}
+	qsort(index, n, sizeof(manifest_entry), cmp_manifest_entry);
+	*count = n;
+	return index;
+}
+
+static const char *
+path_from_indexed_idref(char *path, manifest_entry *index, int count, const char *base_uri, const char *idref, int n)
+{
+	const char *rel_path = NULL;
+	int lo = 0, hi = count;
+
+	if (idref)
+	{
+		while (lo < hi)
+		{
+			int mid = lo + (hi - lo) / 2;
+			if (strcmp(index[mid].id, idref) < 0)
+				lo = mid + 1;
+			else
+				hi = mid;
+		}
+		if (lo < count && !strcmp(index[lo].id, idref))
+			rel_path = index[lo].href;
+	}
+	if (!rel_path)
+	{
+		path[0] = 0;
+		return NULL;
+	}
+	fz_strlcpy(path, base_uri, n);
+	fz_strlcat(path, "/", n);
+	fz_strlcat(path, rel_path, n);
+	return fz_cleanname(fz_urldecode(path));
+}
+
 static const char *
 path_from_idref(char *path, fz_xml *manifest, const char *base_uri, const char *idref, int n)
 {
@@ -960,7 +1041,10 @@ epub_parse_header(fz_context *ctx, epub_document *doc)
 	char ncx[2048], s[2048];
 	//char *prefixed_full_path = NULL;
 	int i;
+	manifest_entry *manifest_index = NULL;
+	int manifest_count = 0;
 
+	fz_var(manifest_index);
 	fz_var(buf);
 	//fz_var(encryption_xml);
 	fz_var(container_xml);
@@ -1016,12 +1100,14 @@ epub_parse_header(fz_context *ctx, epub_document *doc)
 			epub_parse_nav(ctx, doc, ncx);
 		}
 
+		manifest_index = index_manifest(ctx, manifest, &manifest_count);
+
 		// count number of chapters
 		itemref = fz_xml_find_down(spine, "itemref");
 		i = 0;
 		while (itemref)
 		{
-			if (path_from_idref(s, manifest, base_uri, fz_xml_att(itemref, "idref"), sizeof s))
+			if (path_from_indexed_idref(s, manifest_index, manifest_count, base_uri, fz_xml_att(itemref, "idref"), sizeof s))
 				++i;
 			itemref = fz_xml_find_next(itemref, "itemref");
 		}
@@ -1033,7 +1119,7 @@ epub_parse_header(fz_context *ctx, epub_document *doc)
 		i = 0;
 		while (itemref)
 		{
-			if (path_from_idref(s, manifest, base_uri, fz_xml_att(itemref, "idref"), sizeof s))
+			if (path_from_indexed_idref(s, manifest_index, manifest_count, base_uri, fz_xml_att(itemref, "idref"), sizeof s))
 			{
 				fz_try(ctx)
 				{
@@ -1054,6 +1140,7 @@ epub_parse_header(fz_context *ctx, epub_document *doc)
 	}
 	fz_always(ctx)
 	{
+		fz_free(ctx, manifest_index);
 		fz_drop_xml(ctx, content_opf);
 		fz_drop_xml(ctx, container_xml);
 		//fz_drop_xml(ctx, encryption_xml);

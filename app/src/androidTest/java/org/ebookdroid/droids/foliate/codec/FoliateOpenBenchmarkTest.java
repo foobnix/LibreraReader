@@ -107,6 +107,15 @@ public class FoliateOpenBenchmarkTest {
 
     @Test
     public void books() throws Exception {
+        // -e book <name under /data/local/tmp/foliate> -e lang <code>: just that book, after a
+        // warm-up open of a small one when it is there
+        final String only = InstrumentationRegistry.getArguments().getString("book");
+        if (only != null) {
+            final String lang = InstrumentationRegistry.getArguments().getString("lang");
+            bench("user/quiet-metrics.epub", "en", "warm-up");
+            bench(only, lang == null ? "en" : lang, null);
+            return;
+        }
         // The first WebView of the process pays for starting Chromium; this one takes that, so
         // the books below are measured alike
         bench("user/quiet-metrics.epub", "en", "warm-up");
