@@ -98,9 +98,32 @@ public class DrawView extends View {
 		touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
 	}
 
+	/** How wide the line the page keeps is on screen where the finger is, in pixels; 0 if not known. */
+	public interface WidthSource {
+		float widthAt(float x, float y);
+	}
+
+	private WidthSource widthSource;
+	private float baseWidth = Dips.dpToPx(4);
+
+	/** The line is drawn as wide as the page will keep it, at the zoom it is shown at. */
+	public void setWidthSource(WidthSource widthSource) {
+		this.widthSource = widthSource;
+	}
+
     public void setColor(int color, float width) {
 		paint.setColor(color);
-        paint.setStrokeWidth(Dips.dpToPx((int) width * 2));
+		// Only until the finger is down: then the width the page keeps the line at, on screen
+		baseWidth = Dips.dpToPx((int) width * 2);
+        paint.setStrokeWidth(baseWidth);
+	}
+
+	private boolean dashed;
+
+	/** The line is drawn dotted, as the page will keep it (StrokeDash). */
+	public void setDashed(boolean dashed) {
+		this.dashed = dashed;
+		invalidate();
 	}
 
 	/** One of the SHAPE_*, or less than 0 for none: the pen is lifted, and only taps and moves are taken. */
@@ -113,7 +136,23 @@ public class DrawView extends View {
 	@Override
 	protected void onDraw(Canvas canvas) {
 		super.onDraw(canvas);
-		canvas.drawPath(pointsPath, paint);
+		if (dashed && points.size() > 1 && shape >= 0 && shape != SHAPE_SELECT) {
+			// The dashes the page will keep, in the width the line is drawn here
+			final Path dashes = new Path();
+			for (List<PointF> dash : StrokeDash.dash(points, paint.getStrokeWidth(), shape != SHAPE_FREE)) {
+				for (int i = 0; i < dash.size(); i++) {
+					final PointF p = dash.get(i);
+					if (i == 0) {
+						dashes.moveTo(p.x, p.y);
+					} else {
+						dashes.lineTo(p.x, p.y);
+					}
+				}
+			}
+			canvas.drawPath(dashes, paint);
+		} else {
+			canvas.drawPath(pointsPath, paint);
+		}
 		for (final RectF rect : marked) {
 			canvas.drawRect(rect, markPaint);
 			canvas.drawRect(rect, dragPaint);
@@ -153,6 +192,10 @@ public class DrawView extends View {
 			downX = x;
 			downY = y;
 			moved = false;
+			// As wide as the line will be once the page has it: before, the line drawn was a fixed
+			// width on screen, and came out thinner or thicker when let go
+			final float kept = widthSource == null ? 0 : widthSource.widthAt(x, y);
+			paint.setStrokeWidth(kept > 0 ? kept : baseWidth);
 			// A finger down on the drawing picked out takes it, to move it
 			final RectF draggable = onDrag == null ? null : onDrag.draggable();
 			if (draggable != null) {
@@ -198,9 +241,16 @@ public class DrawView extends View {
 				onDrag.onDrop(dragX, dragY);
 				return true;
 			}
+			final boolean onDragged = dragged != null;
 			dragged = null;
+			if (!moved && shape == SHAPE_FREE && !onDragged && onFinishDraw != null) {
+				// A tap with the free pen is a dot where it touched: the one point taken on
+				// ACTION_DOWN, a stroke of its own that the page draws round, as thick as a line
+				onFinishDraw.run();
+				return true;
+			}
 			if (!moved) {
-				// A tap picks out what is under it instead of leaving a dot
+				// With the other tools a tap picks out what is under it instead of leaving a dot
 				clear();
 				if (onTap != null) {
 					onTap.onTap(x, y);

@@ -2,7 +2,13 @@ package com.foobnix.pdf.info.view;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.DashPathEffect;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -110,6 +116,7 @@ public class DrawPanel {
             drawView.setMarked(marked);
             drawView.setColor(IMG.alphaColor(AppState.get().editAlphaColor, AppState.get().drawColor),
                               AppState.get().editLineWidth);
+            drawView.setDashed(AppState.get().editLineDashed);
             drawView.setVisibility(drawing || controller.selectedAnnotation != null ? View.VISIBLE : View.GONE);
             updateDelete(controller, delete);
 
@@ -138,11 +145,8 @@ public class DrawPanel {
                 }
             }
 
-            // The width as a line that thick, in the pen's colour
-            final GradientDrawable line = new GradientDrawable();
-            line.setColor(color);
-            line.setCornerRadius(Dips.DP_10);
-            widthLine.setBackground(line);
+            // The width as a line that thick, in the pen's colour, dotted if the pen is
+            widthLine.setBackground(lineSample(color, AppState.get().editLineDashed));
             widthLine.getLayoutParams().height = Math.min(Dips.dpToPx(12), drawWidthPx(AppState.get().editLineWidth));
             widthLine.requestLayout();
 
@@ -213,6 +217,12 @@ public class DrawPanel {
 
         // A tap on the page picks out the annotation under it, which can then be erased
         updateDelete(controller, delete);
+        // The line drawn is as wide as the page keeps it: the pen's width in page units (three
+        // per step, as saveChanges writes it), at the zoom the page under the finger is shown at
+        drawView.setWidthSource((x, y) -> {
+            final float unit = controller.pageUnitOnScreen(x, y);
+            return unit > 0 ? AppState.get().editLineWidth * 3 * unit : 0;
+        });
         drawView.setOnTap((x, y) -> {
             if (AppState.get().editShape == DrawView.SHAPE_SELECT) {
                 // With the selection tool a tap picks out the annotation on top under it, or
@@ -231,8 +241,9 @@ public class DrawPanel {
             final boolean hadPicked = controller.selectedAnnotation != null;
             final Annotation picked = controller.selectAnnotationAt(x, y);
             // Docked, the panel stays while the book's panels come and go: a tap on the page
-            // with nothing on it to pick, or to let go of, shows them or puts them away
-            if (picked == null && !hadPicked && isDocked(controller)) {
+            // with nothing on it to pick, or to let go of, shows them or puts them away - with
+            // the pen lifted only. A tap with a drawing tool in hand is drawing, not reading.
+            if (picked == null && !hadPicked && isDocked(controller) && AppState.get().editShape == NO_TOOL) {
                 controller.togglePanels();
             }
             updatePen.run();
@@ -467,19 +478,18 @@ public class DrawPanel {
         popup.setElevation(Dips.DP_8);
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
 
+        // The solid widths, then the same dotted
+        for (final boolean dashed : new boolean[]{false, true})
         for (final float width : AppState.DRAW_WIDTHS) {
             final LinearLayout row = new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(Dips.dpToPx(16), 0, Dips.dpToPx(20), 0);
-            if (width == AppState.get().editLineWidth) {
+            if (width == AppState.get().editLineWidth && dashed == AppState.get().editLineDashed) {
                 row.setBackgroundColor(light ? Color.parseColor("#1F000000") : Color.parseColor("#26FFFFFF"));
             }
             final View line = new View(context);
-            final GradientDrawable shape = new GradientDrawable();
-            shape.setColor(Color.parseColor(AppState.get().drawColor));
-            shape.setCornerRadius(Dips.DP_10);
-            line.setBackground(shape);
+            line.setBackground(lineSample(Color.parseColor(AppState.get().drawColor), dashed));
             // The width as a number before the line drawn that thick
             final String number = width == Math.round(width) ? String.valueOf(Math.round(width)) : String.valueOf(width);
             final TextView label = new TextView(context);
@@ -493,6 +503,7 @@ public class DrawPanel {
             pressable(row, 0);
             row.setOnClickListener(v -> {
                 AppState.get().editLineWidth = width;
+                AppState.get().editLineDashed = dashed;
                 updatePen.run();
                 popup.dismiss();
             });
@@ -508,6 +519,40 @@ public class DrawPanel {
         final boolean above = at[1] + button.getHeight() + list.getMeasuredHeight() > screenHeight;
         popup.showAsDropDown(button, button.getWidth() - sheetWidth,
                              above ? -(button.getHeight() + list.getMeasuredHeight()) : 0);
+    }
+
+    /**
+     * A line across its bounds, as thick as they are high, with round ends - and dotted as the
+     * pen dots it: {@link StrokeDash}'s dash and gap, in widths.
+     */
+    private static Drawable lineSample(final int color, final boolean dashed) {
+        return new Drawable() {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override public void draw(Canvas canvas) {
+                final Rect b = getBounds();
+                final float h = b.height();
+                paint.setColor(color);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(h);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setPathEffect(dashed ? new DashPathEffect(new float[]{StrokeDash.DASH * h, StrokeDash.GAP * h}, 0) : null);
+                final float y = b.exactCenterY();
+                canvas.drawLine(b.left + h / 2, y, b.right - h / 2, y, paint);
+            }
+
+            @Override public void setAlpha(int alpha) {
+                paint.setAlpha(alpha);
+            }
+
+            @Override public void setColorFilter(ColorFilter filter) {
+                paint.setColorFilter(filter);
+            }
+
+            @Override public int getOpacity() {
+                return PixelFormat.TRANSLUCENT;
+            }
+        };
     }
 
     /** A width as the pen draws it on screen. */

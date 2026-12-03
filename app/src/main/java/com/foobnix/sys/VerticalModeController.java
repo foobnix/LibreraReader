@@ -32,7 +32,9 @@ import com.foobnix.pdf.info.AnnotationsFinder;
 import com.foobnix.pdf.info.AnnotationsPainter;
 import com.foobnix.pdf.info.model.AnnotationType;
 import com.foobnix.pdf.info.model.OutlineLinkWrapper;
+import com.foobnix.pdf.info.view.DrawView;
 import com.foobnix.pdf.info.view.StrokeClip;
+import com.foobnix.pdf.info.view.StrokeDash;
 import com.foobnix.pdf.info.wrapper.DocumentController;
 import com.foobnix.pdf.search.activity.msg.MessagePageXY;
 
@@ -496,6 +498,39 @@ public class VerticalModeController extends DocumentController {
     }
 
     @Override
+    public float pageUnitOnScreen(float x, float y) {
+        try {
+            final float zoom = ctr.getZoomModel().getZoom();
+            final int scrollX = ctr.getDocumentController().getView().getScrollX();
+            final int scrollY = ctr.getDocumentController().getView().getScrollY();
+            final int first = ctr.getDocumentController().getFirstVisiblePage();
+            final int last = ctr.getDocumentController().getLastVisiblePage() + 1;
+            float scale = 0;
+            for (Page page : ctr.getDocumentModel().getPages(first, last)) {
+                final RectF onScreen = new RectF(page.getBounds(zoom));
+                onScreen.offset(-scrollX, -scrollY);
+                // What of the page is shown: all of it, or what cropping white space leaves
+                final RectF crop = page.getCroppedBounds();
+                final float shown = (crop != null ? crop.width() : 1) * page.cpi.width;
+                if (shown <= 0) {
+                    continue;
+                }
+                // The page under the finger, else the first one on screen
+                if (scale == 0 || onScreen.contains(x, y)) {
+                    scale = onScreen.width() / shown;
+                }
+                if (onScreen.contains(x, y)) {
+                    break;
+                }
+            }
+            return scale;
+        } catch (Exception e) {
+            LOG.e(e);
+            return 0;
+        }
+    }
+
+    @Override
     public void saveChanges(final List<PointF> points, final int color) {
         final float zoom = ctr.getZoomModel().getZoom();
         int scrollX = ctr.getDocumentController().getView().getScrollX();
@@ -542,6 +577,13 @@ public class VerticalModeController extends DocumentController {
 
         float width = AppState.get().editLineWidth * 3;
         float alpha = AppState.get().editAlphaColor;
+        // Dotted: the dashes as lines of their own, in page units, as wide as the line is kept
+        if (AppState.get().editLineDashed) {
+            final boolean corners = AppState.get().editShape != DrawView.SHAPE_FREE;
+            for (Map.Entry<Integer, List<List<PointF>>> entry : result.entrySet()) {
+                entry.setValue(StrokeDash.dashAll(entry.getValue(), width, corners));
+            }
+        }
 
         ctr.getDecodeService().addAnnotation(result, color, width, alpha, new ResultResponse<Pair<Integer, List<Annotation>>>() {
 

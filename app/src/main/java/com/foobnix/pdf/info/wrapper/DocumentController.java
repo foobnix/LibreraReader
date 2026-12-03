@@ -858,6 +858,14 @@ public abstract class DocumentController {
     }
 
     /**
+     * How many screen pixels one unit of the page under the point is, as it is shown now: what
+     * a line as wide as the pen keeps it (in page units) is wide on screen. 0 when not known.
+     */
+    public float pageUnitOnScreen(float x, float y) {
+        return 0;
+    }
+
+    /**
      * Gives the drawing picked out a colour (unless null) and the pen's width in page units
      * (when above 0); it stays picked out, to change the other too.
      */

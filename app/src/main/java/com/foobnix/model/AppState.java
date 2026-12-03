@@ -72,8 +72,8 @@ public class AppState {
     // The pen's colours for drawing on a PDF: few, and each one reads on a white page
     public static final List<String> DRAW_COLORS = Arrays.asList("#E53935", "#FB8C00", "#FDD835", "#43A047", "#1E88E5", "#8E24AA",
             "#D81B60", "#000000");
-    // The pen's widths, thinnest first
-    public static final List<Float> DRAW_WIDTHS = Arrays.asList(1f, 2f, 3f, 5f, 8f);
+    // The pen's widths, thinnest first; each solid or dotted (editLineDashed)
+    public static final List<Float> DRAW_WIDTHS = Arrays.asList(1f, 2f, 3f);
 
     public static final List<String> COLORS = Arrays.asList(//
             "#000001", //
@@ -681,6 +681,8 @@ public class AppState {
     public String displayPath = AppProfile.DOWNLOADS_DIR.getPath();
 
     public float editLineWidth = 3;
+    // The pen draws a dotted line, in dashes of its own (StrokeDash)
+    public boolean editLineDashed = false;
     // What the pen draws, one of DrawView.SHAPE_* or DrawPanel.NO_TOOL, and the colour it drew with last
     public int editShape = 0;
     // The tool stays picked after each drawing instead of being put down: a long press on it

@@ -30,7 +30,9 @@ import com.foobnix.pdf.info.PageUrl;
 import com.foobnix.pdf.info.model.AnnotationType;
 import com.foobnix.pdf.info.model.BookCSS;
 import com.foobnix.pdf.info.model.OutlineLinkWrapper;
+import com.foobnix.pdf.info.view.DrawView;
 import com.foobnix.pdf.info.view.StrokeClip;
+import com.foobnix.pdf.info.view.StrokeDash;
 import com.foobnix.pdf.info.wrapper.DocumentController;
 import com.foobnix.pdf.search.activity.msg.InvalidateMessage;
 import com.foobnix.pdf.search.activity.msg.MessageAutoFit;
@@ -597,6 +599,55 @@ public abstract class HorizontalModeController extends DocumentController {
      * mode writes one. Paged mode has no decode service, so the stroke goes straight into the
      * document the pages are rendered from, and the page is rendered again to show it.
      */
+    // Page sizes read for the pen, by document page: read under the document's lock, which the
+    // main thread does not wait for while a page is being drawn
+    private final Map<Integer, CodecPageInfo> penPageInfo = new java.util.HashMap<Integer, CodecPageInfo>();
+
+    @Override public float pageUnitOnScreen(float x, float y) {
+        final PageImaveView view = getPageView();
+        final CodecDocument doc = codeDocument;
+        if (view == null || doc == null) {
+            return 0;
+        }
+        float scale = 0;
+        for (int number : view.pagesOnScreen()) {
+            final RectF onScreen = view.pageOnScreen(number);
+            if (onScreen == null || onScreen.width() <= 0) {
+                continue;
+            }
+            // Both edges of the page, as parts of the page: what cropping leaves shown
+            final Pair<Integer, PointF> left = view.toPage(number, onScreen.left, onScreen.centerY());
+            final Pair<Integer, PointF> right = view.toPage(number, onScreen.right, onScreen.centerY());
+            if (left == null || right == null || right.second.x <= left.second.x) {
+                continue;
+            }
+            CodecPageInfo info = penPageInfo.get(left.first);
+            if (info == null && TempHolder.lock.tryLock()) {
+                try {
+                    if (!doc.isRecycled()) {
+                        info = doc.getPageInfo(left.first);
+                    }
+                } finally {
+                    TempHolder.lock.unlock();
+                }
+                if (info != null) {
+                    penPageInfo.put(left.first, info);
+                }
+            }
+            if (info == null || info.width <= 0) {
+                continue;
+            }
+            // The page under the finger, else the first one on screen
+            if (scale == 0 || onScreen.contains(x, y)) {
+                scale = onScreen.width() / ((right.second.x - left.second.x) * info.width);
+            }
+            if (onScreen.contains(x, y)) {
+                break;
+            }
+        }
+        return scale;
+    }
+
     @Override public void saveChanges(final List<PointF> points, final int color) {
         final PageImaveView view = getPageView();
         final CodecDocument doc = codeDocument;
@@ -636,6 +687,10 @@ public abstract class HorizontalModeController extends DocumentController {
         final float width = AppState.get().editLineWidth * 3;
         final float alpha = AppState.get().editAlphaColor;
         final float[] mupdfColor = Colors.toMupdfColor(color);
+        // Dotted: the dashes as lines of their own, in page units, as wide as the line is kept;
+        // a figure fitted to its sides. Read now: the tool is put down once the stroke is saved.
+        final boolean dashed = AppState.get().editLineDashed;
+        final boolean corners = AppState.get().editShape != DrawView.SHAPE_FREE;
 
         new Thread("@T saveChanges") {
             @Override public void run() {
@@ -645,14 +700,20 @@ public abstract class HorizontalModeController extends DocumentController {
                         if (info == null || doc.isRecycled()) {
                             continue;
                         }
-                        final List<List<PointF>> pieces = entry.getValue();
+                        List<List<PointF>> pieces = new ArrayList<List<PointF>>();
+                        for (List<PointF> list : entry.getValue()) {
+                            final List<PointF> onPage = new ArrayList<PointF>();
+                            for (PointF p : list) {
+                                onPage.add(new PointF(p.x * info.width, p.y * info.height));
+                            }
+                            pieces.add(onPage);
+                        }
+                        if (dashed) {
+                            pieces = StrokeDash.dashAll(pieces, width, corners);
+                        }
                         final PointF[][] path = new PointF[pieces.size()][];
                         for (int s = 0; s < pieces.size(); s++) {
-                            final List<PointF> list = pieces.get(s);
-                            path[s] = new PointF[list.size()];
-                            for (int i = 0; i < list.size(); i++) {
-                                path[s][i] = new PointF(list.get(i).x * info.width, list.get(i).y * info.height);
-                            }
+                            path[s] = pieces.get(s).toArray(new PointF[0]);
                         }
                         final CodecPage page = doc.getPage(entry.getKey());
                         try {
