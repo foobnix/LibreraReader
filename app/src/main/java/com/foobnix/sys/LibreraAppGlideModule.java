@@ -204,25 +204,41 @@ public class LibreraAppGlideModule extends AppGlideModule {
         }
     };
 
-    public class WhiteBackgroundTransformation extends BitmapTransformation {
+    /**
+     * Puts transparent pictures on white. It is the picture's alpha that decides, not the pooled
+     * bitmap's: a pool may hand back an opaque bitmap, and it still has to be drawn on (PR 1704).
+     */
+    public static class WhiteBackgroundTransformation extends BitmapTransformation {
+        private static final String ID = "white_bg_transform";
+        private static final byte[] ID_BYTES = ID.getBytes(CHARSET);
+
         @Override
         protected Bitmap transform(@NonNull BitmapPool pool, @NonNull Bitmap toTransform, int outWidth, int outHeight) {
-            Bitmap result = pool.get(toTransform.getWidth(), toTransform.getHeight(), CURRENT_BITMAP_ARGB);
-
-            if(result.hasAlpha()) {
-                Canvas canvas = new Canvas(result);
-                Paint paint = new Paint();
-                canvas.drawColor(Color.WHITE);
-                canvas.drawBitmap(toTransform, 0f, 0f, paint);
-                return result;
-            }else{
-                return result;
+            if (!toTransform.hasAlpha()) {
+                return toTransform;
             }
+            Bitmap result = pool.get(toTransform.getWidth(), toTransform.getHeight(), CURRENT_BITMAP_ARGB);
+            Canvas canvas = new Canvas(result);
+            canvas.drawColor(Color.WHITE);
+            canvas.drawBitmap(toTransform, 0f, 0f, new Paint(Paint.FILTER_BITMAP_FLAG));
+            // Opaque now: drawn faster, and the disk cache stores it as JPEG, not PNG
+            result.setHasAlpha(false);
+            return result;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof WhiteBackgroundTransformation;
+        }
+
+        @Override
+        public int hashCode() {
+            return ID.hashCode();
         }
 
         @Override
         public void updateDiskCacheKey(@NonNull MessageDigest messageDigest) {
-            messageDigest.update("white_bg_transform".getBytes());
+            messageDigest.update(ID_BYTES);
         }
     }
 
