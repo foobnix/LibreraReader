@@ -525,6 +525,125 @@ public class AppDB {
         LOG.d("Save all end", end / 1000, list.size());
     }
 
+    /** A book's reading position, as {@link #writeProgress} writes it into the book's row. */
+    public static final class Progress {
+        final FileMeta meta;
+        /** The position the row held when the list was loaded. */
+        final Float was;
+        final float progress;
+        final long time;
+
+        public Progress(FileMeta meta, Float was, float progress, long time) {
+            this.meta = meta;
+            this.was = was;
+            this.progress = progress;
+            this.time = time;
+        }
+    }
+
+    private static final String PROGRESS = FileMetaDao.Properties.IsRecentProgress.columnName;
+    private static final String TIME = FileMetaDao.Properties.IsRecentTime.columnName;
+    private static final String PATH = FileMetaDao.Properties.Path.columnName;
+    /** The position, if the row still holds the one the list was loaded with. */
+    private static final String WRITE_PROGRESS = "UPDATE " + FileMetaDao.TABLENAME + " SET " + PROGRESS + "=? WHERE "
+            + PATH + "=? AND " + PROGRESS + " IS ?";
+    /** The position and its time, unless the row holds a newer one - the reader saved since. */
+    private static final String WRITE_PROGRESS_TIME = "UPDATE " + FileMetaDao.TABLENAME + " SET " + PROGRESS + "=?, "
+            + TIME + "=? WHERE " + PATH + "=? AND (" + TIME + " IS NULL OR " + TIME + "<=?)";
+
+    /**
+     * Writes the reading positions into the books' rows, and nothing else (PR 1705). The lists
+     * hold rows loaded a while ago - the library scan for minutes - so writing one back whole
+     * undid whatever was changed since, a star set meanwhile cleared again. A row that did not
+     * take its position (changed since, or no row at all) has its list entry show what the row
+     * holds, or the file's position when there is no row.
+     */
+    public void writeProgress(List<Progress> list, boolean withTime) {
+        if (list.isEmpty()) {
+            return;
+        }
+        if (fileMetaDao == null) {
+            for (Progress p : list) {
+                p.meta.setIsRecentProgress(p.progress);
+                if (withTime) {
+                    p.meta.setIsRecentTime(p.time);
+                }
+            }
+            return;
+        }
+        final SQLiteDatabase db = (SQLiteDatabase) fileMetaDao.getDatabase().getRawDatabase();
+        final List<Progress> written = new ArrayList<>();
+        final List<Progress> refused = new ArrayList<>();
+        db.beginTransaction();
+        try {
+            final android.database.sqlite.SQLiteStatement st =
+                    db.compileStatement(withTime ? WRITE_PROGRESS_TIME : WRITE_PROGRESS);
+            try {
+                for (Progress p : list) {
+                    st.clearBindings();
+                    st.bindDouble(1, p.progress);
+                    if (withTime) {
+                        st.bindLong(2, p.time);
+                        st.bindString(3, p.meta.getPath());
+                        st.bindLong(4, p.time);
+                    } else {
+                        st.bindString(2, p.meta.getPath());
+                        if (p.was == null) {
+                            st.bindNull(3);
+                        } else {
+                            st.bindDouble(3, p.was);
+                        }
+                    }
+                    (st.executeUpdateDelete() > 0 ? written : refused).add(p);
+                }
+            } finally {
+                st.close();
+            }
+            db.setTransactionSuccessful();
+        } catch (Exception e) {
+            LOG.e(e);
+            return;
+        } finally {
+            db.endTransaction();
+        }
+
+        for (Progress p : written) {
+            p.meta.setIsRecentProgress(p.progress);
+            if (withTime) {
+                p.meta.setIsRecentTime(p.time);
+            }
+            // The row was written past greenDAO: the copy it hands out next must say the same,
+            // or saving that copy would put the old position back
+            final FileMeta cached = fileMetaDao.load(p.meta.getPath());
+            if (cached != null && cached != p.meta) {
+                cached.setIsRecentProgress(p.progress);
+                if (withTime) {
+                    cached.setIsRecentTime(p.time);
+                }
+            }
+        }
+        for (Progress p : refused) {
+            try (Cursor c = db.rawQuery("SELECT " + PROGRESS + ", " + TIME + " FROM " + FileMetaDao.TABLENAME
+                    + " WHERE " + PATH + "=?", new String[]{p.meta.getPath()})) {
+                if (c.moveToFirst()) {
+                    p.meta.setIsRecentProgress(c.isNull(0) ? null : c.getFloat(0));
+                    if (withTime) {
+                        p.meta.setIsRecentTime(c.isNull(1) ? null : c.getLong(1));
+                    }
+                } else {
+                    // Some lists hold books the library has no row for
+                    p.meta.setIsRecentProgress(p.progress);
+                    if (withTime) {
+                        p.meta.setIsRecentTime(p.time);
+                    }
+                }
+            } catch (Exception e) {
+                LOG.e(e);
+            }
+        }
+        LOG.d("writeProgress", list.size(), "written", written.size(), "refused", refused.size());
+    }
+
     public void updateAll(List<FileMeta> list) {
         if (fileMetaDao == null) {
             return;

@@ -368,8 +368,9 @@ public class SearchAllBooksWorker extends MessageWorker {
             handler.removeCallbacks(refreshTimer);
             sendFinishMessage();
 
+            // Writes the positions alone: the books themselves were saved as they were read, and
+            // writing them whole again here undid a star set while the scan ran (PR 1705)
             SharedBooks.updateProgress(itemsMeta, true, -1);
-            AppDB.get().updateAll(itemsMeta);
 
 
             itemsMeta.clear();

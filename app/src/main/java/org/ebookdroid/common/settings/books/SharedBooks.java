@@ -40,7 +40,7 @@ public class SharedBooks {
 
         // Only the books whose bar has actually moved are written back: the whole shelf was
         // being rewritten row by row on every refresh, for a handful of changes at most.
-        final List<FileMeta> changed = new ArrayList<>();
+        final List<AppDB.Progress> changed = new ArrayList<>();
         for (FileMeta meta : list) {
             try {
                 // Just read from every file: a book with no record in them is not looked for
@@ -52,18 +52,15 @@ public class SharedBooks {
                 }
                 final Float was = meta.getIsRecentProgress();
                 final Long wasTime = meta.getIsRecentTime();
-                meta.setIsRecentProgress(book.p);
-                if (updateTime) {
-                    meta.setIsRecentTime(book.t);
-                }
                 if (was == null || was != book.p || (updateTime && (wasTime == null || wasTime != book.t))) {
-                    changed.add(meta);
+                    changed.add(new AppDB.Progress(meta, was, book.p, book.t));
                 }
             } catch (Exception e) {
                 LOG.e(e);
             }
         }
-        AppDB.get().updateAll(changed);
+        // Only the position goes in: the rest of the row may have changed since it was loaded
+        AppDB.get().writeProgress(changed, updateTime);
         long b = System.currentTimeMillis() - a;
         LOG.d("updateProgress-time:", list.size(), changed.size(), b / 1000.0);
     }
