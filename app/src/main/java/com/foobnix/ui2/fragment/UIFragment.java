@@ -40,7 +40,6 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.bumptech.glide.Glide;
 import com.foobnix.LibreraApp;
-import com.foobnix.android.utils.Apps;
 import com.foobnix.android.utils.Dips;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.android.utils.TxtUtils;
@@ -123,6 +122,10 @@ public abstract class UIFragment<T> extends Fragment {
     @Override
     public void onViewCreated(View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        // Asked for in onCreateView, before there was a view, or while the old view was gone
+        if (populateAgain) {
+            populate(populateAgainQuietly);
+        }
 
         //TxtUtils.updateAllLinks(view);
         if (AppState.get().appTheme == AppState.THEME_INK) {
@@ -788,81 +791,97 @@ public abstract class UIFragment<T> extends Fragment {
         populate(true);
     }
 
-    /** Asked for while the list was being read: it is read once more when that is done */
-    private volatile boolean populateAgain;
-    private volatile boolean populateAgainQuietly = true;
+    /*
+     * The list is read on one thread at a time, and everything about it is decided on the main
+     * thread (PR 1703). A refresh asked for while the list is read - or while there is no view to
+     * show it in - is not dropped: the list is read once more when that is done, or once the view
+     * is there. The posts go through a handler of their own, as onDetach clears `handler`.
+     */
+    private final Handler populationHandler = new Handler(Looper.getMainLooper());
+    /** Asked for while the list was being read, or while there was no view. */
+    private boolean populateAgain;
+    /** Every refresh asked for meanwhile was a quiet one: a scan saving books, not the user. */
+    private boolean populateAgainQuietly = true;
+    /** Which reading may still show its list: a newer one, or a new view, puts the older out. */
+    private int populateGeneration;
+    private final Runnable showProgress = () -> {
+        if (inProgress && MyProgressBar != null) {
+            MyProgressBar.setVisibility(View.VISIBLE);
+        }
+    };
+
+    @Override
+    public void onDestroyView() {
+        // A list read for this view is not shown in the next one: that one reads its own
+        populateGeneration++;
+        populateAgain = true;
+        populateAgainQuietly = false;
+        populationHandler.removeCallbacks(showProgress);
+        super.onDestroyView();
+    }
 
     private void populate(final boolean quietly) {
-        if (inProgress) {
-            // Not dropped: what was read may already be out of date - the last books of a scan
-            LOG.d("IN_PROGRESS");
-            populateAgainQuietly = populateAgainQuietly && quietly;
-            populateAgain = true;
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            populationHandler.post(() -> populate(quietly));
             return;
         }
+        if (inProgress || !isAdded() || getView() == null) {
+            LOG.d("IN_PROGRESS", inProgress, "view", getView() != null);
+            populateAgain = true;
+            populateAgainQuietly &= quietly;
+            return;
+        }
+
+        final int generation = ++populateGeneration;
         inProgress = true;
+        populateAgain = false;
+        populateAgainQuietly = true;
+        if (!quietly) {
+            populationHandler.postDelayed(showProgress, 100);
+        }
 
-        final Runnable target = () -> {
-
-            if (getActivity() == null) {
-                inProgress = false;
-                return;
-            }
-
-            if (!quietly) getActivity().runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (MyProgressBar != null) {
-                        handler.postDelayed(new Runnable() {
-
-                            @Override
-                            public void run() {
-                                MyProgressBar.setVisibility(View.VISIBLE);
-                            }
-                        }, 100);
-                    }
+        try {
+            AppsConfig.executorService.submit(() -> {
+                List<T> result = null;
+                boolean read = false;
+                try {
+                    result = prepareDataInBackgroundSync();
+                    read = true;
+                } catch (Throwable e) {
+                    // A refresh asked for meanwhile still runs
+                    LOG.e(e);
                 }
-            });
-
-            final List<T> result;
-            try {
-                result = prepareDataInBackgroundSync();
-            } finally {
-                inProgress = false;
-
-            }
-            if (isDetached() || Apps.isDestroyedActivity(getActivity())) {
-                return;
-            }
-
-            getActivity().runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (isAdded()) {
-                        if (MyProgressBar != null) {
-                            handler.removeCallbacksAndMessages(null);
-                            MyProgressBar.setVisibility(View.GONE);
-                        }
+                final List<T> list = result;
+                final boolean ready = read;
+                populationHandler.post(() -> {
+                    inProgress = false;
+                    populationHandler.removeCallbacks(showProgress);
+                    if (!isAdded() || getView() == null) {
+                        return; // onViewCreated reads it again
+                    }
+                    if (MyProgressBar != null) {
+                        MyProgressBar.setVisibility(View.GONE);
+                    }
+                    // Read before the user changed what the list shows - a filter, the sorting -
+                    // it would flash up wrong: the next reading is shown instead. A scan's quiet
+                    // refreshes do not put it out, or a list slower to read than the scan saves
+                    // books would show nothing new until the scan ends.
+                    final boolean outdated = populateAgain && !populateAgainQuietly;
+                    if (ready && !outdated && generation == populateGeneration) {
                         try {
-                            populateDataInUI(result);
+                            populateDataInUI(list);
                         } catch (Exception e) {
                             LOG.e(e);
                         }
-                        if (populateAgain) {
-                            final boolean again = populateAgainQuietly;
-                            populateAgain = false;
-                            populateAgainQuietly = true;
-                            populate(again);
-                        }
                     }
-
-                }
+                    if (populateAgain) {
+                        populate(populateAgainQuietly);
+                    }
+                });
             });
-        };
-        try {
-            AppsConfig.executorService.submit(target);
         } catch (RuntimeException e) {
             inProgress = false;
+            populationHandler.removeCallbacks(showProgress);
             throw e;
         }
     }
