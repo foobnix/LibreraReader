@@ -329,7 +329,7 @@ public class SearchAllBooksWorker extends MessageWorker {
             }
 
             if (!replaced) {
-                AppDB.get().saveAll(itemsMeta);
+                AppDB.get().saveScanned(itemsMeta);
             }
 
             handler.removeCallbacks(timer);
@@ -357,7 +357,7 @@ public class SearchAllBooksWorker extends MessageWorker {
                 FileMetaCore.get().upadteBasicMeta(meta, file);
             }
 
-            AppDB.get().updateAll(itemsMeta);
+            AppDB.get().updateScanned(itemsMeta);
             sendFinishMessage();
 
 
@@ -481,7 +481,7 @@ public class SearchAllBooksWorker extends MessageWorker {
             savedAt = System.currentTimeMillis();
             if (!batch.isEmpty()) {
                 try {
-                    AppDB.get().saveAll(batch);
+                    AppDB.get().saveScanned(batch);
                     sendBooksSaved();
                 } catch (Exception e) {
                     LOG.e(e);
@@ -557,7 +557,7 @@ public class SearchAllBooksWorker extends MessageWorker {
             long savedAt = System.currentTimeMillis();
             while (submitted > 0) {
                 if (isStopped()) {
-                    AppDB.get().updateAll(unsaved);
+                    AppDB.get().updateScanned(unsaved);
                     return false;
                 }
                 final Future<FileMeta> next = finished.poll(200, TimeUnit.MILLISECONDS);
@@ -576,13 +576,13 @@ public class SearchAllBooksWorker extends MessageWorker {
                 }
                 final long now = System.currentTimeMillis();
                 if (unsaved.size() >= SAVE_EVERY_BOOKS || now - savedAt >= SAVE_EVERY_MS) {
-                    AppDB.get().updateAll(unsaved);
+                    AppDB.get().updateScanned(unsaved);
                     unsaved.clear();
                     savedAt = now;
                     sendBooksSaved();
                 }
             }
-            AppDB.get().updateAll(unsaved);
+            AppDB.get().updateScanned(unsaved);
             LOG.d("SearchAllBooksWorker", "read full meta", System.currentTimeMillis() - start, "ms");
             return true;
         } catch (InterruptedException e) {
@@ -694,7 +694,7 @@ public class SearchAllBooksWorker extends MessageWorker {
                     meta.setAnnotation(bookOverview);
                 }
             }
-            AppDB.get().updateAll(itemsMeta);
+            AppDB.get().updateScanned(itemsMeta);
             sendFinishMessage();
             LOG.d("updateBookAnnotations end");
         }

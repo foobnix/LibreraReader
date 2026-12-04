@@ -36,9 +36,11 @@ import org.greenrobot.greendao.query.QueryBuilder;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class AppDB {
 
@@ -222,9 +224,90 @@ public class AppDB {
             return;
         }
         daoSession.runInTx(() -> {
+            keepUserFields(list);
             fileMetaDao.deleteAll();
             fileMetaDao.insertOrReplaceInTx(list, true);
         });
+    }
+
+    /** {@link #saveAll} for the library scan: keeps what the user set on the books meanwhile. */
+    public void saveScanned(final List<FileMeta> list) {
+        if (fileMetaDao == null || list.isEmpty()) {
+            return;
+        }
+        daoSession.runInTx(() -> {
+            keepUserFields(list);
+            fileMetaDao.insertOrReplaceInTx(list, true);
+        });
+    }
+
+    /** {@link #updateAll} for the library scan: keeps what the user set on the books meanwhile. */
+    public void updateScanned(final List<FileMeta> list) {
+        if (fileMetaDao == null || list.isEmpty()) {
+            return;
+        }
+        try {
+            daoSession.runInTx(() -> {
+                keepUserFields(list);
+                fileMetaDao.updateInTx(list);
+            });
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+    }
+
+    /** What the user sets on a book - its star, tags, reading - and a library scan only reads. */
+    private static final String USER_FIELDS = FileMetaDao.Properties.IsStar.columnName + ","
+            + FileMetaDao.Properties.IsStarTime.columnName + ","
+            + FileMetaDao.Properties.IsRecent.columnName + ","
+            + FileMetaDao.Properties.IsRecentTime.columnName + ","
+            + FileMetaDao.Properties.IsRecentProgress.columnName + ","
+            + FileMetaDao.Properties.Tag.columnName;
+
+    /**
+     * Gives the scan's books what their rows hold of {@link #USER_FIELDS}. The scan keeps its
+     * books for minutes and saves them whole, in batches as it reads them, so a star set or a
+     * tag added meanwhile was undone (after PR 1705). Run inside the transaction that saves
+     * them: nothing can be set in between. A book with no row keeps what it has.
+     */
+    private void keepUserFields(List<FileMeta> list) {
+        final Database db = fileMetaDao.getDatabase();
+        final int chunk = 500; // under SQLite's 999 arguments
+        for (int from = 0; from < list.size(); from += chunk) {
+            // One path may be listed twice: a favourite the walk found too
+            final Map<String, List<FileMeta>> byPath = new HashMap<>();
+            for (FileMeta m : list.subList(from, Math.min(list.size(), from + chunk))) {
+                if (m.getPath() != null) {
+                    byPath.computeIfAbsent(m.getPath(), k -> new ArrayList<>(1)).add(m);
+                }
+            }
+            if (byPath.isEmpty()) {
+                continue;
+            }
+            final String[] paths = byPath.keySet().toArray(new String[0]);
+            final StringBuilder sql = new StringBuilder("SELECT ").append(PATH).append(',').append(USER_FIELDS)
+                    .append(" FROM ").append(FileMetaDao.TABLENAME).append(" WHERE ").append(PATH).append(" IN (?");
+            for (int i = 1; i < paths.length; i++) {
+                sql.append(",?");
+            }
+            sql.append(')');
+            try (Cursor c = db.rawQuery(sql.toString(), paths)) {
+                while (c.moveToNext()) {
+                    final List<FileMeta> metas = byPath.get(c.getString(0));
+                    if (metas == null) {
+                        continue;
+                    }
+                    for (FileMeta m : metas) {
+                        m.setIsStar(c.isNull(1) ? null : c.getShort(1) != 0);
+                        m.setIsStarTime(c.isNull(2) ? null : c.getLong(2));
+                        m.setIsRecent(c.isNull(3) ? null : c.getShort(3) != 0);
+                        m.setIsRecentTime(c.isNull(4) ? null : c.getLong(4));
+                        m.setIsRecentProgress(c.isNull(5) ? null : c.getFloat(5));
+                        m.setTag(c.isNull(6) ? null : c.getString(6));
+                    }
+                }
+            }
+        }
     }
 
     public List<FileMeta> deleteAllSafe() {
