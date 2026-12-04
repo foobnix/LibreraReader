@@ -1291,7 +1291,7 @@ public class MainTabs2 extends AdsFragmentActivity {
     @Override
     protected void onStop() {
         super.onStop();
-        SharedBooks.cache.clear();
+        SharedBooks.clearCache();
         coversReleased = overlay != null;
     }
 
