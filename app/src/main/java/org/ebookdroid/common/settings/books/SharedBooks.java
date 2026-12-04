@@ -238,9 +238,8 @@ public class SharedBooks {
         }
         try {
             final AppBook book = load(path);
-            final FileMeta meta = AppDB.get().getOrCreate(path);
-            meta.setIsRecentProgress(book.p);
-            AppDB.get().update(meta);
+            final FileMeta row = AppDB.get().getOrCreate(path);
+            AppDB.get().updateReadingProgress(row.getPath(), book.p);
             LOG.d("SharedBooks-syncToDb", path, book.p);
         } catch (Exception e) {
             LOG.e(e);
