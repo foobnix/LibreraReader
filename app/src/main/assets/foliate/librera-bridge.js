@@ -298,8 +298,39 @@ const onPage = (rect, offset, size) => {
     return middle > 0 && middle < 1
 }
 
-/** The text nodes worth looking at: those the visible range covers, else the whole section. */
-const textNodes = doc => {
+/** Elements a whitespace node beside can never be drawn: the line starts or ends at them. */
+const BREAKING = new Set(['P', 'DIV', 'BR', 'HR', 'LI', 'UL', 'OL', 'DL', 'DT', 'DD', 'TABLE', 'TR',
+    'TD', 'TH', 'TBODY', 'THEAD', 'TFOOT', 'BLOCKQUOTE', 'SECTION', 'ARTICLE', 'ASIDE', 'HEADER',
+    'FOOTER', 'NAV', 'FIGURE', 'FIGCAPTION', 'PRE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HEAD',
+    'BODY'])
+
+const upper = node => node && node.nodeType === Node.ELEMENT_NODE ? node.nodeName.toUpperCase() : ''
+
+/**
+ * Whether a text node of nothing but whitespace is drawn as a space between two words.
+ *
+ * `<span>red</span> <em>fox</em>` has its one space in a text node of its own, and without it the
+ * page reads "redfox" - spoken as one word, found by search as one word (issue 1716). Most such
+ * nodes in a book are the source's newlines and indentation between paragraphs, which render
+ * nowhere: the tags either side say so for nearly all of them without asking the layout, and the
+ * rest are kept only if the browser gives them a box.
+ */
+const drawnSpace = (node, range) => {
+    if (BREAKING.has(upper(node.previousSibling)) || BREAKING.has(upper(node.nextSibling))) return false
+    if (!node.previousSibling && !node.nextSibling && BREAKING.has(upper(node.parentNode))) return false
+    try {
+        range.selectNodeContents(node)
+        return range.getClientRects().length > 0
+    } catch (e) {
+        return false
+    }
+}
+
+/**
+ * The text nodes worth looking at: those the visible range covers, else the whole section. With
+ * `breaks`, the <br> elements among them too, in document order.
+ */
+const textNodes = (doc, breaks = false) => {
     const root = visible && visible.commonAncestorContainer
         && doc.contains(visible.commonAncestorContainer)
         ? (visible.commonAncestorContainer.nodeType === Node.TEXT_NODE
@@ -307,18 +338,26 @@ const textNodes = doc => {
             : visible.commonAncestorContainer)
         : doc.body
     if (!root) return []
-    const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    const probe = doc.createRange()
+    const show = NodeFilter.SHOW_TEXT | (breaks ? NodeFilter.SHOW_ELEMENT : 0)
+    const walker = doc.createTreeWalker(root, show, {
         acceptNode(node) {
-            if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT
-            const name = node.parentNode && node.parentNode.nodeName
+            if (node.nodeType === Node.ELEMENT_NODE) {
+                // Skip, not reject: the text inside the element is still wanted
+                return upper(node) === 'BR' ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP
+            }
+            if (!node.nodeValue) return NodeFilter.FILTER_REJECT
+            const name = upper(node.parentNode)
             // Neither of these is on the page even though it is in the document
             if (name === 'SCRIPT' || name === 'STYLE' || name === 'HEAD') return NodeFilter.FILTER_REJECT
+            if (!node.nodeValue.trim() && !drawnSpace(node, probe)) return NodeFilter.FILTER_REJECT
             return NodeFilter.FILTER_ACCEPT
         },
     })
     const nodes = []
     let node
     while ((node = walker.nextNode())) nodes.push(node)
+    probe.detach && probe.detach()
     return nodes
 }
 
@@ -535,7 +574,14 @@ const collectText = () => {
     const blocks = []
     const seen = new Map()
     const range = doc.createRange()
-    for (const node of textNodes(doc)) {
+    for (const node of textNodes(doc, true)) {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+            // A <br> ends a line - a line of verse, say - with no space in the text either side:
+            // "one<br/>two" would be read "onetwo". Only a paragraph already on this page gets it.
+            const entry = seen.get(blockOf(node))
+            if (entry) entry.text += ' '
+            continue
+        }
         try {
             range.selectNodeContents(node)
         } catch (e) {
