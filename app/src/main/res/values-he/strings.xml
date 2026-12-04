@@ -584,6 +584,7 @@
    <string name="sign_out">התנתק</string>
    <string name="wifi_sync_only">סינכרון וואי-פיי בלבד - -</string>
    <string name="sync_google_drive">סנכרון (דרייב גוגל)</string>
+   <string name="webdav_password_hint">Nextcloud: השאירו את הסיסמה ריקה כדי להתחבר דרך הדפדפן.</string>
    <string name="single_tap_to_select_text">הקש אחת כדי לבחור טקסט</string>
    <string name="sync_book">לסנכרן ספר</string>
    <string name="remove_from_cloud">הסר מהענן</string>

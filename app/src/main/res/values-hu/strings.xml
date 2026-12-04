@@ -584,6 +584,7 @@
    <string name="sign_out">Kijelentkezés</string>
    <string name="wifi_sync_only">Csak wifi szinkronizálás</string>
    <string name="sync_google_drive">Szinkronizálás (Google meghajtó)</string>
+   <string name="webdav_password_hint">Nextcloud: hagyja üresen a jelszót a böngészőben történő bejelentkezéshez.</string>
    <string name="single_tap_to_select_text">Egyetlen gombbal válassza ki a szöveget</string>
    <string name="sync_book">Szinkronizál egy könyvet</string>
    <string name="remove_from_cloud">Eltávolítás a felhőből</string>

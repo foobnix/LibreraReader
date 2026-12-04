@@ -584,6 +584,7 @@
    <string name="sign_out">Ausloggen</string>
    <string name="wifi_sync_only">Nur WiFi-Synchronisierung</string>
    <string name="sync_google_drive">Synchronisieren mit Google Drive</string>
+   <string name="webdav_password_hint">Nextcloud: Lassen Sie das Passwort leer, um sich im Browser anzumelden.</string>
    <string name="single_tap_to_select_text">Einmal tippen, um Text auszuwählen</string>
    <string name="sync_book">Dokument synchronisieren</string>
    <string name="remove_from_cloud">Aus der Cloud entfernen</string>

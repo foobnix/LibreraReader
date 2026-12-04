@@ -584,6 +584,7 @@
    <string name="sign_out">Logáil Amach</string>
    <string name="wifi_sync_only">Sync thar wifi amháin</string>
    <string name="sync_google_drive">Info (tiomáint google)</string>
+   <string name="webdav_password_hint">Nextcloud: fág an focal faire folamh chun síniú isteach tríd an mbrabhsálaí.</string>
    <string name="single_tap_to_select_text">Roghnú aon sconna</string>
    <string name="sync_book">Sioncrónaigh</string>
    <string name="remove_from_cloud">Bain den scamall</string>

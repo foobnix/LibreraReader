@@ -584,6 +584,7 @@
    <string name="sign_out">Itxi saioa</string>
    <string name="wifi_sync_only">Sinkronizatu bakarrik Wifirekin</string>
    <string name="sync_google_drive">Sinkronizatu (Google Drive)</string>
+   <string name="webdav_password_hint">Nextcloud: utzi pasahitza hutsik nabigatzailean saioa hasteko.</string>
    <string name="single_tap_to_select_text">Ukitu bat testua hautatzeko</string>
    <string name="sync_book">Sinkronizatu liburu bat</string>
    <string name="remove_from_cloud">Kendu hodeitik</string>

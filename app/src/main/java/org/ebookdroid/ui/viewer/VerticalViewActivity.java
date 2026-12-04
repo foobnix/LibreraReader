@@ -24,6 +24,7 @@ import com.foobnix.android.utils.Intents;
 import com.foobnix.android.utils.Keyboards;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.drive.GFile;
+import com.foobnix.drive.OpenBookSync;
 import com.foobnix.model.AppBook;
 import com.foobnix.model.AppProfile;
 import com.foobnix.model.AppSP;
@@ -51,7 +52,22 @@ import org.ebookdroid.common.settings.SettingsManager;
 import org.ebookdroid.ui.viewer.viewers.PdfSurfaceView;
 import org.emdev.ui.AbstractActionActivity;
 
-public class VerticalViewActivity extends AbstractActionActivity<VerticalViewActivity, ViewerActivityController> {
+public class VerticalViewActivity extends AbstractActionActivity<VerticalViewActivity, ViewerActivityController>
+        implements OpenBookSync.Host {
+
+    /** The open book kept in step with the other devices it is read on. */
+    private final OpenBookSync openBookSync = new OpenBookSync(this, () -> {
+        try {
+            return getController() == null ? null : getController().getListener();
+        } catch (Exception e) {
+            return null;
+        }
+    });
+
+    @Override public OpenBookSync getOpenBookSync() {
+        return openBookSync;
+    }
+
     public static final DisplayMetrics DM = new DisplayMetrics();
 
     IView view;
@@ -221,6 +237,7 @@ public class VerticalViewActivity extends AbstractActionActivity<VerticalViewAct
             Keyboards.hideNavigation(this);
         }
         getController().onResume();
+        openBookSync.onResume();
         if (handler != null) {
             handler.removeCallbacks(closeRunnable);
         }
@@ -281,6 +298,7 @@ public class VerticalViewActivity extends AbstractActionActivity<VerticalViewAct
         if (handler != null) {
           //  handler.postDelayed(closeRunnable, AppState.APP_CLOSE_AUTOMATIC);
         }
+        openBookSync.onPause();
         GFile.runSyncService(this);
 
     }

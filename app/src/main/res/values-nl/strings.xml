@@ -584,6 +584,7 @@
    <string name="sign_out">Afmelden</string>
    <string name="wifi_sync_only">Synchroniseer alleen met wifi</string>
    <string name="sync_google_drive">Synchroniseer met google drive</string>
+   <string name="webdav_password_hint">Nextcloud: laat het wachtwoord leeg om in te loggen via de browser.</string>
    <string name="single_tap_to_select_text">Tik één keer om tekst te selecteren</string>
    <string name="sync_book">Een boek synchroniseren</string>
    <string name="remove_from_cloud">Uit de cloud verwijderen</string>

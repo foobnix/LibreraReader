@@ -586,6 +586,7 @@
    <string name="sign_out">Sign Out</string>
    <string name="wifi_sync_only">Sync over Wi-Fi only</string>
    <string name="sync_google_drive">Sync (Google Drive)</string>
+   <string name="webdav_password_hint">Nextcloud: leave the password empty to sign in through the browser.</string>
    <string name="single_tap_to_select_text">Single-tap selection</string>
    <string name="sync_book">Sync</string>
    <string name="remove_from_cloud">Remove from cloud</string>

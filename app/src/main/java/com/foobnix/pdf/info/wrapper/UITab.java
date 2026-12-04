@@ -155,9 +155,6 @@ public enum UITab {
 //        if (AppsConfig.IS_FDROID && (this == UITab.OpdsFragment)) {
 //            return false;
 //        }
-        if (AppsConfig.IS_FDROID && (this == UITab.GoogleDrive2Fragment)) {
-            return false;
-        }
         return isVisible;
     }
 

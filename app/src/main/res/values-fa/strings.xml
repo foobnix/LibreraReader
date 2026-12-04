@@ -584,6 +584,7 @@
    <string name="sign_out">خروج</string>
    <string name="wifi_sync_only">فقط همگام سازی فای</string>
    <string name="sync_google_drive">همگام سازی (درایو گوگل)</string>
+   <string name="webdav_password_hint">Nextcloud: برای ورود از طریق مرورگر، گذرواژه را خالی بگذارید.</string>
    <string name="single_tap_to_select_text">تک متن را انتخاب کنید تا متن انتخاب شود</string>
    <string name="sync_book">همگام سازی یک کتاب</string>
    <string name="remove_from_cloud">حذف از فضای ابری</string>

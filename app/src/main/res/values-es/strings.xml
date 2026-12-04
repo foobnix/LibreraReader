@@ -584,6 +584,7 @@
    <string name="sign_out">Cerrar sesión</string>
    <string name="wifi_sync_only">Solo sincronización WiFi</string>
    <string name="sync_google_drive">Sincronizar (Google Drive)</string>
+   <string name="webdav_password_hint">Nextcloud: deja la contraseña vacía para iniciar sesión en el navegador.</string>
    <string name="single_tap_to_select_text">Un toque para seleccionar texto</string>
    <string name="sync_book">Sincronizar un libro</string>
    <string name="remove_from_cloud">Quitar de la nube</string>

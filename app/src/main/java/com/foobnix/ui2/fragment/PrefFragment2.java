@@ -85,6 +85,8 @@ import com.foobnix.android.utils.TxtUtils;
 import com.foobnix.android.utils.Views;
 import com.foobnix.dao2.FileMeta;
 import com.foobnix.drive.GFile;
+import com.foobnix.drive.webdav.WebDavAccount;
+import com.foobnix.drive.webdav.WebDavDialog;
 import com.foobnix.drive.GoogleAuth;
 import com.foobnix.ext.CacheZipUtils;
 import com.foobnix.model.AppProfile;
@@ -276,13 +278,13 @@ public class PrefFragment2 extends UIFragment {
             asButton(singIn);
             singIn.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) {
-                    GFile.init(getActivity());
+                    WebDavDialog.chooseAndSignIn(getActivity());
                     updateSyncInfo(null);
                 }
             });
         } else {
             syncInfo.setVisibility(View.VISIBLE);
-            syncInfo.setText(gdriveInfo);
+            syncInfo.setText(GFile.getAccountInfo(getActivity()));
             singIn.setText(R.string.sign_out);
             asButton(singIn);
 
@@ -291,13 +293,16 @@ public class PrefFragment2 extends UIFragment {
                     AppSP.get().isEnableSync = false;
                     AppSP.get().syncRootID = "";
                     AppSP.get().syncTime = 0;
-                    GFile.logout(getActivity());
+                    WebDavDialog.signOut(getActivity());
                     updateSyncInfo(null);
                 }
             });
         }
 
         isEnableSync.setChecked(AppSP.get().isEnableSync);
+        syncHeader.setText(WebDavAccount.isActive(getActivity())
+                           ? getString(R.string.sync) + " (" + WebDavDialog.NEXTCLOUD_WEBDAV + ")"
+                           : getString(R.string.sync_google_drive));
         onSync(null);
         updateSyncNow();
 
@@ -340,7 +345,6 @@ public class PrefFragment2 extends UIFragment {
         } else {
             syncInfo2.setText("");
             syncInfo2.setVisibility(View.GONE);
-            syncHeader.setText(R.string.sync_google_drive);
 
         }
 
@@ -374,8 +378,8 @@ public class PrefFragment2 extends UIFragment {
         // switches it on through its own box, whose listener starts the first run.
         syncNow.setOnClickListener(v -> {
             if (TxtUtils.isEmpty(GFile.getDisplayInfo(getActivity()))) {
-                // Signed out: the Google sign-in, which turns the sync on and runs it
-                GFile.init(getActivity());
+                // Signed out: the sign-in, which turns the sync on and runs it
+                WebDavDialog.chooseAndSignIn(getActivity());
                 return;
             }
             if (!AppSP.get().isEnableSync) {
@@ -394,8 +398,8 @@ public class PrefFragment2 extends UIFragment {
             AppSP.get().isEnableSync = isChecked;
             updateSyncNow();
             if (isChecked && getActivity() != null) {
-                if (!GoogleAuth.isAuthorized(getActivity())) {
-                    GFile.init(getActivity());
+                if (!GFile.isSignedIn(getActivity())) {
+                    WebDavDialog.chooseAndSignIn(getActivity());
                 } else {
                     GFile.runSyncService(getActivity());
                 }
@@ -427,8 +431,8 @@ public class PrefFragment2 extends UIFragment {
 
         section8 = inflate.findViewById(R.id.section8);
 
-        inflate.findViewById(R.id.sectionSync)
-               .setVisibility(AppsConfig.IS_FDROID ? View.GONE : View.VISIBLE);
+        // Shown in builds without Google Play services too: they sync over WebDAV
+        inflate.findViewById(R.id.sectionSync).setVisibility(View.VISIBLE);
         //inflate.findViewById(R.id.sectionSync).setVisibility(View.GONE);//TODO GDIVE need to fix
 
         section9 = inflate.findViewById(R.id.section9);
@@ -472,10 +476,6 @@ public class PrefFragment2 extends UIFragment {
 //                    if (tab == UITab.GoogleDrive2Fragment) {//SKIP for all
 //                        continue;
 //                    }
-
-                    if (AppsConfig.IS_FDROID && tab == UITab.GoogleDrive2Fragment) {
-                        continue;
-                    }
 
                     View library = LayoutInflater.from(getActivity())
                                                  .inflate(R.layout.item_tab_line, null, false);

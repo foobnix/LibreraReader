@@ -584,6 +584,7 @@
    <string name="sign_out">로그 아웃</string>
    <string name="wifi_sync_only">Wi-Fi에서만 동기화</string>
    <string name="sync_google_drive">동기화 (Google 드라이브)</string>
+   <string name="webdav_password_hint">Nextcloud: 비밀번호를 비워 두면 브라우저에서 로그인합니다.</string>
    <string name="single_tap_to_select_text">한 번 탭으로 텍스트 선택</string>
    <string name="sync_book">동기화</string>
    <string name="remove_from_cloud">클라우드에서 제거</string>

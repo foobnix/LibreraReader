@@ -584,6 +584,7 @@
    <string name="sign_out">Toka</string>
    <string name="wifi_sync_only">Kusawazisha wifi tu</string>
    <string name="sync_google_drive">Kusawazisha (Google drive)</string>
+   <string name="webdav_password_hint">Nextcloud: acha nenosiri wazi ili uingie kupitia kivinjari.</string>
    <string name="single_tap_to_select_text">Bomba moja ili kuchagua maandishi</string>
    <string name="sync_book">Kusawazisha kitabu</string>
    <string name="remove_from_cloud">Ondoa kutoka wingu</string>

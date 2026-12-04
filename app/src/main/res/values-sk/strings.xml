@@ -584,6 +584,7 @@
    <string name="sign_out">Odhlásiť sa</string>
    <string name="wifi_sync_only">Synchronizovať iba cez Wi-Fi</string>
    <string name="sync_google_drive">Synchronizácia (Disk Google)</string>
+   <string name="webdav_password_hint">Nextcloud: nechajte heslo prázdne a prihláste sa v prehliadači.</string>
    <string name="single_tap_to_select_text">Výber jedným klepnutím</string>
    <string name="sync_book">Synchronizovať</string>
    <string name="remove_from_cloud">Odstrániť z cloudu</string>

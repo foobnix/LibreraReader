@@ -584,6 +584,7 @@
    <string name="sign_out">Αποσύνδεση</string>
    <string name="wifi_sync_only">Συγχρονισμός μόνο μέσω Wi-Fi</string>
    <string name="sync_google_drive">Συγχρονισμός (Google drive)</string>
+   <string name="webdav_password_hint">Nextcloud: αφήστε τον κωδικό κενό για να συνδεθείτε μέσω του προγράμματος περιήγησης.</string>
    <string name="single_tap_to_select_text">Επιλογή με ένα πάτημα</string>
    <string name="sync_book">Συγχρονισμός</string>
    <string name="remove_from_cloud">Αφαίρεση από το cloud</string>

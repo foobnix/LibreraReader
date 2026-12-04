@@ -584,6 +584,7 @@
    <string name="sign_out">Oturumu Kapat</string>
    <string name="wifi_sync_only">Yalnızca wifi senkronizasyonu</string>
    <string name="sync_google_drive">Senkronizasyon (Google drive)</string>
+   <string name="webdav_password_hint">Nextcloud: tarayıcıda oturum açmak için parolayı boş bırakın.</string>
    <string name="single_tap_to_select_text">Metni seçmek için tek dokunuşla</string>
    <string name="sync_book">Bir kitabı senkronize et</string>
    <string name="remove_from_cloud">Buluttan kaldır</string>

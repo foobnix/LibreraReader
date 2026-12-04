@@ -32,6 +32,21 @@
             android:textColor="@color/white"
             android:textStyle="bold" />
 
+        <!-- The folder that is synced: a tap shows where it is here and on the server -->
+        <TextView
+            android:id="@+id/syncFolder"
+            android:layout_width="wrap_content"
+            android:layout_height="36dip"
+            android:layout_weight="0"
+            android:background="?android:attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:paddingLeft="4dip"
+            android:paddingRight="8dip"
+            android:singleLine="true"
+            android:text="[Librera]"
+            android:textColor="@color/white"
+            android:textStyle="bold" />
+
         <View
             android:layout_width="0dip"
             android:layout_height="1dip"
@@ -71,6 +86,39 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical">
+
+    <!-- The account the sync signs in as, and where to: one row, two columns -->
+    <LinearLayout
+        android:id="@+id/syncAccountRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="12dip"
+        android:paddingRight="12dip"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/syncAccount"
+            android:layout_width="0dip"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/syncServer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="12dip"
+            android:ellipsize="middle"
+            android:gravity="end"
+            android:maxWidth="220dip"
+            android:singleLine="true"
+            android:textSize="14sp" />
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"

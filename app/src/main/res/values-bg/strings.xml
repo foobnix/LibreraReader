@@ -584,6 +584,7 @@
    <string name="sign_out">Отписване</string>
    <string name="wifi_sync_only">Синхронизиране само през wifi</string>
    <string name="sync_google_drive">Синхронизиране (Google drive)</string>
+   <string name="webdav_password_hint">Nextcloud: оставете паролата празна, за да влезете през браузъра.</string>
    <string name="single_tap_to_select_text">Избор с едно докосване</string>
    <string name="sync_book">Синхронизация</string>
    <string name="remove_from_cloud">Премахване от облака</string>

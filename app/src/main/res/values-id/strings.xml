@@ -584,6 +584,7 @@
    <string name="sign_out">Keluar</string>
    <string name="wifi_sync_only">Sinkronisasi wifi saja</string>
    <string name="sync_google_drive">Sinkronisasi (Google drive)</string>
+   <string name="webdav_password_hint">Nextcloud: kosongkan kata sandi untuk masuk melalui browser.</string>
    <string name="single_tap_to_select_text">Ketuk sekali untuk memilih teks</string>
    <string name="sync_book">Sinkronisasi buku</string>
    <string name="remove_from_cloud">Hapus dari cloud</string>

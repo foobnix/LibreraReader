@@ -584,6 +584,7 @@
    <string name="sign_out">வெளியேறு</string>
    <string name="wifi_sync_only">வைஃபை மூலம் மட்டுமே ஒத்திசைக்கவும்</string>
    <string name="sync_google_drive">ஒத்திசைவு (கூகிள் இயக்ககம்)</string>
+   <string name="webdav_password_hint">Nextcloud: உலாவி வழியாக உள்நுழைய கடவுச்சொல்லை காலியாக விடவும்.</string>
    <string name="single_tap_to_select_text">ஒற்றை-தட்டு தேர்வு</string>
    <string name="sync_book">ஒத்திசைவு</string>
    <string name="remove_from_cloud">மேகக்கணியிலிருந்து அகற்று</string>

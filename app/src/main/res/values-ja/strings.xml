@@ -584,6 +584,7 @@
    <string name="sign_out">サインアウト</string>
    <string name="wifi_sync_only">WiFi同期のみ</string>
    <string name="sync_google_drive">同期（Googleドライブ）</string>
+   <string name="webdav_password_hint">Nextcloud: パスワードを空欄にするとブラウザでサインインします。</string>
    <string name="single_tap_to_select_text">シングルタップでテキストを選択</string>
    <string name="sync_book">本を同期する</string>
    <string name="remove_from_cloud">クラウドから削除</string>

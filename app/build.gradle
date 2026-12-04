@@ -440,6 +440,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
     testImplementation(libs.kxml2)
+    // The real org.json: android.jar's stand-in returns empty values in JVM tests
+    testImplementation(libs.orgjson)
     androidTestImplementation(libs.runner)
     androidTestImplementation(libs.androidx.junit)
 

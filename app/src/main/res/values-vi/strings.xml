@@ -584,6 +584,7 @@
    <string name="sign_out">Đăng xuất</string>
    <string name="wifi_sync_only">Chỉ đồng bộ wifi</string>
    <string name="sync_google_drive">Đồng bộ hóa (ổ đĩa google)</string>
+   <string name="webdav_password_hint">Nextcloud: để trống mật khẩu để đăng nhập qua trình duyệt.</string>
    <string name="single_tap_to_select_text">Nhấn một lần để chọn văn bản</string>
    <string name="sync_book">Đồng bộ một cuốn sách</string>
    <string name="remove_from_cloud">Xóa khỏi đám mây</string>

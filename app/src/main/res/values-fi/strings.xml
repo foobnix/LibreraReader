@@ -584,6 +584,7 @@
    <string name="sign_out">Kirjaudu ulos</string>
    <string name="wifi_sync_only">Synkronoi vain Wifi-yhteydellä</string>
    <string name="sync_google_drive">Synkronoi (Google Drive)</string>
+   <string name="webdav_password_hint">Nextcloud: jätä salasana tyhjäksi kirjautuaksesi selaimessa.</string>
    <string name="single_tap_to_select_text">Valitse teksti yhdellä napautuksella</string>
    <string name="sync_book">Synkronoi</string>
    <string name="remove_from_cloud">Poista pilvestä</string>

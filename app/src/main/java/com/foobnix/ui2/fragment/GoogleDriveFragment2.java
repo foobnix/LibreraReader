@@ -24,6 +24,7 @@ import com.foobnix.android.utils.Dips;
 import com.foobnix.android.utils.TxtUtils;
 import com.foobnix.dao2.FileMeta;
 import com.foobnix.drive.GFile;
+import com.foobnix.drive.webdav.WebDavDialog;
 import com.foobnix.drive.GoogleAuth;
 import com.foobnix.model.AppData;
 import com.foobnix.model.AppProfile;
@@ -71,7 +72,8 @@ public class GoogleDriveFragment2 extends UIFragment<FileMeta> {
     }
 
     View topPanel, syncNow;
-    TextView syncHeader, syncInfo, syncInfo2, syncNowText, syncEmpty;
+    TextView syncHeader, syncInfo, syncInfo2, syncNowText, syncEmpty, syncAccount, syncServer;
+    View syncAccountRow;
     ImageView onListGrid, onSort, onMenu, syncNowIcon;
     FileMetaAdapter syncAdapter;
     ObjectAnimator spin;
@@ -83,6 +85,20 @@ public class GoogleDriveFragment2 extends UIFragment<FileMeta> {
         topPanel = inflate.findViewById(R.id.topPanel);
         syncHeader = inflate.findViewById(R.id.syncHeader);
         syncInfo = inflate.findViewById(R.id.syncInfo);
+        syncAccountRow = inflate.findViewById(R.id.syncAccountRow);
+        // [Librera]: which folder is synced, here and on the server
+        inflate.findViewById(R.id.syncFolder).setOnClickListener(v -> {
+            if (getActivity() == null) {
+                return;
+            }
+            new android.app.AlertDialog.Builder(getActivity())
+                    .setTitle("[Librera]")
+                    .setMessage(GFile.getSyncFolders(getActivity()))
+                    .setPositiveButton(R.string.ok, null)
+                    .show();
+        });
+        syncAccount = inflate.findViewById(R.id.syncAccount);
+        syncServer = inflate.findViewById(R.id.syncServer);
         syncInfo2 = inflate.findViewById(R.id.syncInfo2);
         syncNow = inflate.findViewById(R.id.syncNow);
         syncNowIcon = inflate.findViewById(R.id.syncNowIcon);
@@ -130,7 +146,7 @@ public class GoogleDriveFragment2 extends UIFragment<FileMeta> {
             return;
         }
         if (!isSignedIn()) {
-            GFile.init(getActivity());
+            WebDavDialog.chooseAndSignIn(getActivity());
             return;
         }
         if (!AppSP.get().isEnableSync) {
@@ -224,14 +240,14 @@ public class GoogleDriveFragment2 extends UIFragment<FileMeta> {
                 AppSP.get().isEnableSync = false;
                 AppSP.get().syncRootID = "";
                 AppSP.get().syncTime = 0;
-                GFile.logout(getActivity());
+                WebDavDialog.signOut(getActivity());
                 updatePullToRefresh();
                 updateSyncInfo(null);
                 return false;
             });
         } else {
             p.getMenu().add(R.string.sign_in).setIcon(R.drawable.ic_cloud_filled).setOnMenuItemClickListener(item -> {
-                GFile.init(getActivity());
+                WebDavDialog.chooseAndSignIn(getActivity());
                 return false;
             });
         }
@@ -242,10 +258,23 @@ public class GoogleDriveFragment2 extends UIFragment<FileMeta> {
         if (getActivity() == null || syncInfo == null) {
             return;
         }
-        // The account is not shown: the status alone, on its two lines
+        // The account the sync uses and where it syncs to, on one row at the top
         syncInfo.setVisibility(View.GONE);
+        final String account = GFile.getAccountName(getActivity());
+        if (syncAccountRow != null) {
+            if (TxtUtils.isEmpty(account)) {
+                syncAccountRow.setVisibility(View.GONE);
+            } else {
+                syncAccount.setText(account);
+                syncServer.setText(GFile.getAccountWhere(getActivity()));
+                syncAccountRow.setVisibility(View.VISIBLE);
+            }
+        }
         if (!isSignedIn()) {
             AppSP.get().isEnableSync = false;
+        }
+        if (syncEmpty != null && isSignedIn()) {
+            syncEmpty.setVisibility(View.GONE);
         }
         onSync(null);
     }
@@ -333,7 +362,8 @@ public class GoogleDriveFragment2 extends UIFragment<FileMeta> {
             }
         }
         if (syncEmpty != null) {
-            syncEmpty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+            // Signed in, the account line already says where the folder syncs to
+            syncEmpty.setVisibility(items.isEmpty() && !isSignedIn() ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -427,6 +457,11 @@ public class GoogleDriveFragment2 extends UIFragment<FileMeta> {
         if (syncInfo != null) {
             syncInfo.setTextColor(onChrome());
             syncInfo.setAlpha(0.8f);
+        }
+        if (syncAccount != null) {
+            syncAccount.setTextColor(onChrome());
+            syncServer.setTextColor(onChrome());
+            syncServer.setAlpha(0.8f);
         }
         if (syncEmpty != null) {
             syncEmpty.setTextColor(onChrome());

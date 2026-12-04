@@ -584,6 +584,7 @@
    <string name="sign_out">خروج</string>
    <string name="wifi_sync_only">Wifi مزامنة فقط</string>
    <string name="sync_google_drive">مزامنة (محرك جوجل)</string>
+   <string name="webdav_password_hint">Nextcloud: اترك كلمة المرور فارغة لتسجيل الدخول عبر المتصفح.</string>
    <string name="single_tap_to_select_text">بنقرة واحدة لتحديد النص</string>
    <string name="sync_book">مزامنة كتاب</string>
    <string name="remove_from_cloud">إزالة من السحابة</string>

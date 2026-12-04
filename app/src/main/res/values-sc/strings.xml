@@ -584,6 +584,7 @@
    <string name="sign_out">Essi</string>
    <string name="wifi_sync_only">Sincroniza petzi cun su WiFi</string>
    <string name="sync_google_drive">Sincronizatzione (Google Drive)</string>
+   <string name="webdav_password_hint">Nextcloud: lassa sa crae bòida pro intrare cun su navigadore.</string>
    <string name="single_tap_to_select_text">Seletzione a unu tocu ebbia</string>
    <string name="sync_book">Sincroniza</string>
    <string name="remove_from_cloud">Boga dae sa nue</string>

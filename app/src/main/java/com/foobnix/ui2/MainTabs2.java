@@ -205,7 +205,7 @@ public class MainTabs2 extends AdsFragmentActivity {
         if (a == null || swipeRefreshLayout == null) {
             return false;
         }
-        return AppSP.get().isEnableSync && GoogleAuth.isAuthorized(a) && BookCSS.get().isSyncPullToRefresh;
+        return AppSP.get().isEnableSync && GFile.isSignedIn(a) && BookCSS.get().isSyncPullToRefresh;
     }
 
     public static void startActivity(Activity c, int tab) {
@@ -746,7 +746,7 @@ public class MainTabs2 extends AdsFragmentActivity {
         TintUtil.setDrawableTint(toastBrightnessText.getCompoundDrawables()[0], Color.WHITE);
 
         // Signed in to sync: its tab shown, once
-        if (GoogleAuth.isAuthorized(this) && UITab.showSyncTabOnce()) {
+        if (GFile.isSignedIn(this) && UITab.showSyncTabOnce()) {
             AppProfile.save(this);
         }
         tabFragments = new ArrayList<UIFragment>();

@@ -584,6 +584,7 @@
    <string name="sign_out">Disconnessione</string>
    <string name="wifi_sync_only">Solo sincronizzazione wifi</string>
    <string name="sync_google_drive">Sincronizzazione (Google drive)</string>
+   <string name="webdav_password_hint">Nextcloud: lascia vuota la password per accedere tramite il browser.</string>
    <string name="single_tap_to_select_text">Tocca un solo tocco per selezionare il testo</string>
    <string name="sync_book">Sincronizza un libro</string>
    <string name="remove_from_cloud">Rimuovi dal cloud</string>

@@ -584,6 +584,7 @@
    <string name="sign_out">Logg ut</string>
    <string name="wifi_sync_only">Kun wifi-synkronisering</string>
    <string name="sync_google_drive">Synkronisere (Google-stasjon)</string>
+   <string name="webdav_password_hint">Nextcloud: la passordet stå tomt for å logge inn i nettleseren.</string>
    <string name="single_tap_to_select_text">Enkelt trykk for å velge tekst</string>
    <string name="sync_book">Synkroniser en bok</string>
    <string name="remove_from_cloud">Fjern fra skyen</string>

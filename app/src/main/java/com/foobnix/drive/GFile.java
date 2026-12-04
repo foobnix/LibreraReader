@@ -34,6 +34,7 @@ import com.foobnix.ui2.AppDB;
 import com.foobnix.ui2.BooksService;
 import com.foobnix.ui2.FileMetaCore;
 import com.foobnix.work.SynctornizatoinWorker;
+import com.foobnix.drive.webdav.WebDavAccount;
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential;
 import com.google.api.client.http.ByteArrayContent;
 import com.google.api.client.http.FileContent;
@@ -105,7 +106,7 @@ public class GFile {
     public static final StringBuilder debugOut = new StringBuilder();
     private static final int DEBUG_OUT_MAX = 200_000;
 
-    static void debug(String text) {
+    public static void debug(String text) {
         synchronized (debugOut) {
             debugOut.append(text);
             if (debugOut.length() > DEBUG_OUT_MAX) {
@@ -121,8 +122,65 @@ public class GFile {
     }
 
 
+    /** The signed-in account, Google or WebDAV; empty when sync has none. */
     public static String getDisplayInfo(Context c) {
+        if (WebDavAccount.isActive(c)) {
+            return WebDavAccount.getDisplayInfo(c);
+        }
         return GoogleAuth.getDisplayInfo(c);
+    }
+
+    /**
+     * Who the sync signs in as, on two lines like the Nextcloud client's account row: the account
+     * in bold, then the service and server ("Nextcloud · cloud.example.com", "Google Drive").
+     * Empty when signed out.
+     */
+    public static CharSequence getAccountInfo(Context c) {
+        final String account = getAccountName(c);
+        final String where = getAccountWhere(c);
+        if (TxtUtils.isEmpty(account)) {
+            return "";
+        }
+        final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(account);
+        text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, account.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.append("\n").append(where);
+        return text;
+    }
+
+    /** The account the sync signs in as: the WebDAV user or the Google e-mail; empty signed out. */
+    public static String getAccountName(Context c) {
+        final WebDavAccount dav = WebDavAccount.get(c);
+        return TxtUtils.nullToEmpty(dav != null ? dav.user : GoogleAuth.getAccountEmail(c));
+    }
+
+    /** The service and server the sync goes to: "Nextcloud · cloud.example.com", "Google Drive". */
+    public static String getAccountWhere(Context c) {
+        final WebDavAccount dav = WebDavAccount.get(c);
+        return dav != null ? dav.serviceLabel() + " · " + dav.serverLabel() : "Google Drive";
+    }
+
+    /**
+     * Where the synced folder is: on this device, and on the server when signed in. Paths and
+     * product names only, the same in every language.
+     */
+    public static String getSyncFolders(Context c) {
+        final StringBuilder b = new StringBuilder();
+        b.append("\uD83D\uDCF1 ").append(AppProfile.SYNC_FOLDER_ROOT == null ? "" : AppProfile.SYNC_FOLDER_ROOT.getPath());
+        final WebDavAccount dav = WebDavAccount.get(c);
+        if (dav != null) {
+            b.append("\n\n\u2601 ").append(dav.serviceLabel()).append(" \u00B7 ").append(dav.user)
+             .append("\n").append(dav.davRoot).append(com.foobnix.drive.webdav.WebDavSync.REMOTE_FOLDER).append("/");
+        } else if (GoogleAuth.isAuthorized(c)) {
+            b.append("\n\n\u2601 Google Drive \u00B7 ").append(TxtUtils.nullToEmpty(GoogleAuth.getAccountEmail(c)))
+             .append("\n/Librera/");
+        }
+        return b.toString();
+    }
+
+    /** True when either sync account is signed in. */
+    public static boolean isSignedIn(Context c) {
+        return WebDavAccount.isActive(c) || GoogleAuth.isAuthorized(c);
     }
 
     public static void logout(Context c) {
@@ -168,15 +226,20 @@ public class GFile {
      * came back from the consent screen.
      */
     private static void onSignedIn(final Activity c) {
-        AppSP.get().isEnableSync = true;
-        AppSP.get().save();
-
-        Toast.makeText(c, R.string.success, Toast.LENGTH_SHORT).show();
-
         buildDriveService(c);
 
         sp = c.getSharedPreferences(LASTMODIFIED, Context.MODE_PRIVATE);
         invalidateLastModifiedIndex();
+
+        afterSignIn(c);
+    }
+
+    /** What every sign-in ends with, Google or WebDAV: sync on, screens told, first sync run. */
+    public static void afterSignIn(final Activity c) {
+        AppSP.get().isEnableSync = true;
+        AppSP.get().save();
+
+        Toast.makeText(c, R.string.success, Toast.LENGTH_SHORT).show();
 
         EventBus.getDefault().post(new GDriveSycnEvent());
         runSyncService(c);
@@ -515,7 +578,7 @@ public class GFile {
      * Post-download bookkeeping. Deliberately kept off the download threads - the Glide cache,
      * FileMeta and the greenDAO session are shared state that is not written for concurrent use.
      */
-    private static void afterDownload(java.io.File file) {
+    public static void afterDownload(java.io.File file) {
         if (!Clouds.isLibreraSyncFile(file.getPath())) {
             return;
         }
@@ -955,6 +1018,10 @@ public class GFile {
     }
 
     public static boolean deleteRemoteFile(final java.io.File ioFile) {
+        if (WebDavAccount.isActive(LibreraApp.context)) {
+            // The WebDAV sync notices a missing file by itself, from its record of the last sync
+            return false;
+        }
         // Record first: if anything below fails, the next sync still removes the remote copy.
         markDeletedLocally(LibreraApp.context, ioFile);
         try {
@@ -1312,8 +1379,10 @@ public class GFile {
                     return;
                 }
 
-                if (GoogleAuth.isAuthorized(a)) {
-                    GFile.buildDriveService(a);
+                if (WebDavAccount.isActive(a) || GoogleAuth.isAuthorized(a)) {
+                    if (!WebDavAccount.isActive(a)) {
+                        GFile.buildDriveService(a);
+                    }
                     //BooksService.startForeground(a, BooksService.ACTION_RUN_SYNCRONICATION);
                     OneTimeWorkRequest workRequest = new OneTimeWorkRequest.Builder(SynctornizatoinWorker.class).build();
 //                    WorkManager.getInstance(a).enqueue(workRequest);

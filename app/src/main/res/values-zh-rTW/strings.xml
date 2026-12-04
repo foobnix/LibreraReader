@@ -584,6 +584,7 @@
    <string name="sign_out">登出</string>
    <string name="wifi_sync_only">僅WiFi同步</string>
    <string name="sync_google_drive">同步谷歌雲端硬盤</string>
+   <string name="webdav_password_hint">Nextcloud：密碼留空即可在瀏覽器中登入。</string>
    <string name="single_tap_to_select_text">單擊選擇文本</string>
    <string name="sync_book">同步書籍</string>
    <string name="remove_from_cloud">從雲端移除</string>

@@ -584,6 +584,7 @@
    <string name="sign_out">साइन आउट</string>
    <string name="wifi_sync_only">वाईफाई सिंक केवल</string>
    <string name="sync_google_drive">सिंक (Google ड्राइव)</string>
+   <string name="webdav_password_hint">Nextcloud: ब्राउज़र से साइन इन करने के लिए पासवर्ड खाली छोड़ें।</string>
    <string name="single_tap_to_select_text">पाठ का चयन करने के लिए एकल-टैप करें</string>
    <string name="sync_book">एक किताब सिंक करें</string>
    <string name="remove_from_cloud">क्लाउड से हटाएँ</string>

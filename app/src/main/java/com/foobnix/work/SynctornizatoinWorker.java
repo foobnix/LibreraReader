@@ -9,8 +9,11 @@ import androidx.work.WorkerParameters;
 
 import com.foobnix.android.utils.LOG;
 import com.foobnix.drive.GFile;
+import com.foobnix.drive.webdav.WebDavAccount;
+import com.foobnix.drive.webdav.WebDavSync;
 import com.foobnix.model.AppProfile;
 import com.foobnix.model.AppSP;
+import com.foobnix.model.Tags2;
 import com.foobnix.pdf.info.AnnotationsFinder;
 import com.foobnix.pdf.search.activity.msg.MessageSync;
 import com.foobnix.pdf.search.activity.msg.UpdateAllFragments;
@@ -40,7 +43,11 @@ public class SynctornizatoinWorker extends MessageWorker{
             try {
                 AppSP.get().syncTimeStatus = MessageSync.STATE_VISIBLE;
                 EventBus.getDefault().post(new MessageSync(MessageSync.STATE_VISIBLE));
-                GFile.sycnronizeAll(getApplicationContext());
+                if (WebDavAccount.isActive(getApplicationContext())) {
+                    WebDavSync.syncAll(getApplicationContext());
+                } else {
+                    GFile.sycnronizeAll(getApplicationContext());
+                }
 
                 AppSP.get().syncTime = System.currentTimeMillis();
                 AppSP.get().syncTimeStatus = MessageSync.STATE_SUCCESS;
@@ -64,6 +71,12 @@ public class SynctornizatoinWorker extends MessageWorker{
                 TempHolder.get().listHash++;
                 // Marks made on another device: the finder stays for as long as the app runs
                 AnnotationsFinder.invalidate();
+                // Tags set on another device: the library only read the tags file on a scan
+                try {
+                    Tags2.updateTagsDB();
+                } catch (Exception e) {
+                    LOG.e(e);
+                }
                 EventBus.getDefault().post(new UpdateAllFragments());
             }
 

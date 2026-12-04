@@ -584,6 +584,7 @@
    <string name="sign_out">Вийти з акаунта</string>
    <string name="wifi_sync_only">Синхронізація лише через Wi-Fi</string>
    <string name="sync_google_drive">Синхронізація (Диск google)</string>
+   <string name="webdav_password_hint">Nextcloud: залиште пароль порожнім, щоб увійти через браузер.</string>
    <string name="single_tap_to_select_text">Натисніть один раз, щоб вибрати текст</string>
    <string name="sync_book">Синхронізувати книгу</string>
    <string name="remove_from_cloud">Видалити з хмари</string>

@@ -1,5 +1,7 @@
 package com.foobnix.pdf.info.widget;
 
+import com.foobnix.drive.OpenBookSync;
+
 import static com.foobnix.android.utils.TxtUtils.iconText;
 
 import android.app.Activity;
@@ -347,15 +349,22 @@ public class ShareDialog {
             items.add(iconText(a, "\uD834\uDD1E", R.string.add_to_playlist));
         }
 
-        final boolean isSyncronized = AppsConfig.IS_FDROID || Clouds.isLibreraSyncFile(file);
+        final boolean isSyncronized = Clouds.isLibreraSyncFile(file);
         if (!isSyncronized) {
             //items.add(a.getString(R.string.sync_book));
             items.add(iconText(a, "↻", R.string.sync_book));
         }
         // A synced book is taken out of the sync in the Library, not in the reader it is open in
-        final boolean canUnsync = isMainTabs && !AppsConfig.IS_FDROID && Clouds.isLibreraSyncFile(file);
+        final boolean canUnsync = isMainTabs && Clouds.isLibreraSyncFile(file);
         if (canUnsync) {
             items.add(iconText(a, "☁", R.string.remove_from_cloud));
+        }
+        // A synced book open in the reader: the place read here goes up now, and the place
+        // another device read comes down and is turned to
+        final boolean canSyncNow = isSyncronized && a instanceof OpenBookSync.Host
+                && AppSP.get().isEnableSync && GFile.isSignedIn(a);
+        if (canSyncNow) {
+            items.add(iconText(a, "↻", R.string.sync));
         }
 
         if (isMainTabs) {
@@ -570,6 +579,8 @@ public class ShareDialog {
 
                 } else if (canUnsync && which == i++) {
                     removeFromCloud(a, file);
+                } else if (canSyncNow && which == i++) {
+                    ((OpenBookSync.Host) a).getOpenBookSync().syncNow();
                 } else if (isMainTabs && which == i++) {
                     SharedBooks.deleteProgress(file.getPath());
                     EventBus.getDefault()
