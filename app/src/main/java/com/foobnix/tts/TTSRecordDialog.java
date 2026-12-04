@@ -11,11 +11,14 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.ProgressBar;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import androidx.fragment.app.FragmentActivity;
 
 import com.foobnix.android.utils.ResultResponse2;
+import com.foobnix.model.AppState;
 import com.foobnix.pdf.info.R;
 import com.foobnix.pdf.info.TintUtil;
 import com.foobnix.pdf.info.model.BookCSS;
@@ -26,9 +29,9 @@ import com.foobnix.sys.TempHolder;
 import java.io.File;
 
 /**
- * The window that records the book read aloud into MP3 files: the pages, with the whole book and
- * from-this-page a tap away; the folder the files go to and the recordings already in it; and
- * one button that starts the recording and stops it, over a bar of its progress.
+ * The window that records the book read aloud into MP3 or WAV files: the pages, with the whole
+ * book and from-this-page a tap away; the format; the folder the files go to and the recordings
+ * already in it; and one button that starts the recording and stops it, over a bar of its progress.
  */
 public final class TTSRecordDialog {
 
@@ -37,12 +40,15 @@ public final class TTSRecordDialog {
     private final String bookName;
     private final int pageCount;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable onClosed;
 
     private AlertDialog dialog;
     private EditText from;
     private EditText to;
     private TextView wholeBook;
     private TextView fromThisPage;
+    private TextView pagesHint;
+    private RadioGroup format;
     private TextView path;
     private TextView filesCount;
     private TextView delete;
@@ -53,15 +59,22 @@ public final class TTSRecordDialog {
     private TextView progressHint;
     private TextView start;
 
-    private TTSRecordDialog(DocumentController controller) {
+    private TTSRecordDialog(DocumentController controller, Runnable onClosed) {
         this.controller = controller;
+        this.onClosed = onClosed;
         this.context = controller.getActivity();
         this.bookName = controller.getCurrentBook().getName();
         this.pageCount = Math.max(1, controller.getPageCount());
     }
 
-    public static void show(DocumentController controller) {
-        new TTSRecordDialog(controller).show();
+    /** onClosed, may be null, runs once the window is closed: the format may have changed. */
+    public static void show(DocumentController controller, Runnable onClosed) {
+        new TTSRecordDialog(controller, onClosed).show();
+    }
+
+    /** The name of the button that opens this window, with the format chosen. */
+    public static String title(Context context) {
+        return context.getString(R.string.speak_into_file_wav, TTSRecorder.formatName());
     }
 
     private void show() {
@@ -70,6 +83,8 @@ public final class TTSRecordDialog {
         to = view.findViewById(R.id.to);
         wholeBook = view.findViewById(R.id.wholeBook);
         fromThisPage = view.findViewById(R.id.fromThisPage);
+        pagesHint = view.findViewById(R.id.pagesHint);
+        format = view.findViewById(R.id.format);
         path = view.findViewById(R.id.ttsSpeakPath);
         filesRow = view.findViewById(R.id.filesRow);
         filesCount = view.findViewById(R.id.filesCount);
@@ -88,6 +103,15 @@ public final class TTSRecordDialog {
         final ColorStateList link = ColorStateList.valueOf(start.getCurrentTextColor());
         progressBar.setProgressTintList(link);
         progressBar.setIndeterminateTintList(link);
+        for (int id : new int[]{R.id.formatMp3, R.id.formatWav}) {
+            ((RadioButton) view.findViewById(id)).setButtonTintList(link);
+        }
+
+        format.check(AppState.get().ttsRecordWav ? R.id.formatWav : R.id.formatMp3);
+        format.setOnCheckedChangeListener((group, checkedId) -> {
+            AppState.get().ttsRecordWav = checkedId == R.id.formatWav;
+            showFormat();
+        });
 
         setRange(1, pageCount);
         wholeBook.setOnClickListener(v -> setRange(1, pageCount));
@@ -104,14 +128,20 @@ public final class TTSRecordDialog {
         });
 
         dialog = new AlertDialog.Builder(context)
-                .setTitle(R.string.speak_into_file_wav)
+                .setTitle(title(context))
                 .setView(view)
                 .setNegativeButton(R.string.close, null)
                 .create();
         // a recording belongs to its window: closed, it stops
-        dialog.setOnDismissListener(d -> TempHolder.isRecordTTS = false);
+        dialog.setOnDismissListener(d -> {
+            TempHolder.isRecordTTS = false;
+            if (onClosed != null) {
+                onClosed.run();
+            }
+        });
         dialog.show();
 
+        showFormat();
         showFolder();
         showRecording(false);
     }
@@ -121,6 +151,12 @@ public final class TTSRecordDialog {
         to.setText(String.valueOf(last));
         from.setError(null);
         to.setError(null);
+    }
+
+    /** The words that name the format: the window's title and the hint under the pages. */
+    private void showFormat() {
+        dialog.setTitle(title(context));
+        pagesHint.setText(context.getString(R.string.record_pages_hint, TTSRecorder.formatName()));
     }
 
     private void showFolder() {
@@ -251,7 +287,10 @@ public final class TTSRecordDialog {
         start.setCompoundDrawablesRelativeWithIntrinsicBounds(
                 recording ? R.drawable.ic_stop : R.drawable.ic_mic, 0, 0, 0);
         start.setCompoundDrawableTintList(ColorStateList.valueOf(start.getCurrentTextColor()));
-        for (View field : new View[]{from, to, wholeBook, fromThisPage, path, delete}) {
+        for (int i = 0; i < format.getChildCount(); i++) {
+            format.getChildAt(i).setEnabled(!recording);
+        }
+        for (View field : new View[]{from, to, wholeBook, fromThisPage, format, path, delete}) {
             field.setEnabled(!recording);
             field.setAlpha(recording ? 0.5f : 1f);
         }

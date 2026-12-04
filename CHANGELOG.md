@@ -4,6 +4,8 @@ All notable changes to Librera Reader.
 
 Release builds: https://github.com/foobnix/LibreraReader/releases · [Unreleased APK Direct Download](http://beta.librera.mobi)
 
+* Search in EPUB books with the HTML+JS engine finds a word that is partly in italics or bold, such as "cata*logue*"
+* Recording the book read aloud can save WAV files again: choose MP3 or WAV in the recording window; MP3 stays the default
 * Drawing: widths 1, 2 and 3, each solid or dotted (5 and 8 are gone); dotted rectangles, stars, lines and arrows have solid corners; the line is as thick while you draw it as once it is on the page
 * With the free pen a tap draws a dot, saved in the PDF like any line; a tap with the other drawing tools no longer shows or hides the panels
 * Zooming with two fingers in page-by-page mode no longer shows the top and bottom panels when the fingers are lifted

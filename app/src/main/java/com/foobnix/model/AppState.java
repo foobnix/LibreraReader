@@ -602,6 +602,8 @@ public class AppState {
     @IgnoreHashCode public boolean isTTSHighlightReading = true;
     @IgnoreHashCode public String ttsSentecesDivs = TTS_PUNCUATIONS;
     @IgnoreHashCode public boolean ttsTunnOnLastWord = false;
+    /** The book read aloud is recorded into WAV files instead of MP3. See TTSRecorder. */
+    @IgnoreHashCode public boolean ttsRecordWav = false;
     @IgnoreHashCode public boolean isEnalbeTTSReplacements = true;
     public boolean isReferenceMode = false;
     public boolean isShowPageNumbers = false;

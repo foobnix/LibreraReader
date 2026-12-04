@@ -623,10 +623,11 @@
    <string name="show_book_title">Arată titlul cărții în bara de stare</string>
    <string name="delete_reading_progress">Ștergeți progresul lecturii</string>
    <string name="ignore_folder_scan_if_nomedia_file_exists">Ignorați folderele cu fișiere .nomedia</string>
-   <string name="speak_into_file_wav">Înregistrează cartea cu voce (MP3)</string>
+   <string name="speak_into_file_wav">Înregistrează cartea cu voce (%1$s)</string>
    <string name="record_whole_book">Toată cartea</string>
    <string name="record_from_this_page">De la această pagină</string>
-   <string name="record_pages_hint">Fiecare pagină este salvată într-un fișier MP3 separat.</string>
+   <string name="record_pages_hint">Fiecare pagină este salvată într-un fișier %1$s separat.</string>
+   <string name="record_file_format">Formatul fișierului</string>
    <string name="record_files_count">Înregistrări în acest dosar: %1$d</string>
    <string name="record_delete_confirm">Ștergeți toate înregistrările acestei cărți? Nu vor putea fi recuperate.</string>
    <string name="record_progress">Pagina %1$d din %2$d</string>

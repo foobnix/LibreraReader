@@ -623,10 +623,11 @@
    <string name="show_book_title">Mostrar título do livro na barra de status</string>
    <string name="delete_reading_progress">Excluir o progresso da leitura</string>
    <string name="ignore_folder_scan_if_nomedia_file_exists">Ignorar pastas com arquivos .nomedia</string>
-   <string name="speak_into_file_wav">Gravar o livro por voz (MP3)</string>
+   <string name="speak_into_file_wav">Gravar o livro por voz (%1$s)</string>
    <string name="record_whole_book">Livro inteiro</string>
    <string name="record_from_this_page">A partir desta página</string>
-   <string name="record_pages_hint">Cada página é salva como um arquivo MP3 separado.</string>
+   <string name="record_pages_hint">Cada página é salva como um arquivo %1$s separado.</string>
+   <string name="record_file_format">Formato do arquivo</string>
    <string name="record_files_count">Gravações nesta pasta: %1$d</string>
    <string name="record_delete_confirm">Excluir todas as gravações deste livro? Elas não poderão ser recuperadas.</string>
    <string name="record_progress">Página %1$d de %2$d</string>

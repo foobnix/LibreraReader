@@ -365,19 +365,56 @@ const collectWords = () => {
     const size = pageSize()
     const words = []
     const range = doc.createRange()
+    const gap = doc.createRange()
+    // The word added last, with where it came from, for the next one to be joined to
+    let last = null
+
+    /**
+     * Whether a run that starts a text node carries on the word the previous text node ended
+     * with - "cata<em>logue</em>", where the markup splits one word into two text nodes. MuPDF
+     * joins those into one word, and search, which matches word by word, finds only whole words:
+     * as two words "catalogue" was not found at all (issue 1718). Nothing may lie between the two
+     * nodes, and the two pieces must sit side by side on one line: text nodes of two paragraphs,
+     * or either side of a <br> or a picture, touch in the DOM as well but not on the page.
+     */
+    const continues = (node, from, rect) => {
+        if (!last || last.space || last.node === node || from !== 0) return false
+        if (last.to !== last.node.nodeValue.length) return false
+        const prev = last.rect
+        if (rect.top >= prev.bottom || rect.bottom <= prev.top) return false
+        const slack = Math.max(2, 0.2 * Math.min(rectHeight(rect), rectHeight(prev)))
+        if (Math.min(Math.abs(rect.left - prev.right), Math.abs(prev.left - rect.right)) > slack) {
+            return false
+        }
+        gap.setStart(last.node, last.to)
+        gap.setEnd(node, 0)
+        return gap.toString() === ''
+    }
 
     /** Adds one word for a range of a text node that is known to sit on a single line. */
     const add = (node, from, to, text, rect) => {
+        const space = /^\s*$/.test(text)
         // The whitespace a line wraps on sits at the end of that line, and the browser gives it
         // the whole rest of the line's width. Highlighted, that draws a band down the right
         // margin beside every line of a selection. A space is never much wider than it is tall,
         // whatever the justification stretches it to, so that is what decides.
-        if (/^\s*$/.test(text) && rectWidth(rect) > 3 * rectHeight(rect)) return
+        if (space && rectWidth(rect) > 3 * rectHeight(rect)) return
         if (!onPage(rect, offset, size)) return
         const box = normalize(rect, offset, size)
         if (!box) return
         box.w = readable(text)
+        if (!space && continues(node, from, rect)) {
+            const word = last.box
+            word.w += box.w
+            word.l = Math.min(word.l, box.l)
+            word.t = Math.min(word.t, box.t)
+            word.r = Math.max(word.r, box.r)
+            word.b = Math.max(word.b, box.b)
+            last = { node, to, rect, box: word, space }
+            return
+        }
         words.push(box)
+        last = { node, to, rect, box, space }
     }
 
     /**
@@ -475,6 +512,7 @@ const collectWords = () => {
         }
     }
     range.detach && range.detach()
+    gap.detach && gap.detach()
     return { words }
 }
 

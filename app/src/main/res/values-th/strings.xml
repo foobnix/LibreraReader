@@ -623,10 +623,11 @@
    <string name="show_book_title">แสดงชื่อหนังสือในแถบสถานะ</string>
    <string name="delete_reading_progress">ลบความคืบหน้าการอ่าน</string>
    <string name="ignore_folder_scan_if_nomedia_file_exists">ละเว้นโฟลเดอร์ที่มีไฟล์. สื่อ</string>
-   <string name="speak_into_file_wav">บันทึกหนังสือเป็นเสียง (MP3)</string>
+   <string name="speak_into_file_wav">บันทึกหนังสือเป็นเสียง (%1$s)</string>
    <string name="record_whole_book">ทั้งเล่ม</string>
    <string name="record_from_this_page">ตั้งแต่หน้านี้</string>
-   <string name="record_pages_hint">แต่ละหน้าจะบันทึกเป็นไฟล์ MP3 แยกกัน</string>
+   <string name="record_pages_hint">แต่ละหน้าจะบันทึกเป็นไฟล์ %1$s แยกกัน</string>
+   <string name="record_file_format">รูปแบบไฟล์</string>
    <string name="record_files_count">ไฟล์บันทึกในโฟลเดอร์นี้: %1$d</string>
    <string name="record_delete_confirm">ลบไฟล์บันทึกทั้งหมดของหนังสือเล่มนี้หรือไม่? จะกู้คืนไม่ได้</string>
    <string name="record_progress">หน้า %1$d จาก %2$d</string>

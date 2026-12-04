@@ -211,4 +211,29 @@ public class TTSRecorderTest {
             folder.delete();
         }
     }
+
+    @Test public void wavChosenJoinsPartsIntoOneWavWithItsSizesAndReplacesTheMp3() throws Exception {
+        final File folder = Files.createTempDirectory("tts-record").toFile();
+        final File mp3 = new File(folder, "page-0001" + TTSEngine.MP3);
+        final File wav = new File(folder, "page-0001" + TTSEngine.WAV);
+        TempHolder.isRecordTTS = true;
+        try (MockedStatic<LOG> log = mockStatic(LOG.class)) {
+            Files.write(mp3.toPath(), new byte[]{1, 2, 3}); // an earlier recording of the page
+            assertTrue(TTSRecorder.recordPage(engine('\0'), threePartPage(), folder, "page-0001", wav));
+            assertEquals("ABC", parts(wav));
+            final byte[] all = Files.readAllBytes(wav.toPath());
+            final java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(all).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            assertEquals(all.length - 8, b.getInt(4));
+            assertEquals(300, b.getInt(40));
+            assertEquals(44 + 300, all.length);
+            assertFalse("the MP3 of the page is not this recording", mp3.exists());
+            assertEquals(java.util.Arrays.toString(folder.list()), 1, folder.list().length);
+        } finally {
+            TempHolder.isRecordTTS = false;
+            for (File f : folder.listFiles()) {
+                f.delete();
+            }
+            folder.delete();
+        }
+    }
 }

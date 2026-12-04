@@ -623,10 +623,11 @@
    <string name="show_book_title">Hiển thị tên sách trong thanh trạng thái</string>
    <string name="delete_reading_progress">Xóa tiến trình đọc</string>
    <string name="ignore_folder_scan_if_nomedia_file_exists">Bỏ qua các thư mục với tập tin .nomedia</string>
-   <string name="speak_into_file_wav">Ghi âm sách bằng giọng đọc (MP3)</string>
+   <string name="speak_into_file_wav">Ghi âm sách bằng giọng đọc (%1$s)</string>
    <string name="record_whole_book">Cả cuốn sách</string>
    <string name="record_from_this_page">Từ trang này</string>
-   <string name="record_pages_hint">Mỗi trang được lưu thành một tệp MP3 riêng.</string>
+   <string name="record_pages_hint">Mỗi trang được lưu thành một tệp %1$s riêng.</string>
+   <string name="record_file_format">Định dạng tệp</string>
    <string name="record_files_count">Bản ghi trong thư mục này: %1$d</string>
    <string name="record_delete_confirm">Xóa tất cả bản ghi của cuốn sách này? Không thể khôi phục.</string>
    <string name="record_progress">Trang %1$d / %2$d</string>

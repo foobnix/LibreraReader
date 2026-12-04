@@ -39,7 +39,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Records the pages of a book, read by the voice, into an MP3 file per page.
+ * Records the pages of a book, read by the voice, into an MP3 file per page, or a WAV file when
+ * that is the format chosen ({@link AppState#ttsRecordWav}).
  *
  * The pages come from where TTS reading takes them, never from the reader's own pages on the
  * main thread: the WebView book (foliate) answers on the main thread and makes its callers wait,
@@ -73,6 +74,11 @@ public final class TTSRecorder {
         void onFailed(String message);
     }
 
+    /** The format the recordings are made in, as the window and the button name it: MP3 or WAV. */
+    public static String formatName() {
+        return AppState.get().ttsRecordWav ? "WAV" : "MP3";
+    }
+
     /** The folder a book's recordings go to. */
     public static File folder(String bookName) {
         return new File(BookCSS.get().ttsSpeakPath, "TTS_" + bookName);
@@ -96,6 +102,7 @@ public final class TTSRecorder {
         final String stoppedSaved = controller.getString(R.string.record_stopped);
         final int width = AppSP.get().lastBookWidth > 0 ? AppSP.get().lastBookWidth : controller.getBookWidth();
         final int height = AppSP.get().lastBookHeight > 0 ? AppSP.get().lastBookHeight : controller.getBookHeight();
+        final String extension = AppState.get().ttsRecordWav ? TTSEngine.WAV : TTSEngine.MP3;
         // reading aloud and recording share the one engine and its listener
         TTSEngine.get().stop();
 
@@ -140,7 +147,7 @@ public final class TTSRecorder {
                     }
                     final String name = "page-" + df.format(page + 1);
                     try {
-                        if (recordPage(tts, text, folder, name, new File(folder, name + TTSEngine.MP3))) {
+                        if (recordPage(tts, text, folder, name, new File(folder, name + extension))) {
                             saved++;
                         }
                     } catch (PartFailed e) {
@@ -213,9 +220,11 @@ public final class TTSRecorder {
     }
 
     /**
-     * Speaks a page part by part into WAV files, then joins them into the page's file. The page's
-     * file is replaced only when every part was spoken: false when stopped, {@link PartFailed} when
-     * the engine failed a part; either way an earlier recording of the page stays as it was.
+     * Speaks a page part by part into WAV files, then joins them into the page's file, out: an MP3
+     * file, or a WAV file when out is named so. The page's file is replaced only when every part was
+     * spoken: false when stopped, {@link PartFailed} when the engine failed a part; either way an
+     * earlier recording of the page stays as it was. A page has one recording: the page's file in
+     * the other format, from an earlier recording, goes once this one is saved.
      */
     static boolean recordPage(TextToSpeech tts, String text, File folder, String name, File out)
             throws Exception {
@@ -242,17 +251,23 @@ public final class TTSRecorder {
             if (wavs.isEmpty() || !TempHolder.isRecordTTS) {
                 return false;
             }
-            final File done = toMp3(wavs, tmp) ? out : new File(out.getPath().replace(TTSEngine.MP3, TTSEngine.WAV));
+            final File wavOut = sibling(out, TTSEngine.WAV);
+            final File mp3Out = sibling(out, TTSEngine.MP3);
+            final File done;
+            if (out.equals(wavOut)) {
+                toWav(wavs, tmp);
+                done = wavOut;
+            } else {
+                done = toMp3(wavs, tmp) ? mp3Out : wavOut;
+            }
             if (!tmp.renameTo(done)) {
                 done.delete();
                 if (!tmp.renameTo(done)) {
                     throw new IOException("cannot rename to " + done.getName());
                 }
             }
-            if (done != out) {
-                // the other format of the page, from an earlier engine, is not this recording
-                out.delete();
-            }
+            // the other format of the page, from an earlier recording, is not this recording
+            (done.equals(wavOut) ? mp3Out : wavOut).delete();
             LOG.d(TAG, "page", done.getName(), done.length());
             return true;
         } finally {
@@ -261,6 +276,13 @@ public final class TTSRecorder {
                 wav.delete();
             }
         }
+    }
+
+    /** The page's file with the given extension in place of its own. */
+    private static File sibling(File file, String extension) {
+        final String name = file.getName();
+        final int dot = name.lastIndexOf('.');
+        return new File(file.getParentFile(), (dot > 0 ? name.substring(0, dot) : name) + extension);
     }
 
     /** One part into a WAV file; false when the engine fails, refuses, times out or is stopped. */
@@ -338,6 +360,8 @@ public final class TTSRecorder {
 
     /** Where the samples of a WAV file are and what they are. */
     static final class WavInfo {
+        /** 1 is PCM, 3 floating point. */
+        int format = 1;
         int channels = 1;
         int sampleRate = 22050;
         int bits = 16;
@@ -364,7 +388,7 @@ public final class TTSRecorder {
                     final byte[] fmt = new byte[16];
                     in.readFully(fmt);
                     final ByteBuffer b = ByteBuffer.wrap(fmt).order(ByteOrder.LITTLE_ENDIAN);
-                    b.getShort(); // format
+                    info.format = b.getShort();
                     info.channels = b.getShort();
                     info.sampleRate = b.getInt();
                     b.getInt();
@@ -388,8 +412,8 @@ public final class TTSRecorder {
     /** Joins the parts into out: MP3, true; or WAV, false, when the samples are not 16-bit. */
     private static boolean toMp3(List<File> wavs, File out) throws IOException {
         final WavInfo first = readWav(wavs.get(0));
-        if (first.bits != 16) {
-            // the encoder takes 16-bit samples only
+        if (first.bits != 16 || first.format != 1) {
+            // the encoder takes 16-bit PCM samples only
             toWav(wavs, out);
             return false;
         }
@@ -432,11 +456,13 @@ public final class TTSRecorder {
         return true;
     }
 
-    private static void toWav(List<File> wavs, File out) throws IOException {
+    /** Joins the parts into one WAV file, with the sizes in its header those of the samples in it. */
+    static void toWav(List<File> wavs, File out) throws IOException {
         final WavInfo first = readWav(wavs.get(0));
+        final int block = Math.max(1, first.channels * first.bits / 8);
         long total = 0;
         for (File file : wavs) {
-            total += readWav(file).dataLength;
+            total += wholeSamples(readWav(file), block);
         }
         try (OutputStream os = new BufferedOutputStream(new FileOutputStream(out))) {
             os.write(wavHeader(first, total));
@@ -445,7 +471,8 @@ public final class TTSRecorder {
                 final WavInfo wav = readWav(file);
                 try (InputStream in = new BufferedInputStream(new FileInputStream(file))) {
                     skip(in, wav.dataStart);
-                    long left = wav.dataLength;
+                    // a part cut short mid-sample would shift the samples of the parts after it
+                    long left = wholeSamples(wav, block);
                     int n;
                     while (left > 0 && (n = in.read(buffer, 0, (int) Math.min(buffer.length, left))) > 0) {
                         os.write(buffer, 0, n);
@@ -453,17 +480,24 @@ public final class TTSRecorder {
                     }
                 }
             }
+            if ((total & 1) == 1) {
+                os.write(0); // a chunk ends on an even byte
+            }
         }
+    }
+
+    private static long wholeSamples(WavInfo wav, int block) {
+        return wav.dataLength - wav.dataLength % block;
     }
 
     static byte[] wavHeader(WavInfo info, long dataLength) {
         final ByteBuffer b = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN);
         final int blockAlign = info.channels * info.bits / 8;
         b.put(new byte[]{'R', 'I', 'F', 'F'});
-        b.putInt((int) (36 + dataLength));
+        b.putInt((int) (36 + dataLength + (dataLength & 1)));
         b.put(new byte[]{'W', 'A', 'V', 'E', 'f', 'm', 't', ' '});
         b.putInt(16);
-        b.putShort((short) 1);
+        b.putShort((short) info.format);
         b.putShort((short) info.channels);
         b.putInt(info.sampleRate);
         b.putInt(info.sampleRate * blockAlign);

@@ -623,10 +623,11 @@
    <string name="show_book_title">Näytä kirjan nimi tilarivillä</string>
    <string name="delete_reading_progress">Nollaa edistyminen</string>
    <string name="ignore_folder_scan_if_nomedia_file_exists">Ohita .nomedia-tiedostoja sisältävät kansiot</string>
-   <string name="speak_into_file_wav">Tallenna kirja puheena (MP3)</string>
+   <string name="speak_into_file_wav">Tallenna kirja puheena (%1$s)</string>
    <string name="record_whole_book">Koko kirja</string>
    <string name="record_from_this_page">Tästä sivusta</string>
-   <string name="record_pages_hint">Jokainen sivu tallennetaan omaksi MP3-tiedostokseen.</string>
+   <string name="record_pages_hint">Jokainen sivu tallennetaan omaksi %1$s-tiedostokseen.</string>
+   <string name="record_file_format">Tiedostomuoto</string>
    <string name="record_files_count">Tallenteita tässä kansiossa: %1$d</string>
    <string name="record_delete_confirm">Poistetaanko kaikki tämän kirjan tallenteet? Niitä ei voi palauttaa.</string>
    <string name="record_progress">Sivu %1$d / %2$d</string>

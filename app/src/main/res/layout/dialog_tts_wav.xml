@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Recording the book read aloud into MP3 files: which pages, where the files go, and the
-     progress. One button starts the recording and, while it runs, stops it. See TTSRecordDialog. -->
+<!-- Recording the book read aloud into MP3 or WAV files: which pages, in which format, where the
+     files go, and the progress. One button starts the recording and, while it runs, stops it. See TTSRecordDialog. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:focusableInTouchMode="false">
@@ -78,13 +79,47 @@
                 android:text="@string/record_from_this_page" />
         </LinearLayout>
 
+        <!-- The words name the format chosen below -->
         <TextView
+            android:id="@+id/pagesHint"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dip"
-            android:text="@string/record_pages_hint"
             android:textColor="?android:attr/textColorSecondary"
             android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dip"
+            android:text="@string/record_file_format"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textSize="14sp" />
+
+        <!-- MP3 is small; WAV is the voice as the engine made it, unencoded -->
+        <RadioGroup
+            android:id="@+id/format"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/formatMp3"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="40dip"
+                android:text="MP3"
+                tools:ignore="HardcodedText" />
+
+            <RadioButton
+                android:id="@+id/formatWav"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="24dip"
+                android:minHeight="40dip"
+                android:text="WAV"
+                tools:ignore="HardcodedText" />
+        </RadioGroup>
 
         <TextView
             android:layout_width="wrap_content"

@@ -1357,7 +1357,9 @@ public class DragingDialogs {
                 }));
                 TxtUtils.underlineTextView(ttsPlayStream);
 
-                ttsSkeakToFile.setOnClickListener(v -> TTSRecordDialog.show(controller));
+                ttsSkeakToFile.setText(TTSRecordDialog.title(activity));
+                ttsSkeakToFile.setOnClickListener(v -> TTSRecordDialog.show(controller,
+                        () -> TxtUtils.underline(ttsSkeakToFile, TTSRecordDialog.title(activity))));
 
                 TxtUtils.underlineTextView(timerStart);
                 TxtUtils.underlineTextView(timerTime);

@@ -623,10 +623,11 @@
    <string name="show_book_title">Zobrazit název knihy ve stavovém řádku</string>
    <string name="delete_reading_progress">Smazat průběh čtení</string>
    <string name="ignore_folder_scan_if_nomedia_file_exists">Ignorovat složky se soubory .nomedia</string>
-   <string name="speak_into_file_wav">Nahrát knihu hlasem (MP3)</string>
+   <string name="speak_into_file_wav">Nahrát knihu hlasem (%1$s)</string>
    <string name="record_whole_book">Celá kniha</string>
    <string name="record_from_this_page">Od této stránky</string>
-   <string name="record_pages_hint">Každá stránka se uloží do samostatného souboru MP3.</string>
+   <string name="record_pages_hint">Každá stránka se uloží do samostatného souboru %1$s.</string>
+   <string name="record_file_format">Formát souboru</string>
    <string name="record_files_count">Nahrávek v této složce: %1$d</string>
    <string name="record_delete_confirm">Smazat všechny nahrávky této knihy? Nelze je obnovit.</string>
    <string name="record_progress">Stránka %1$d z %2$d</string>
