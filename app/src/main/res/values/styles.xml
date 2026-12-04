@@ -339,4 +339,11 @@
         <item name="android:windowDisablePreview">true</item>
     </style>
 
+    <!-- Android's content capture (API 30+, where the system service takes the app) describes
+         every row a list attaches, on the UI thread: scrolling and opening the lists stalled
+         (PR 1702). Leaves out the list and its rows; accessibility and autofill are separate. -->
+    <style name="ListNoContentCapture">
+        <item name="android:importantForContentCapture">noExcludeDescendants</item>
+    </style>
+
 </resources>

@@ -114,8 +114,10 @@
                 </LinearLayout>
 
 
+                <!-- Capturing this settings tree blocks the first frames of the slide. -->
                 <FrameLayout
                     android:id="@+id/left_drawer"
+                    android:importantForContentCapture="noExcludeDescendants"
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:layout_gravity="start"
