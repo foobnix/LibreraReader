@@ -10,7 +10,7 @@ import com.foobnix.model.AppBookmark;
 import com.foobnix.model.AppData;
 import com.foobnix.model.AppProfile;
 import com.foobnix.model.SimpleMeta;
-import com.foobnix.model.TagData;
+import com.foobnix.model.Tags2;
 import com.foobnix.sys.ImageExtractor;
 
 import net.lingala.zip4j.ZipFile;
@@ -46,6 +46,16 @@ public class ExportConverter {
         }
     }
 
+    private static JSONArray optArray(LinkedJSONObject obj, String key) {
+        final JSONArray array = obj.optJSONArray(key);
+        return array != null ? array : new JSONArray();
+    }
+
+    private static LinkedJSONObject optObject(LinkedJSONObject obj, String key) {
+        final LinkedJSONObject value = obj.optJSONObject(key);
+        return value != null ? value : new LinkedJSONObject();
+    }
+
     public static void covertJSONtoNew(Context c, File file) throws Exception {
         LOG.d("covertJSONtoNew", file);
 
@@ -54,36 +64,38 @@ public class ExportConverter {
         LinkedJSONObject obj = new LinkedJSONObject(st);
 
 
-        IO.writeString(AppProfile.syncState, obj.getJSONObject("pdf").toString());
-        IO.writeString(AppProfile.syncCSS, obj.getJSONObject("BookCSS").toString());
+        // A part the backup does not have is passed over: it stopped the whole import, and
+        // everything after it - tags, reading positions, bookmarks - was lost
+        final LinkedJSONObject pdf = obj.optJSONObject("pdf");
+        if (pdf != null) {
+            IO.writeString(AppProfile.syncState, pdf.toString());
+        }
+        final LinkedJSONObject css = obj.optJSONObject("BookCSS");
+        if (css != null) {
+            IO.writeString(AppProfile.syncCSS, css.toString());
+        }
 
-        JSONArray recent = obj.getJSONArray("Recent");
+        JSONArray recent = optArray(obj, "Recent");
         long t = System.currentTimeMillis();
         for (int i = 0; i < recent.length(); i++) {
             AppData.get().addRecent(new SimpleMeta(recent.getString(i), t - i));
         }
 
-        JSONArray favorites = obj.getJSONArray("StarsBook");
+        JSONArray favorites = optArray(obj, "StarsBook");
         for (int i = 0; i < favorites.length(); i++) {
             AppData.get().addFavorite(new SimpleMeta(favorites.getString(i), i));
         }
 
-        JSONArray folders = obj.getJSONArray("StarsFolder");
+        JSONArray folders = optArray(obj, "StarsFolder");
         for (int i = 0; i < folders.length(); i++) {
             AppData.get().addFavorite(new SimpleMeta(folders.getString(i), i));
         }
 
-        JSONArray tags = obj.getJSONArray("TAGS");
-        for (int i = 0; i < tags.length(); i++) {
-            LinkedJSONObject it = tags.getJSONObject(i);
-            String path = it.getString("path");
-            String tag = it.getString("tag");
-            //TagData.saveTags(path, tag);
-        }
+        // Into the tag store, and the library shows them at once (issue 1707)
+        Tags2.importLegacyTags(obj.optJSONArray("TAGS"));
+        Tags2.updateTagsDB();
 
-        TagData.restoreTags();
-
-        LinkedJSONObject books = obj.getJSONObject("BOOKS");
+        LinkedJSONObject books = optObject(obj, "BOOKS");
         Iterator<String> keys = books.keys();
         Map<String, Integer> cache = new HashMap<>();
 
@@ -133,7 +145,7 @@ public class ExportConverter {
         }
         IO.writeObj(AppProfile.syncProgress, resObj);
 
-        LinkedJSONObject bookmarks = obj.getJSONObject("ViewerPreferences");
+        LinkedJSONObject bookmarks = optObject(obj, "ViewerPreferences");
         Iterator<String> bKeys = bookmarks.keys();
 
         LinkedJSONObject resObj2 = IO.readJsonObject(AppProfile.syncBookmarks);

@@ -134,6 +134,51 @@ public class Tags2 {
         LOG.d("Tags2", "addTags", file, tags);
     }
 
+    /**
+     * Adds the tags of a legacy JSON backup - "TAGS": [{"path": ..., "tag": "a,b,"}], the
+     * library's tag column as it was - to the tag store, keeping every tag and book already
+     * there (issue 1707: they were read and thrown away).
+     */
+    public static void importLegacyTags(JSONArray legacy) {
+        if (legacy == null || legacy.length() == 0) {
+            return;
+        }
+        // An app-Tags.json not migrated yet never would be once app-Tags2.json exists
+        migration();
+        LinkedJSONObject obj = IO.readJsonObject(AppProfile.syncTags2);
+        int added = 0;
+        for (int i = 0; i < legacy.length(); i++) {
+            LinkedJSONObject it = legacy.optJSONObject(i);
+            if (it == null) {
+                continue;
+            }
+            String path = it.optString("path", "");
+            String tagsLine = it.optString("tag", "");
+            if (path.isEmpty() || tagsLine.isEmpty()) {
+                continue;
+            }
+            for (String tag : tagsLine.split(",")) {
+                tag = tag.trim();
+                if (tag.isEmpty()) {
+                    continue;
+                }
+                JSONArray array = obj.optJSONArray(tag);
+                if (array == null) {
+                    array = new JSONArray();
+                    obj.put(tag, array);
+                }
+                if (getIndex(array, path) < 0) {
+                    array.put(path);
+                    added++;
+                }
+            }
+        }
+        if (added > 0) {
+            IO.writeObjSync(AppProfile.syncTags2, obj);
+        }
+        LOG.d("Tags2", "importLegacyTags", legacy.length(), "added", added);
+    }
+
     public static int getIndex(JSONArray array, String value) {
         try {
             if (array == null || value == null) {
