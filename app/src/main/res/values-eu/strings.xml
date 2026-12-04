@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">Ezarpen berria aplikatu behar duzu</string>
    <string name="block_page_movement_horizontally">Blokeatua: Orria korritzea desgaituta dago</string>
    <string name="there_are_no_email_applications_installed_">Ez dago posta-aplikaziorik instalatuta.</string>
+   <string name="saf_book_open_failed">Ezin izan da «%1$s» ireki. Saiatu fitxategia zure biltegiratze-zerbitzutik irekitzen.</string>
    <string name="file_not_found">Fitxategia ez da aurkitu</string>
    <string name="you_need_grant_permission5">Aplikazioak zure baimena behar du zure liburu guztiak aurkitu eta bistaratzeko.</string>
    <string name="allow">Baimendu</string>

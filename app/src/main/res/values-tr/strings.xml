@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">Yeni ayarları uygulamalısınız</string>
    <string name="block_page_movement_horizontally">Kilitli: sayfa kaydırma kapalı</string>
    <string name="there_are_no_email_applications_installed_">E-posta uygulaması yüklü değil.</string>
+   <string name="saf_book_open_failed">“%1$s” açılamadı. Dosyayı kullandığınız depolama hizmeti üzerinden açmayı deneyin.</string>
    <string name="file_not_found">Dosya bulunamadı</string>
    <string name="you_need_grant_permission5">Uygulamanın tüm kitaplarınızı bulup görüntüleyebilmesi için izninize ihtiyacı var.</string>
    <string name="allow">İzin ver</string>

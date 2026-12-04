@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">Trebuie să aplicați noile setări</string>
    <string name="block_page_movement_horizontally">Blocați mișcarea paginii pe orizontală</string>
    <string name="there_are_no_email_applications_installed_">Aplicație email neinstalată.</string>
+   <string name="saf_book_open_failed">Nu s-a putut deschide „%1$s”. Încearcă să deschizi fișierul direct din serviciul de stocare pe care îl folosești.</string>
    <string name="file_not_found">Fișierul nu a fost găsit</string>
    <string name="you_need_grant_permission5">Aplicația are nevoie de permisiunea ta pentru a găsi și afișa toate cărțile tale.</string>
    <string name="allow">Permite</string>

@@ -248,6 +248,7 @@
    <string name="you_neet_to_apply_the_new_settings">Aplica os novos axustes</string>
    <string name="block_page_movement_horizontally">Bloqueado: o desprazamento horizontal está desactivado</string>
    <string name="there_are_no_email_applications_installed_">Non hai ningún cliente de correo instalado</string>
+   <string name="saf_book_open_failed">Non se puido abrir «%1$s». Proba a abrir o ficheiro desde o teu servizo de almacenamento.</string>
    <string name="file_not_found">Ficheiro non atopado</string>
    <string name="you_need_grant_permission5">A aplicación precisa o teu permiso para atopar e amosar todos os teus libros.</string>
    <string name="allow">Permitir</string>

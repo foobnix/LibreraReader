@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">עליך להחיל את ההגדרות החדשות</string>
    <string name="block_page_movement_horizontally">חסום את תנועת הדף בצורה אופקית</string>
    <string name="there_are_no_email_applications_installed_">יישום דואר אלקטרוני אינו מותקן.</string>
+   <string name="saf_book_open_failed">לא ניתן לפתוח את ״%1$s״. כדאי לנסות לפתוח את הקובץ דרך שירות האחסון שלך.</string>
    <string name="file_not_found">הקובץ לא נמצא</string>
    <string name="you_need_grant_permission5">האפליקציה זקוקה לאישורך כדי למצוא ולהציג את כל הספרים שלך.</string>
    <string name="allow">אישור</string>

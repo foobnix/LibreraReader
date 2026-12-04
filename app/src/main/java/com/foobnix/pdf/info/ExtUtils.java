@@ -335,10 +335,10 @@ public class ExtUtils {
             // are in it, what you marked - under the path it opened. So a storage book is read
             // from a copy of its own that keeps the same path every time, rather than from a
             // scratch file that the next book opened would throw away.
-            file = CacheZipUtils.getSafBookCopy(a, safPath,
-                    safPath.equals(meta.getPath()) ? safCacheName(meta) : file.getName());
+            String name = safPath.equals(meta.getPath()) ? safCacheName(meta) : file.getName();
+            file = CacheZipUtils.getSafBookCopy(a, safPath, name);
             if (file == null) {
-                Toast.makeText(a, R.string.incorrect_value, Toast.LENGTH_SHORT).show();
+                showSafOpenFailure(a, TxtUtils.isNotEmpty(meta.getPathTxt()) ? meta.getPathTxt() : name);
                 return;
             }
         }
@@ -361,6 +361,12 @@ public class ExtUtils {
                 ExtUtils.showDocumentWithoutDialog2(a, file);
             }
         }
+    }
+
+    private static void showSafOpenFailure(Activity activity, String name) {
+        String label = TxtUtils.isEmpty(name) ? activity.getString(R.string.book) : name;
+        activity.runOnUiThread(() -> Toast.makeText(activity,
+                activity.getString(R.string.saf_book_open_failed, label), Toast.LENGTH_LONG).show());
     }
 
     // The names a folder listing shows, matched the way SearchCore matches files on the device.

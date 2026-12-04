@@ -248,6 +248,7 @@
    <string name="you_neet_to_apply_the_new_settings">Please apply your new settings</string>
    <string name="block_page_movement_horizontally">Locked: page-dragging is disabled</string>
    <string name="there_are_no_email_applications_installed_">No email client is installed</string>
+   <string name="saf_book_open_failed">Couldn’t open “%1$s”. Try opening the file from your storage provider.</string>
    <string name="file_not_found">File not found</string>
    <string name="you_need_grant_permission5">The app needs your permission to find and display all your books.</string>
    <string name="allow">Allow</string>

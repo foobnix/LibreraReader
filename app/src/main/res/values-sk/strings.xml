@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">Použite nové nastavenia</string>
    <string name="block_page_movement_horizontally">Zamknuté: posúvanie strán je zakázané</string>
    <string name="there_are_no_email_applications_installed_">E-mailový klient nie je nainštalovaný</string>
+   <string name="saf_book_open_failed">Súbor „%1$s“ sa nepodarilo otvoriť. Skúste ho otvoriť priamo v službe, kde ho máte uložený.</string>
    <string name="file_not_found">Súbor sa nenašiel</string>
    <string name="you_need_grant_permission5">Aplikácia potrebuje vaše povolenie na vyhľadanie a zobrazenie všetkých vašich kníh.</string>
    <string name="allow">Povoliť</string>

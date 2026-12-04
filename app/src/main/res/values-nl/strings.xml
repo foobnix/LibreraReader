@@ -246,6 +246,7 @@
    <string name="you_neet_to_apply_the_new_settings">Pas nieuwe instellingen alstublieft toe</string>
    <string name="block_page_movement_horizontally">Blokkeer horizontale paginabeweging</string>
    <string name="there_are_no_email_applications_installed_">E-mail applicatie niet geïnstalleerd.</string>
+   <string name="saf_book_open_failed">‘%1$s’ kan niet worden geopend. Probeer het bestand rechtstreeks via je opslagdienst te openen.</string>
    <string name="file_not_found">Bestand niet gevonden</string>
    <string name="you_need_grant_permission5">De app heeft uw toestemming nodig om al uw boeken te vinden en weer te geven.</string>
    <string name="allow">Toestaan</string>
