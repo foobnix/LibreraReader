@@ -3,6 +3,7 @@ package com.foobnix.ui2;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.net.Uri;
 
 import com.foobnix.LibreraBuildConfig;
 import com.foobnix.android.utils.LOG;
@@ -493,7 +494,21 @@ public class AppDB {
     }
 
     public void save(FileMeta meta) {
-        fileMetaDao.save(meta);
+        if (ExtUtils.providerDocument(meta.getPath()) == null) {
+            fileMetaDao.save(meta);
+            return;
+        }
+        daoSession.runInTx(() -> {
+            FileMeta stored = load(meta.getPath());
+            if (stored != null && !stored.getPath().equals(meta.getPath())) {
+                // A scan moved this row while the caller held the old one. Keep the metadata
+                // from the live grant and carry over any user state saved through the old grant.
+                mergeProviderState(stored, meta, progressTime(stored));
+                fileMetaDao.update(stored);
+            } else {
+                fileMetaDao.save(meta);
+            }
+        });
     }
 
     public long getCount() {
@@ -538,7 +553,7 @@ public class AppDB {
 
     public void update(FileMeta load) {
         if (fileMetaDao != null) {
-            fileMetaDao.save(load);
+            save(load);
         }
 
     }
@@ -553,7 +568,71 @@ public class AppDB {
         if (fileMetaDao == null) {
             return null;
         }
-        return fileMetaDao.load(path);
+        FileMeta row = fileMetaDao.load(path);
+        if (row != null) return row;
+        Uri document = ExtUtils.providerDocument(path);
+        if (document == null) return null;
+
+        // A recent or favorite may still name the book through a different tree. The primary
+        // key remains the URI the provider actually listed, so it can still be used for I/O.
+        String prefix = "content://" + document.getEncodedAuthority() + "/";
+        String suffix = document.getEncodedPath().replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        try (Cursor c = fileMetaDao.getDatabase().rawQuery(
+                "SELECT PATH FROM FILE_META WHERE PATH GLOB ? AND PATH LIKE ? ESCAPE '!'",
+                new String[]{prefix.replace("[", "[[]").replace("*", "[*]").replace("?", "[?]") + "*", "%" + suffix})) {
+            while (c.moveToNext()) {
+                String candidate = c.getString(0);
+                if (document.equals(ExtUtils.providerDocument(candidate))) return fileMetaDao.load(candidate);
+            }
+        }
+        return null;
+    }
+
+    /** Keep user edits when a scan reaches an existing book through a different folder grant. */
+    public void mergeProviderPaths(List<String> previous, String listedPath) {
+        daoSession.runInTx(() -> {
+            FileMeta kept = fileMetaDao.load(listedPath);
+            Long progressTime = kept == null ? null : progressTime(kept);
+            for (String path : previous) {
+                if (path.equals(listedPath)) continue;
+                FileMeta old = fileMetaDao.load(path);
+                if (old == null) continue;
+                if (kept == null) {
+                    // Move the complete row, including metadata fields unknown to this scan.
+                    fileMetaDao.getDatabase().execSQL("UPDATE FILE_META SET PATH=? WHERE PATH=?",
+                            new Object[]{listedPath, path});
+                    fileMetaDao.detach(old);
+                    kept = fileMetaDao.load(listedPath);
+                    progressTime = progressTime(kept);
+                } else {
+                    progressTime = mergeProviderState(kept, old, progressTime);
+                    fileMetaDao.update(kept);
+                    fileMetaDao.deleteByKey(path);
+                }
+            }
+        });
+    }
+
+    private static Long progressTime(FileMeta row) {
+        return row.getIsRecentProgress() == null ? null : row.getIsRecentTime();
+    }
+
+    private static Long mergeProviderState(FileMeta kept, FileMeta old, Long progressTime) {
+        if (Boolean.TRUE.equals(old.getIsStar())) kept.setIsStar(true);
+        if (newer(old.getIsStarTime(), kept.getIsStarTime())) kept.setIsStarTime(old.getIsStarTime());
+        if (Boolean.TRUE.equals(old.getIsRecent())) kept.setIsRecent(true);
+        if (old.getIsRecentProgress() != null &&
+                (kept.getIsRecentProgress() == null || newer(old.getIsRecentTime(), progressTime))) {
+            kept.setIsRecentProgress(old.getIsRecentProgress());
+            progressTime = old.getIsRecentTime();
+        }
+        if (newer(old.getIsRecentTime(), kept.getIsRecentTime())) kept.setIsRecentTime(old.getIsRecentTime());
+        kept.setTag(StringDB.merge(kept.getTag(), old.getTag()));
+        return progressTime;
+    }
+
+    private static boolean newer(Long time, Long other) {
+        return time != null && (other == null || time > other);
     }
 
     public FileMeta getOrCreate(String path) {
@@ -565,12 +644,20 @@ public class AppDB {
         FileMeta load = null;
         try {
             load = fileMetaDao.load(path);
-
-
             if (load == null) {
-                load = new FileMeta(path);
-                fileMetaDao.insert(load);
-
+                if (ExtUtils.providerDocument(path) == null) {
+                    load = new FileMeta(path);
+                    fileMetaDao.insert(load);
+                } else {
+                    // Two opens through different grants must agree on which row was created.
+                    load = daoSession.callInTx(() -> {
+                        FileMeta existing = load(path);
+                        if (existing != null) return existing;
+                        FileMeta book = new FileMeta(path);
+                        fileMetaDao.insert(book);
+                        return book;
+                    });
+                }
             }
         } catch (Exception e) {
             LOG.e(e);

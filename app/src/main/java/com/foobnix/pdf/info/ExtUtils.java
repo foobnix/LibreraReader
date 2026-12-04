@@ -400,6 +400,17 @@ public class ExtUtils {
         return path.startsWith("content:/");
     }
 
+    /** The same provider document can be listed through more than one folder grant. */
+    public static Uri providerDocument(String path) {
+        if (!isExteralSD(path)) return null;
+        Uri uri = Uri.parse(path);
+        try {
+            return DocumentsContract.buildDocumentUri(uri.getAuthority(), DocumentsContract.getDocumentId(uri));
+        } catch (IllegalArgumentException notDocument) {
+            return null;
+        }
+    }
+
     @TargetApi(Build.VERSION_CODES.LOLLIPOP) public static String getExtSDDisplayName(Context c, String path) {
         String id;
         Uri uri = Uri.parse(path);

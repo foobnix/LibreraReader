@@ -4,6 +4,7 @@ import static com.foobnix.pdf.info.AppsConfig.SEARCH_FRAGMENT_WORKER_NAME;
 import static com.foobnix.pdf.info.AppsConfig.WORKER_POLICY;
 
 import android.content.Context;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -58,6 +59,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.ListIterator;
@@ -323,6 +325,7 @@ public class SearchAllBooksWorker extends MessageWorker {
                 for (FileMeta m : AppDB.get().getAll()) {
                     gone.add(m.getPath());
                 }
+                for (FileMeta found : itemsMeta) gone.remove(found.getPath());
                 removeUnlisted(gone, unlisted);
                 AppDB.get().deleteByPaths(gone);
                 LOG.d("SearchAllBooksWorker", "kept the books of", unlisted);
@@ -428,6 +431,8 @@ public class SearchAllBooksWorker extends MessageWorker {
         private static final long SAVE_EVERY_MS = 1000;
         /** Paths in the library, with the ones saved by this walk */
         private final Set<String> known;
+        private final Set<Uri> listedDocuments = new HashSet<>();
+        private final Map<Uri, List<String>> previousDocuments = new HashMap<>();
         private final List<SimpleMeta> excluded;
         /** Set while the folders are walked: books added after it, the favourites, are not saved here */
         volatile boolean walking;
@@ -437,18 +442,30 @@ public class SearchAllBooksWorker extends MessageWorker {
 
         ListedBooks(Set<String> known, List<SimpleMeta> excluded) {
             this.known = known;
+            for (String path : known) {
+                Uri document = ExtUtils.providerDocument(path);
+                if (document != null) previousDocuments.computeIfAbsent(document, k -> new ArrayList<>()).add(path);
+            }
             this.excluded = excluded;
         }
 
         @Override public boolean add(FileMeta meta) {
+            Uri document = ExtUtils.providerDocument(meta.getPath());
+            if (document != null) {
+                if (!listedDocuments.add(document)) return false;
+                List<String> previous = previousDocuments.remove(document);
+                if (previous != null && (previous.size() > 1 || !previous.contains(meta.getPath()))) {
+                    AppDB.get().mergeProviderPaths(previous, meta.getPath());
+                }
+            }
             final boolean added = super.add(meta);
             saveIfDue();
             return added;
         }
 
         @Override public boolean addAll(java.util.Collection<? extends FileMeta> metas) {
-            final boolean added = super.addAll(metas);
-            saveIfDue();
+            boolean added = false;
+            for (FileMeta meta : metas) added |= add(meta);
             return added;
         }
 

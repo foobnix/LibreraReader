@@ -6,9 +6,14 @@ import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** A private instrumentation fixture for partial and failed directory listings. */
@@ -47,6 +52,20 @@ public class LoadingFolderTestProvider extends ContentProvider {
                 .add(Document.COLUMN_MIME_TYPE, mimeType)
                 .add(Document.COLUMN_SIZE, 100L)
                 .add(Document.COLUMN_LAST_MODIFIED, 1000L);
+    }
+
+    @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+        // The fixture models a provider that can only be opened with a folder grant.
+        DocumentsContract.getTreeDocumentId(uri);
+        String id = DocumentsContract.getDocumentId(uri);
+        return openPipeHelper(uri, "application/octet-stream", null, id,
+                (pipe, ignored, type, options, text) -> {
+                    try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(pipe)) {
+                        out.write(text.getBytes(StandardCharsets.UTF_8));
+                    } catch (IOException closed) {
+                        // The metadata reader can close the pipe without consuming the whole file.
+                    }
+                });
     }
 
     @Override public String getType(Uri uri) { return null; }
