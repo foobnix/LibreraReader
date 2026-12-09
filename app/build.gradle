@@ -7,8 +7,8 @@ def taskName = getGradle().getStartParameter().getTaskRequests().toString()
 
 
 ext {
-    FDroidCodeNumber = 7831
-    FDroidVersionNumber = "10.2.32"
+    FDroidCodeNumber = 7839
+    FDroidVersionNumber = "10.2.34"
 }
 
 
@@ -298,6 +298,11 @@ android {
                     appSafeMode  : "false"
             ]
         }
+    }
+    // The Android TV launcher shows a 320x180 banner, not the square icon:
+    // res/drawable-xhdpi/tv_banner_<icon>.png, named after the flavour's own icon.
+    productFlavors.configureEach { flavor ->
+        flavor.manifestPlaceholders.appBanner = flavor.manifestPlaceholders.appIcon.replace("@mipmap/icon_", "@drawable/tv_banner_")
     }
 
     sourceSets {

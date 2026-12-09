@@ -1371,11 +1371,50 @@ public class MainTabs2 extends AdsFragmentActivity {
             if (!tabFragments.isEmpty() && tabFragments.get(pager.getCurrentItem()).isBackPressed()) {
                 return;
             }
+            if (focusCurrentTab()) {
+                return;
+            }
             RefiewForm.show(this, closeActivityRunnable);
         } else {
             closeActivityRunnable.run();
 
         }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        switch (event.getKeyCode()) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_TAB:
+                UIFragment.onArrowKey();
+                break;
+            default:
+                break;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    /**
+     * With a TV remote, Back from a tab's page goes to that tab in the tab bar first: a long
+     * list is a long way down to the bar otherwise. Back from there opens the menu as before.
+     */
+    private boolean focusCurrentTab() {
+        if (pager == null || indicator == null || pager.isInTouchMode()) {
+            return false;
+        }
+        View focused = getCurrentFocus();
+        boolean inPage = false;
+        for (View v = focused; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+            if (v == pager) {
+                inPage = true;
+                break;
+            }
+        }
+        View tab = indicator.getmTabStrip().getChildAt(pager.getCurrentItem());
+        return inPage && tab != null && tab.isShown() && tab.requestFocus();
     }
 
     @Override

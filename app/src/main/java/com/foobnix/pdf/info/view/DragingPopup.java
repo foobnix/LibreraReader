@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.SharedPreferences.Editor;
+import android.view.FocusFinder;
 import android.view.GestureDetector;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -419,8 +420,62 @@ public abstract class DragingPopup {
         });
         TintUtil.setTintBg(left);
         TintUtil.setTintBg(right);
+        focusInside();
         return this;
 
+    }
+
+    /**
+     * With a TV remote the dialog takes the focus as it opens, on its first control, and gives it
+     * back to the button that opened it when it closes; otherwise the remote went on moving behind
+     * it.
+     */
+    private void focusInside() {
+        if (anchor.isInTouchMode()) {
+            return;
+        }
+        View opener = anchor.getRootView().findFocus();
+        if (opener != null && !isInside(opener, anchor)) {
+            anchor.setTag(R.id.focusOpener, new java.lang.ref.WeakReference<>(opener));
+        }
+        anchor.post(() -> {
+            if (anchor.getVisibility() != View.VISIBLE || anchor.isInTouchMode()) {
+                return;
+            }
+            View focused = anchor.getRootView().findFocus();
+            if (focused != null && isInside(focused, anchor)) {
+                return;
+            }
+            View first = FocusFinder.getInstance().findNextFocus(popupContent, null, View.FOCUS_DOWN);
+            if (first == null || !first.requestFocus()) {
+                View close = popupView.findViewById(R.id.closePopup);
+                if (close != null) {
+                    close.requestFocus();
+                }
+            }
+        });
+    }
+
+    private void focusBack() {
+        Object ref = anchor.getTag(R.id.focusOpener);
+        anchor.setTag(R.id.focusOpener, null);
+        if (anchor.isInTouchMode() || !(ref instanceof java.lang.ref.WeakReference)) {
+            return;
+        }
+        Object opener = ((java.lang.ref.WeakReference<?>) ref).get();
+        if (opener instanceof View && ((View) opener).isShown()) {
+            ((View) opener).requestFocus();
+        }
+    }
+
+    private static boolean isInside(View view, View group) {
+        for (View v = view; v != null; ) {
+            if (v == group) {
+                return true;
+            }
+            v = v.getParent() instanceof View ? (View) v.getParent() : null;
+        }
+        return false;
     }
 
     public boolean isVisible() {
@@ -435,6 +490,7 @@ public abstract class DragingPopup {
         if (onCloseListener != null) {
             onCloseListener.run();
         }
+        focusBack();
         Keyboards.close(anchor);
         Keyboards.hideNavigation((Activity) anchor.getContext());
         AppProfile.save(anchor.getContext());

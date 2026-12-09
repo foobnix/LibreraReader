@@ -13,7 +13,7 @@
         android:elevation="2dip"
         android:visibility="gone"/>
 
-    <androidx.viewpager.widget.ViewPager
+    <com.foobnix.ui2.RemoteViewPager
         android:id="@+id/pager"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

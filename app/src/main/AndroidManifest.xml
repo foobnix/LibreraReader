@@ -18,6 +18,12 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Android TV: no touch screen there (every app needs faketouch unless it says otherwise,
+         and Play hides it from TVs), and the remote's D-pad drives the app. -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.faketouch" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+
 
 
     <queries>
@@ -35,6 +41,14 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Asked whether the system can grant all-files access at all: TVs cannot -->
+        <intent>
+            <action android:name="android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION" />
+            <data android:scheme="package" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION" />
+        </intent>
         <!-- The paid app, looked for by name to keep the ads out of this one while it is
              installed. Since Android 11 another app's package cannot be looked up unless it is
              named here, and the look-up came back empty on every such device. -->
@@ -44,6 +58,7 @@
     </queries>
 
     <application
+        android:banner="${appBanner}"
         android:hardwareAccelerated="true"
         android:name="com.foobnix.LibreraApp"
         android:icon="${appIcon}"
@@ -363,6 +378,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
 
             <intent-filter>

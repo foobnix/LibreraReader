@@ -2545,6 +2545,12 @@ public class DocumentWrapperUI {
         onCloseBook.setVisibility(View.VISIBLE);
         bookLoading = false;
         showTtsControls();
+        // Opened with a TV remote: the page alone, which has the focus
+        if (parentParent != null && !parentParent.isInTouchMode() && !AppState.get().isEnableAccessibility) {
+            AppState.get().isEditMode = false;
+            hideShow();
+            parentParent.requestFocus();
+        }
     }
 
     Runnable updateUIRunnable = new Runnable() {

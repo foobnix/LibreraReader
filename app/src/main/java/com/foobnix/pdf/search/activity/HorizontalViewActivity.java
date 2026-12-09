@@ -123,6 +123,7 @@ import com.foobnix.tts.TtsStatus;
 import com.foobnix.ui2.AdsFragmentActivity;
 import com.foobnix.ui2.AppDB;
 import com.foobnix.ui2.MainTabs2;
+import com.foobnix.ui2.ReaderRemote;
 import com.foobnix.ui2.MyContextWrapper;
 import com.foobnix.librerax.BookOpenGuard;
 import com.foobnix.librerax.LibreraX;
@@ -276,6 +277,7 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
     };
     private int currentScrollState;
     private volatile boolean isMyKey = false;
+    private ReaderRemote remote;
 
     @Override
     protected void onNewIntent(final Intent intent) {
@@ -418,6 +420,37 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
         anchorY = (ImageView) findViewById(R.id.anchorY);
 
         showRewardVideo = ViewBinder.initRewardButton(this, R.id.showRewardVideo);
+
+        remote = new ReaderRemote(this, parentParent, new View[]{actionBar}, new View[]{bottomBar}, new ReaderRemote.Host() {
+            @Override
+            public boolean arePanelsShown() {
+                return AppState.get().isEditMode;
+            }
+
+            @Override
+            public void togglePanels() {
+                closeDialogs();
+                doShowHideWrapperControlls();
+            }
+
+            @Override
+            public boolean nextPage() {
+                HorizontalViewActivity.this.nextPage();
+                return true;
+            }
+
+            @Override
+            public boolean prevPage() {
+                HorizontalViewActivity.this.prevPage();
+                return true;
+            }
+        });
+        // A mouse click on the page and then the remote: focus is put back on the page
+        parentParent.getViewTreeObserver().addOnTouchModeChangeListener(inTouchMode -> {
+            if (!inTouchMode && remote != null) {
+                remote.focusPage();
+            }
+        });
 
         floatingBookmarkTextView = findViewById(R.id.floatingBookmark);
         floatingBookmarkTextView.setOnClickListener(new OnClickListener() {
@@ -1125,12 +1158,20 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
                     loadUI();
 
                     // AppState.get().isEditMode = false; //remember last
+                    // Opened with a TV remote: the page alone, which has the focus
+                    boolean byRemote = !parentParent.isInTouchMode();
+                    if (byRemote) {
+                        AppState.get().isEditMode = false;
+                    }
                     if (AppState.get().isEnableAccessibility) {
                         AppState.get().isEditMode = true;
                     }
                     int pageFromUri = dc.getCurentPage();
                     updateUI(pageFromUri);
                     hideShow();
+                    if (byRemote) {
+                        parentParent.requestFocus();
+                    }
 
                     Apps.accessibilityText(HorizontalViewActivity.this, getString(R.string.book_is_open), getString(R.string.m_current_page), " " + dc.getCurentPageFirst1());
 
@@ -1922,6 +1963,25 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
     private void doShowHideWrapperControlls() {
         AppState.get().isEditMode = !AppState.get().isEditMode;
         hideShow();
+        if (remote != null) {
+            remote.focusPage();
+        }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (ReaderRemote.keepFocusIn(anchor, event)) {
+            return true;
+        }
+        if (remote != null && dc != null && (anchor == null || anchor.getVisibility() != View.VISIBLE) && remote.dispatchKeyEvent(event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    private static boolean isArrow(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+                || keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN;
     }
 
     /**
@@ -2137,6 +2197,10 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
 
         bottomIndicators.setOnTouchListener(new HorizontallSeekTouchEventListener(onSeek, dc.getPageCount(), false));
         progressDraw.setOnTouchListener(new HorizontallSeekTouchEventListener(onSeek, dc.getPageCount(), false));
+        // Tap zones for a finger: with the remote the page itself turns, and the status line
+        // under the panels was a stop the remote could not see
+        bottomIndicators.setFocusable(false);
+        progressDraw.setFocusable(false);
         bottomIndicators.setOnClickListener(new OnClickListener() {
 
             @Override
@@ -2789,6 +2853,10 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
 
         isMyKey = false;
         if (dc == null || viewPager == null) {
+            return super.onKeyDown(keyCode1, event);
+        }
+        // Focus on a panel's button or in a dialog: the arrows move it there, they turn no page
+        if (isArrow(keyCode) && remote != null && !remote.isPageFocused()) {
             return super.onKeyDown(keyCode1, event);
         }
 

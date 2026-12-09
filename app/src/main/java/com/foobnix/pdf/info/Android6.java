@@ -39,6 +39,26 @@ public class Android6 {
         return true;
     }
 
+    /**
+     * Whether the system has a screen where the user can let the app read all files. Android TV
+     * and Google TV have none (and no document picker either: a stub stands in for it), so there
+     * the app's "Allow" could only ever end in an error.
+     */
+    public static boolean canAskAllFiles(Context c) {
+        if (Build.VERSION.SDK_INT < 30) {
+            return true;
+        }
+        try {
+            PackageManager pm = c.getPackageManager();
+            Intent app = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", c.getPackageName(), null));
+            return app.resolveActivity(pm) != null
+                    || new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).resolveActivity(pm) != null;
+        } catch (Exception e) {
+            LOG.e(e);
+            return true;
+        }
+    }
+
     public static void checkPermissions(final Activity a, boolean checkWhatIsNew) {
         if (Build.VERSION.SDK_INT >= 30) {
             LOG.d("Environment.isExternalStorageManager()", Environment.isExternalStorageManager(), Build.VERSION.SDK_INT);

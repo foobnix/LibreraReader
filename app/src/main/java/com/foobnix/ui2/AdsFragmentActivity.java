@@ -79,6 +79,7 @@ public abstract class AdsFragmentActivity extends FragmentActivity {
     @Override
     protected void onPostCreate(Bundle savedInstanceState) {
         super.onPostCreate(savedInstanceState);
+        FocusRing.install(getWindow());
         if (AppsConfig.isShowAdsInApp(this)) {
             if (this instanceof MainTabs2) {
                 ADS.get().showBanner(this);

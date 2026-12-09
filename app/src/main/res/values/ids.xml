@@ -3,6 +3,9 @@
     <!-- The padding a panel was laid out with, before the system bars were added to it. -->
     <item name="basePadding" type="id" />
     <item name="inkRulePad" type="id" />
+    <item name="focus_ring" type="id" />
+    <item name="tapCatcher" type="id" />
+    <item name="focusOpener" type="id" />
     <item name="navigationBarPaint" type="id" />
     <item name="pillRing" type="id" />
     <!-- Where a row stood before LandscapeSplit put it beside another. -->

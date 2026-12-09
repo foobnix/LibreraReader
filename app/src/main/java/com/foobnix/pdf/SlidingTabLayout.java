@@ -15,6 +15,7 @@ import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
@@ -672,6 +673,16 @@ public class SlidingTabLayout extends HorizontalScrollView {
                     params.leftMargin = params.rightMargin = Dips.DP_2;
                 }
                 getmTabStrip().addView(tabView, params);
+
+                // With a TV remote, LEFT on the first tab and RIGHT on the last one stay on the
+                // bar: focus search would otherwise jump up into the page above it.
+                if (isFloating() && (i == 0 || i == adapter.getCount() - 1)) {
+                    final boolean first = i == 0;
+                    final boolean last = i == adapter.getCount() - 1;
+                    tabView.setOnKeyListener((v, keyCode, event) ->
+                            first && keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+                                    || last && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT);
+                }
 
             }
         }

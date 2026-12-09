@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.MotionEvent;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -39,6 +40,7 @@ import com.foobnix.pdf.info.model.BookCSS;
 import com.foobnix.pdf.info.view.BrightnessHelper;
 import com.foobnix.pdf.info.view.LandscapeSplit;
 import com.foobnix.pdf.info.wrapper.DocumentController;
+import com.foobnix.pdf.info.wrapper.DocumentWrapperUI;
 import com.foobnix.pdf.search.activity.HorizontalViewActivity;
 import com.foobnix.pdf.search.activity.ViewBinder;
 import com.foobnix.pdf.search.view.CloseAppDialog;
@@ -47,6 +49,7 @@ import com.foobnix.tts.TTSNotification;
 import com.foobnix.ui2.FileMetaCore;
 import com.foobnix.ui2.MainTabs2;
 import com.foobnix.ui2.MyContextWrapper;
+import com.foobnix.ui2.ReaderRemote;
 
 import org.ebookdroid.common.settings.SettingsManager;
 import org.ebookdroid.ui.viewer.viewers.PdfSurfaceView;
@@ -504,6 +507,68 @@ public class VerticalViewActivity extends AbstractActionActivity<VerticalViewAct
     }
 
     private volatile boolean isMyKey = false;
+    private ReaderRemote remote;
+
+    /** The remote's keys in this reader: see ReaderRemote. Made once the panels are there. */
+    private ReaderRemote remote() {
+        if (remote != null) {
+            return remote;
+        }
+        final DocumentWrapperUI ui = getController() == null ? null : getController().getWrapperControlls();
+        View page = findViewById(R.id.parentParent);
+        if (ui == null || page == null) {
+            return null;
+        }
+        remote = new ReaderRemote(this, page,
+                new View[]{findViewById(R.id.titleBar), findViewById(R.id.menuLayout)},
+                new View[]{findViewById(R.id.bottomBar)},
+                new ReaderRemote.Host() {
+                    @Override
+                    public boolean arePanelsShown() {
+                        return AppState.get().isEditMode;
+                    }
+
+                    @Override
+                    public void togglePanels() {
+                        ui.doShowHideWrapperControlls();
+                    }
+
+                    // UP and DOWN scroll this reader, as they always have
+                    @Override
+                    public boolean nextPage() {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean prevPage() {
+                        return false;
+                    }
+                });
+        page.getViewTreeObserver().addOnTouchModeChangeListener(inTouchMode -> {
+            if (!inTouchMode && remote != null) {
+                remote.focusPage();
+            }
+        });
+        return remote;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        View anchor = findViewById(R.id.anchor);
+        if (ReaderRemote.keepFocusIn(anchor, event)) {
+            return true;
+        }
+        ReaderRemote r = remote();
+        if (r != null && (anchor == null || anchor.getVisibility() != View.VISIBLE) && r.dispatchKeyEvent(event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    private static boolean isArrow(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+                || keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN;
+    }
 
     @Override
     public boolean onKeyUp(final int keyCode, final KeyEvent event) {
@@ -524,6 +589,11 @@ public class VerticalViewActivity extends AbstractActionActivity<VerticalViewAct
     public boolean onKeyDown(final int keyCode, final KeyEvent event) {
         LOG.d("onKeyDown");
         isMyKey = false;
+        // Focus on a panel's button or in a dialog: the arrows move it there, they turn no page
+        ReaderRemote r = remote();
+        if (isArrow(keyCode) && r != null && !r.isPageFocused()) {
+            return super.onKeyDown(keyCode, event);
+        }
         int repeatCount = event.getRepeatCount();
         if (repeatCount >= 1 && repeatCount < DocumentController.REPEAT_SKIP_AMOUNT) {
             isMyKey = true;

@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.MenuItem.OnMenuItemClickListener;
@@ -155,6 +156,11 @@ public class FileMetaAdapter extends AppRecycleAdapter<FileMeta, RecyclerView.Vi
                     itemView.getLayoutParams().width = ViewGroup.LayoutParams.WRAP_CONTENT;
                     // itemView.getLayoutParams().height = itemView.getLayoutParams().width * 2;
                 }
+            }
+            // The remote stops on the whole book, not on the heart, the menu or the author
+            // inside it: OK opens the book, a long OK and the Menu key reach the rest.
+            if (itemView instanceof ViewGroup) {
+                ((ViewGroup) itemView).setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
             }
             return new FileMetaViewHolder(itemView);
         }
@@ -1008,6 +1014,15 @@ public class FileMetaAdapter extends AppRecycleAdapter<FileMeta, RecyclerView.Vi
                 }
                 return true;
             }
+        });
+        holder.parent.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode != KeyEvent.KEYCODE_MENU || onMenuClickListener == null || fileMeta == null) {
+                return false;
+            }
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                onMenuClickListener.onResultRecive(fileMeta);
+            }
+            return true;
         });
         if (AppState.get().appTheme == AppState.THEME_DARK_OLED && tempValue2 != TEMP2_RECENT_FROM_BOOK) {
             paintRow(holder.parent, Color.BLACK);

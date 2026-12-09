@@ -687,6 +687,7 @@ import java.util.Map;
                 }
 
                 if (result.getCusType() != null && result.getCusType() == FileMetaAdapter.DISPLAY_TYPE_DIRECTORY) {
+                    focusListAfterUpdate(0);
                     displayAnyPath(result.getPath());
                     if (fragmentType == TYPE_SELECT_FOLDER) {
                         editPath.setText(fragmentText);
@@ -1125,6 +1126,7 @@ import java.util.Map;
                 path = path.substring(0, path.lastIndexOf("%3A") + 3);
             }
             LOG.d("pathBack after", path);
+            focusListAfterUpdate(0);
 
             if (path.endsWith("%3A")) {
                 displayAnyPath(path);
@@ -1148,6 +1150,8 @@ import java.util.Map;
 
             LOG.d("parent", path);
 
+            Integer shown = rememberPos.get(path);
+            focusListAfterUpdate(shown == null ? 0 : shown);
             displayAnyPath(path);
             isRestorePos = true;
             return true;
@@ -1238,7 +1242,12 @@ import java.util.Map;
         scroller.postDelayed(new Runnable() {
 
             @Override public void run() {
-                scroller.fullScroll(HorizontalScrollView.FOCUS_RIGHT);
+                // To the end of the path, as fullScroll did, but leaving the focus where it is:
+                // fullScroll handed it to the last folder of the path, away from the list
+                View row = scroller.getChildAt(0);
+                if (row != null) {
+                    scroller.smoothScrollTo(Math.max(0, row.getWidth() - scroller.getWidth()), 0);
+                }
             }
 
         }, 100);

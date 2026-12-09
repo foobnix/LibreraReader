@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.graphics.Color;
 import android.content.res.ColorStateList;
@@ -21,6 +22,7 @@ import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.widget.TextView;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.ViewTreeObserver.OnGlobalLayoutListener;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -122,6 +124,7 @@ public abstract class UIFragment<T> extends Fragment {
     @Override
     public void onViewCreated(View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        keepFocusOffPage(view);
         // Asked for in onCreateView, before there was a view, or while the old view was gone
         if (populateAgain) {
             populate(populateAgainQuietly);
@@ -264,7 +267,8 @@ public abstract class UIFragment<T> extends Fragment {
         for (String folder : JsonDB.get(BookCSS.get().searchPathsJson)) {
             safFolders |= ExtUtils.isExteralSD(folder);
         }
-        boolean askPermission = isAskingPermission(canWrite, safFolders);
+        // On a TV there is no screen to grant it on: the notice would only lead to an error
+        boolean askPermission = isAskingPermission(canWrite, safFolders) && Android6.canAskAllFiles(getContext());
         boolean askLibrera = !askPermission && !canWrite && safFolders && !LibreraSafSync.isActive(getContext())
                 && LibreraSafSync.isProfileHidden(getContext());
         TextView message = onGrantPanel.findViewById(R.id.onGrantPermissionText);
@@ -714,9 +718,143 @@ public abstract class UIFragment<T> extends Fragment {
 
     boolean isSecondTime = false;
 
+    /**
+     * A page focusable in touch mode, so that a tap does not leave its search field focused and
+     * the keyboard up. Out of touch mode that made the whole page a stop of its own for the TV
+     * remote, and the one focus fell back on: there it lets its own buttons and rows go first.
+     */
+    private static void keepFocusOffPage(final View page) {
+        if (!(page instanceof ViewGroup) || !page.isFocusableInTouchMode()) {
+            return;
+        }
+        final ViewGroup group = (ViewGroup) page;
+        final ViewTreeObserver.OnTouchModeChangeListener follow = inTouchMode ->
+                group.setDescendantFocusability(inTouchMode ? ViewGroup.FOCUS_BEFORE_DESCENDANTS : ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        follow.onTouchModeChanged(page.isInTouchMode());
+        page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+                follow.onTouchModeChanged(v.isInTouchMode());
+                v.getViewTreeObserver().addOnTouchModeChangeListener(follow);
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                v.getViewTreeObserver().removeOnTouchModeChangeListener(follow);
+            }
+        });
+        if (page.isAttachedToWindow()) {
+            page.getViewTreeObserver().addOnTouchModeChangeListener(follow);
+        }
+    }
+
+    /*
+     * With a TV remote the list keeps its focus: a book opened from it, and closed again, comes
+     * back focused; a folder opened from it comes up focused on its first row. The list is read
+     * again on the way back, and the views that had the focus are gone with the old reading, so
+     * the item is focused again once the new one is shown.
+     */
+    private int focusedPosition = RecyclerView.NO_POSITION;
+    private long refocusUntil;
+
+    /** When an arrow key last moved the focus: see {@link #onArrowKey()}. */
+    private static long lastArrowKey;
+
+    /** The activity saw an arrow key: the focus change it makes is the user's own. */
+    public static void onArrowKey() {
+        lastArrowKey = SystemClock.uptimeMillis();
+    }
+
+    /**
+     * Focus the user moved out of the list with the arrows stays where they put it: the list is
+     * not focused again behind their back. Focus lost because a new reading took its row away
+     * is given back.
+     */
+    private final ViewTreeObserver.OnGlobalFocusChangeListener userMovedFocus = (oldFocus, newFocus) -> {
+        if (recyclerView == null || newFocus == null || focusedPosition == RecyclerView.NO_POSITION) {
+            return;
+        }
+        int now = focusedItemPosition();
+        if (now != RecyclerView.NO_POSITION) {
+            focusedPosition = now; // moved along the list: that row is the one to come back to
+        } else if (SystemClock.uptimeMillis() - lastArrowKey < 300) {
+            focusedPosition = RecyclerView.NO_POSITION;
+        }
+    };
+
+    private void watchFocus() {
+        if (recyclerView != null) {
+            ViewTreeObserver observer = recyclerView.getViewTreeObserver();
+            observer.removeOnGlobalFocusChangeListener(userMovedFocus);
+            observer.addOnGlobalFocusChangeListener(userMovedFocus);
+        }
+    }
+
+    private int focusedItemPosition() {
+        if (recyclerView == null) {
+            return RecyclerView.NO_POSITION;
+        }
+        View focused = recyclerView.findFocus();
+        View item = focused == null ? null : recyclerView.findContainingItemView(focused);
+        return item == null ? RecyclerView.NO_POSITION : recyclerView.getChildAdapterPosition(item);
+    }
+
+    /** The list had the focus: the next reading of it is focused on this item. */
+    protected void focusListAfterUpdate(int position) {
+        if (recyclerView == null || recyclerView.isInTouchMode() || focusedItemPosition() == RecyclerView.NO_POSITION) {
+            return;
+        }
+        focusedPosition = position;
+        refocusUntil = SystemClock.uptimeMillis() + REFOCUS_MS;
+        watchFocus();
+    }
+
+    /** How long after the list was left or a folder opened a new reading of it is still waited for. */
+    private static final long REFOCUS_MS = 15000;
+
+    private void refocusList(final int attempt) {
+        if (recyclerView == null || focusedPosition == RecyclerView.NO_POSITION || getActivity() == null
+                || recyclerView.isInTouchMode() || SystemClock.uptimeMillis() > refocusUntil) {
+            return;
+        }
+        RecyclerView.Adapter<?> adapter = recyclerView.getAdapter();
+        // Until the new reading is laid out, the old rows - the focused one among them - are
+        // still there, on their way out
+        if (adapter != null && adapter.getItemCount() > 0 && !recyclerView.hasPendingAdapterUpdates()) {
+            if (focusedItemPosition() != RecyclerView.NO_POSITION) {
+                return; // focused in the list already: by the user, or kept through the reading
+            }
+            final int position = Math.min(focusedPosition, adapter.getItemCount() - 1);
+            RecyclerView.ViewHolder holder = recyclerView.findViewHolderForAdapterPosition(position);
+            if (holder == null) {
+                recyclerView.scrollToPosition(position);
+            } else {
+                // that row, or the first one after it that can be focused: a list may open on a
+                // header, a divider
+                for (int p = position; p < adapter.getItemCount() && p < position + 20; p++) {
+                    RecyclerView.ViewHolder row = recyclerView.findViewHolderForAdapterPosition(p);
+                    if (row == null) {
+                        break;
+                    }
+                    if (row.itemView.requestFocus()) {
+                        return;
+                    }
+                }
+            }
+        }
+        if (attempt < 10) {
+            recyclerView.postDelayed(() -> refocusList(attempt + 1), 100);
+        }
+    }
+
     @Override
     public void onResume() {
         super.onResume();
+        if (focusedPosition != RecyclerView.NO_POSITION && recyclerView != null) {
+            refocusUntil = SystemClock.uptimeMillis() + REFOCUS_MS;
+            watchFocus();
+            recyclerView.postDelayed(() -> refocusList(0), 200);
+        }
         updateOnGrantPanel();
         LOG.d("isSecondTime",isSecondTime);
         if (isSecondTime) {
@@ -742,6 +880,10 @@ public abstract class UIFragment<T> extends Fragment {
     @Override
     public void onPause() {
         super.onPause();
+        focusedPosition = focusedItemPosition();
+        if (recyclerView != null) {
+            recyclerView.getViewTreeObserver().removeOnGlobalFocusChangeListener(userMovedFocus);
+        }
         if (getActivity() != null) {
             LocalBroadcastManager.getInstance(getActivity()).unregisterReceiver(broadcastReceiver);
             EventBus.getDefault().unregister(this);
@@ -872,6 +1014,9 @@ public abstract class UIFragment<T> extends Fragment {
                             populateDataInUI(list);
                         } catch (Exception e) {
                             LOG.e(e);
+                        }
+                        if (recyclerView != null) {
+                            recyclerView.post(() -> refocusList(0));
                         }
                     }
                     if (populateAgain) {
