@@ -635,6 +635,10 @@
    <string name="record_done">Fertig. Gespeicherte Dateien: %1$d</string>
    <string name="record_stopped">Angehalten. Gespeicherte Dateien: %1$d</string>
    <string name="record_keep_open">Lassen Sie dieses Fenster geöffnet, bis die Aufnahme beendet ist.</string>
+   <string name="record_single_file">Alle Seiten in einer Datei</string>
+   <string name="record_single_hint">Jede aufgenommene Seite wird am Ende einer einzigen %1$s-Datei angefügt.</string>
+   <string name="record_single_done">Fertig. Hinzugefügte Seiten: %1$d</string>
+   <string name="record_single_stopped">Angehalten. Hinzugefügte Seiten: %1$d</string>
    <string name="text_is_too_long">Maximale Zeichenanzahl überschritten</string>
    <string name="settings">Einstellungen</string>
    <string name="play_pause">Play/Pause</string>

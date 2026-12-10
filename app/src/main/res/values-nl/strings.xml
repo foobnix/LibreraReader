@@ -635,6 +635,10 @@
    <string name="record_done">Klaar. Opgeslagen bestanden: %1$d</string>
    <string name="record_stopped">Gestopt. Opgeslagen bestanden: %1$d</string>
    <string name="record_keep_open">Houd dit venster open tot de opname klaar is.</string>
+   <string name="record_single_file">Alle pagina\'s in één bestand</string>
+   <string name="record_single_hint">Elke opgenomen pagina wordt aan het einde van één %1$s-bestand toegevoegd.</string>
+   <string name="record_single_done">Klaar. Toegevoegde pagina\'s: %1$d</string>
+   <string name="record_single_stopped">Gestopt. Toegevoegde pagina\'s: %1$d</string>
    <string name="text_is_too_long">Tekst is te lang</string>
    <string name="settings">Instellingen</string>
    <string name="play_pause">Speel af/pauzeer</string>

@@ -635,6 +635,10 @@
    <string name="record_done">הסתיים. קבצים שנשמרו: %1$d</string>
    <string name="record_stopped">הופסק. קבצים שנשמרו: %1$d</string>
    <string name="record_keep_open">השאירו חלון זה פתוח עד לסיום ההקלטה.</string>
+   <string name="record_single_file">כל העמודים בקובץ אחד</string>
+   <string name="record_single_hint">כל עמוד מוקלט נוסף לסוף של קובץ %1$s אחד.</string>
+   <string name="record_single_done">הסתיים. עמודים שנוספו: %1$d</string>
+   <string name="record_single_stopped">הופסק. עמודים שנוספו: %1$d</string>
    <string name="text_is_too_long">הטקסט ארוך מדי</string>
    <string name="settings">הגדרות</string>
    <string name="play_pause">הפעל / השהה</string>

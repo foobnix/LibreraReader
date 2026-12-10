@@ -9,6 +9,7 @@ import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
@@ -49,6 +50,7 @@ public final class TTSRecordDialog {
     private TextView fromThisPage;
     private TextView pagesHint;
     private RadioGroup format;
+    private CheckBox single;
     private TextView path;
     private TextView filesCount;
     private TextView delete;
@@ -85,6 +87,7 @@ public final class TTSRecordDialog {
         fromThisPage = view.findViewById(R.id.fromThisPage);
         pagesHint = view.findViewById(R.id.pagesHint);
         format = view.findViewById(R.id.format);
+        single = view.findViewById(R.id.single);
         path = view.findViewById(R.id.ttsSpeakPath);
         filesRow = view.findViewById(R.id.filesRow);
         filesCount = view.findViewById(R.id.filesCount);
@@ -106,10 +109,16 @@ public final class TTSRecordDialog {
         for (int id : new int[]{R.id.formatMp3, R.id.formatWav}) {
             ((RadioButton) view.findViewById(id)).setButtonTintList(link);
         }
+        single.setButtonTintList(link);
 
         format.check(AppState.get().ttsRecordWav ? R.id.formatWav : R.id.formatMp3);
         format.setOnCheckedChangeListener((group, checkedId) -> {
             AppState.get().ttsRecordWav = checkedId == R.id.formatWav;
+            showFormat();
+        });
+        single.setChecked(AppState.get().ttsRecordSingle);
+        single.setOnCheckedChangeListener((button, checked) -> {
+            AppState.get().ttsRecordSingle = checked;
             showFormat();
         });
 
@@ -156,7 +165,8 @@ public final class TTSRecordDialog {
     /** The words that name the format: the window's title and the hint under the pages. */
     private void showFormat() {
         dialog.setTitle(title(context));
-        pagesHint.setText(context.getString(R.string.record_pages_hint, TTSRecorder.formatName()));
+        pagesHint.setText(context.getString(AppState.get().ttsRecordSingle ? R.string.record_single_hint : R.string.record_pages_hint,
+                TTSRecorder.formatName()));
     }
 
     private void showFolder() {
@@ -256,7 +266,10 @@ public final class TTSRecordDialog {
                     if (!stopped) {
                         progressBar.setProgress(progressBar.getMax());
                     }
-                    progressText.setText(context.getString(stopped ? R.string.record_stopped : R.string.record_done, saved));
+                    final boolean one = AppState.get().ttsRecordSingle;
+                    progressText.setText(context.getString(stopped
+                            ? (one ? R.string.record_single_stopped : R.string.record_stopped)
+                            : (one ? R.string.record_single_done : R.string.record_done), saved));
                     ended();
                 });
             }
@@ -290,7 +303,7 @@ public final class TTSRecordDialog {
         for (int i = 0; i < format.getChildCount(); i++) {
             format.getChildAt(i).setEnabled(!recording);
         }
-        for (View field : new View[]{from, to, wholeBook, fromThisPage, format, path, delete}) {
+        for (View field : new View[]{from, to, wholeBook, fromThisPage, format, single, path, delete}) {
             field.setEnabled(!recording);
             field.setAlpha(recording ? 0.5f : 1f);
         }

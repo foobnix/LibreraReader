@@ -635,6 +635,10 @@
    <string name="record_done">انجام شد. فایل‌های ذخیره‌شده: %1$d</string>
    <string name="record_stopped">متوقف شد. فایل‌های ذخیره‌شده: %1$d</string>
    <string name="record_keep_open">تا پایان ضبط این پنجره را باز نگه دارید.</string>
+   <string name="record_single_file">همه صفحه‌ها در یک فایل</string>
+   <string name="record_single_hint">هر صفحهٔ ضبط‌شده به انتهای یک فایل %1$s افزوده می‌شود.</string>
+   <string name="record_single_done">انجام شد. صفحه‌های افزوده‌شده: %1$d</string>
+   <string name="record_single_stopped">متوقف شد. صفحه‌های افزوده‌شده: %1$d</string>
    <string name="text_is_too_long">متن خیلی طولانی است</string>
    <string name="settings">تنظیمات</string>
    <string name="play_pause">پخش توقف</string>

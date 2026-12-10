@@ -635,6 +635,10 @@
    <string name="record_done">Hotovo. Uložené soubory: %1$d</string>
    <string name="record_stopped">Zastaveno. Uložené soubory: %1$d</string>
    <string name="record_keep_open">Nechte toto okno otevřené, dokud nahrávání neskončí.</string>
+   <string name="record_single_file">Všechny stránky v jednom souboru</string>
+   <string name="record_single_hint">Každá nahraná stránka se přidá na konec jednoho souboru %1$s.</string>
+   <string name="record_single_done">Hotovo. Přidané stránky: %1$d</string>
+   <string name="record_single_stopped">Zastaveno. Přidané stránky: %1$d</string>
    <string name="text_is_too_long">Text je příliš dlouhý</string>
    <string name="settings">Nastavení</string>
    <string name="play_pause">Přehrát / pozastavit</string>

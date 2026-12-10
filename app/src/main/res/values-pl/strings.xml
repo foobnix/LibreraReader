@@ -635,6 +635,10 @@
    <string name="record_done">Gotowe. Zapisane pliki: %1$d</string>
    <string name="record_stopped">Zatrzymano. Zapisane pliki: %1$d</string>
    <string name="record_keep_open">Nie zamykaj tego okna, dopóki nagrywanie się nie zakończy.</string>
+   <string name="record_single_file">Wszystkie strony w jednym pliku</string>
+   <string name="record_single_hint">Każda nagrana strona jest dopisywana na końcu jednego pliku %1$s.</string>
+   <string name="record_single_done">Gotowe. Dodane strony: %1$d</string>
+   <string name="record_single_stopped">Zatrzymano. Dodane strony: %1$d</string>
    <string name="text_is_too_long">Tekst jest za długi</string>
    <string name="settings">Ustawienia</string>
    <string name="play_pause">Odtwarzanie/pauza</string>

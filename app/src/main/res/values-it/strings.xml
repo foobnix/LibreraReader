@@ -635,6 +635,10 @@
    <string name="record_done">Fatto. File salvati: %1$d</string>
    <string name="record_stopped">Interrotto. File salvati: %1$d</string>
    <string name="record_keep_open">Tieni aperta questa finestra fino al termine della registrazione.</string>
+   <string name="record_single_file">Tutte le pagine in un solo file</string>
+   <string name="record_single_hint">Ogni pagina registrata viene aggiunta alla fine di un unico file %1$s.</string>
+   <string name="record_single_done">Fatto. Pagine aggiunte: %1$d</string>
+   <string name="record_single_stopped">Interrotto. Pagine aggiunte: %1$d</string>
    <string name="text_is_too_long">Il testo è troppo lungo</string>
    <string name="settings">Impostazioni</string>
    <string name="play_pause">Play pausa</string>

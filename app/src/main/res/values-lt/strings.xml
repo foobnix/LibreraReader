@@ -635,6 +635,10 @@
    <string name="record_done">Baigta. Išsaugota failų: %1$d</string>
    <string name="record_stopped">Sustabdyta. Išsaugota failų: %1$d</string>
    <string name="record_keep_open">Neuždarykite šio lango, kol įrašymas nesibaigs.</string>
+   <string name="record_single_file">Visi puslapiai viename faile</string>
+   <string name="record_single_hint">Kiekvienas įrašytas puslapis pridedamas į vieno %1$s failo pabaigą.</string>
+   <string name="record_single_done">Baigta. Pridėta puslapių: %1$d</string>
+   <string name="record_single_stopped">Sustabdyta. Pridėta puslapių: %1$d</string>
    <string name="text_is_too_long">Tekstas per ilgas</string>
    <string name="settings">Nustatymai</string>
    <string name="play_pause">Žaisti / pristabdyti</string>

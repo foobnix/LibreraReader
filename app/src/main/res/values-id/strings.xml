@@ -635,6 +635,10 @@
    <string name="record_done">Selesai. File tersimpan: %1$d</string>
    <string name="record_stopped">Dihentikan. File tersimpan: %1$d</string>
    <string name="record_keep_open">Biarkan jendela ini terbuka sampai perekaman selesai.</string>
+   <string name="record_single_file">Semua halaman dalam satu file</string>
+   <string name="record_single_hint">Setiap halaman yang direkam ditambahkan ke akhir satu file %1$s.</string>
+   <string name="record_single_done">Selesai. Halaman ditambahkan: %1$d</string>
+   <string name="record_single_stopped">Dihentikan. Halaman ditambahkan: %1$d</string>
    <string name="text_is_too_long">Teks terlalu panjang</string>
    <string name="settings">Pengaturan</string>
    <string name="play_pause">Play / pause</string>

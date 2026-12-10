@@ -635,6 +635,10 @@
    <string name="record_done">Gata. Fișiere salvate: %1$d</string>
    <string name="record_stopped">Oprit. Fișiere salvate: %1$d</string>
    <string name="record_keep_open">Țineți această fereastră deschisă până se termină înregistrarea.</string>
+   <string name="record_single_file">Toate paginile într-un singur fișier</string>
+   <string name="record_single_hint">Fiecare pagină înregistrată este adăugată la sfârșitul unui singur fișier %1$s.</string>
+   <string name="record_single_done">Gata. Pagini adăugate: %1$d</string>
+   <string name="record_single_stopped">Oprit. Pagini adăugate: %1$d</string>
    <string name="text_is_too_long">Textul este prea lung</string>
    <string name="settings">Setări</string>
    <string name="play_pause">Redare / pauză</string>

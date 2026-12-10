@@ -635,6 +635,10 @@
    <string name="record_done">Listo. Archivos guardados: %1$d</string>
    <string name="record_stopped">Detenido. Archivos guardados: %1$d</string>
    <string name="record_keep_open">Mantén esta ventana abierta hasta que termine la grabación.</string>
+   <string name="record_single_file">Todas las páginas en un solo archivo</string>
+   <string name="record_single_hint">Cada página grabada se añade al final de un único archivo %1$s.</string>
+   <string name="record_single_done">Listo. Páginas añadidas: %1$d</string>
+   <string name="record_single_stopped">Detenido. Páginas añadidas: %1$d</string>
    <string name="text_is_too_long">El texto es demasiado largo</string>
    <string name="settings">Ajustes</string>
    <string name="play_pause">Reproducir pausar</string>

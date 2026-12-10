@@ -635,6 +635,10 @@
    <string name="record_done">Готово. Збережено файлів: %1$d</string>
    <string name="record_stopped">Зупинено. Збережено файлів: %1$d</string>
    <string name="record_keep_open">Не закривайте це вікно, поки триває запис.</string>
+   <string name="record_single_file">Усі сторінки в одному файлі</string>
+   <string name="record_single_hint">Кожна записана сторінка додається в кінець одного файлу %1$s.</string>
+   <string name="record_single_done">Готово. Додано сторінок: %1$d</string>
+   <string name="record_single_stopped">Зупинено. Додано сторінок: %1$d</string>
    <string name="text_is_too_long">Текст занадто довгий</string>
    <string name="settings">Налаштування</string>
    <string name="play_pause">Відтворення / пауза</string>

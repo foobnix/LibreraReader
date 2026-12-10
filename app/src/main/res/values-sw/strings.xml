@@ -635,6 +635,10 @@
    <string name="record_done">Imekamilika. Faili zilizohifadhiwa: %1$d</string>
    <string name="record_stopped">Imesimamishwa. Faili zilizohifadhiwa: %1$d</string>
    <string name="record_keep_open">Acha dirisha hili wazi hadi kurekodi kukamilike.</string>
+   <string name="record_single_file">Kurasa zote katika faili moja</string>
+   <string name="record_single_hint">Kila ukurasa uliorekodiwa huongezwa mwishoni mwa faili moja la %1$s.</string>
+   <string name="record_single_done">Imekamilika. Kurasa zilizoongezwa: %1$d</string>
+   <string name="record_single_stopped">Imesimamishwa. Kurasa zilizoongezwa: %1$d</string>
    <string name="text_is_too_long">Maandishi ni marefu sana</string>
    <string name="settings">Mipangilio</string>
    <string name="play_pause">Cheza / pumzika</string>

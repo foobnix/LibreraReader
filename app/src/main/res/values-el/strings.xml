@@ -635,6 +635,10 @@
    <string name="record_done">Έτοιμο. Αρχεία που αποθηκεύτηκαν: %1$d</string>
    <string name="record_stopped">Διακόπηκε. Αρχεία που αποθηκεύτηκαν: %1$d</string>
    <string name="record_keep_open">Κρατήστε αυτό το παράθυρο ανοιχτό μέχρι να τελειώσει η εγγραφή.</string>
+   <string name="record_single_file">Όλες οι σελίδες σε ένα αρχείο</string>
+   <string name="record_single_hint">Κάθε σελίδα που ηχογραφείται προστίθεται στο τέλος ενός αρχείου %1$s.</string>
+   <string name="record_single_done">Έτοιμο. Σελίδες που προστέθηκαν: %1$d</string>
+   <string name="record_single_stopped">Διακόπηκε. Σελίδες που προστέθηκαν: %1$d</string>
    <string name="text_is_too_long">Έχει ξεπεραστεί το όριο χαρακτήρων</string>
    <string name="settings">Ρυθμίσεις</string>
    <string name="play_pause">Αναπαραγωγή / παύση</string>

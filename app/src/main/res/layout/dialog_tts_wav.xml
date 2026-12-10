@@ -121,6 +121,14 @@
                 tools:ignore="HardcodedText" />
         </RadioGroup>
 
+        <!-- One file for the book, each page recorded added to its end; else a file per page -->
+        <CheckBox
+            android:id="@+id/single"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="40dip"
+            android:text="@string/record_single_file" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

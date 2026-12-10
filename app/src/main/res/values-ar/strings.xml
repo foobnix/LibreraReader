@@ -635,6 +635,10 @@
    <string name="record_done">تم. الملفات المحفوظة: %1$d</string>
    <string name="record_stopped">توقف. الملفات المحفوظة: %1$d</string>
    <string name="record_keep_open">أبقِ هذه النافذة مفتوحة حتى ينتهي التسجيل.</string>
+   <string name="record_single_file">كل الصفحات في ملف واحد</string>
+   <string name="record_single_hint">تُضاف كل صفحة مسجّلة إلى نهاية ملف %1$s واحد.</string>
+   <string name="record_single_done">تم. الصفحات المضافة: %1$d</string>
+   <string name="record_single_stopped">توقف. الصفحات المضافة: %1$d</string>
    <string name="text_is_too_long">النص طويل جدًا</string>
    <string name="settings">الإعدادات</string>
    <string name="play_pause">تشغيل / إيقاف مؤقت</string>

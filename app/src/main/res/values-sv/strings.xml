@@ -635,6 +635,10 @@
    <string name="record_done">Klart. Sparade filer: %1$d</string>
    <string name="record_stopped">Stoppad. Sparade filer: %1$d</string>
    <string name="record_keep_open">Håll det här fönstret öppet tills inspelningen är klar.</string>
+   <string name="record_single_file">Alla sidor i en fil</string>
+   <string name="record_single_hint">Varje inspelad sida läggs till i slutet av en enda %1$s-fil.</string>
+   <string name="record_single_done">Klart. Tillagda sidor: %1$d</string>
+   <string name="record_single_stopped">Stoppad. Tillagda sidor: %1$d</string>
    <string name="text_is_too_long">Texten är för lång</string>
    <string name="settings">Inställningar</string>
    <string name="play_pause">Spela / paus</string>

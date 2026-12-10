@@ -635,6 +635,10 @@
    <string name="record_done">Готово. Запазени файлове: %1$d</string>
    <string name="record_stopped">Спряно. Запазени файлове: %1$d</string>
    <string name="record_keep_open">Не затваряйте този прозорец, докато записът не приключи.</string>
+   <string name="record_single_file">Всички страници в един файл</string>
+   <string name="record_single_hint">Всяка записана страница се добавя в края на един %1$s файл.</string>
+   <string name="record_single_done">Готово. Добавени страници: %1$d</string>
+   <string name="record_single_stopped">Спряно. Добавени страници: %1$d</string>
    <string name="text_is_too_long">Ограничението на знака е надвишено</string>
    <string name="settings">Настройки</string>
    <string name="play_pause">Възпроизвеждане / пауза</string>

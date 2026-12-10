@@ -635,6 +635,10 @@
    <string name="record_done">Fatu. File sarvados: %1$d</string>
    <string name="record_stopped">Firmadu. File sarvados: %1$d</string>
    <string name="record_keep_open">Mantene aberta custa ventana finas a cando acabat sa registratzione.</string>
+   <string name="record_single_file">Totu is pàginas in unu file ebbia</string>
+   <string name="record_single_hint">Onni pàgina registrada s\'agiunghet a s\'acabbu de unu file %1$s ebbia.</string>
+   <string name="record_single_done">Fatu. Pàginas agiuntas: %1$d</string>
+   <string name="record_single_stopped">Firmadu. Pàginas agiuntas: %1$d</string>
    <string name="text_is_too_long">As barigadu su lìmite de caràteres</string>
    <string name="settings">Impostatziones</string>
    <string name="play_pause">Riprodutzione/pàusa</string>

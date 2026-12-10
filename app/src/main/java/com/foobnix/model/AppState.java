@@ -604,6 +604,8 @@ public class AppState {
     @IgnoreHashCode public boolean ttsTunnOnLastWord = false;
     /** The book read aloud is recorded into WAV files instead of MP3. See TTSRecorder. */
     @IgnoreHashCode public boolean ttsRecordWav = false;
+    /** The book read aloud is recorded into one file, each page added to its end, instead of a file per page. See TTSSingleFile. */
+    @IgnoreHashCode public boolean ttsRecordSingle = false;
     @IgnoreHashCode public boolean isEnalbeTTSReplacements = true;
     public boolean isReferenceMode = false;
     public boolean isShowPageNumbers = false;

@@ -637,6 +637,10 @@
    <string name="record_done">Done. Files saved: %1$d</string>
    <string name="record_stopped">Stopped. Files saved: %1$d</string>
    <string name="record_keep_open">Keep this window open until the recording finishes.</string>
+   <string name="record_single_file">All pages in one file</string>
+   <string name="record_single_hint">Each page recorded is added to the end of one %1$s file.</string>
+   <string name="record_single_done">Done. Pages added: %1$d</string>
+   <string name="record_single_stopped">Stopped. Pages added: %1$d</string>
    <string name="text_is_too_long">Character limit is exceeded</string>
    <string name="settings">Settings</string>
    <string name="play_pause">Play/pause</string>

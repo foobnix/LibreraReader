@@ -635,6 +635,10 @@
    <string name="record_done">Eginda. Gordetako fitxategiak: %1$d</string>
    <string name="record_stopped">Geldituta. Gordetako fitxategiak: %1$d</string>
    <string name="record_keep_open">Mantendu leiho hau irekita grabazioa amaitu arte.</string>
+   <string name="record_single_file">Orrialde guztiak fitxategi bakarrean</string>
+   <string name="record_single_hint">Grabatutako orrialde bakoitza %1$s fitxategi bakar baten amaieran gehitzen da.</string>
+   <string name="record_single_done">Eginda. Gehitutako orrialdeak: %1$d</string>
+   <string name="record_single_stopped">Geldituta. Gehitutako orrialdeak: %1$d</string>
    <string name="text_is_too_long">Testua luzegia da</string>
    <string name="settings">Ezarpenak</string>
    <string name="play_pause">Erreproduzitu Pausatu</string>

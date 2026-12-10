@@ -635,6 +635,10 @@
    <string name="record_done">เสร็จแล้ว บันทึกไฟล์แล้ว: %1$d</string>
    <string name="record_stopped">หยุดแล้ว บันทึกไฟล์แล้ว: %1$d</string>
    <string name="record_keep_open">เปิดหน้าต่างนี้ไว้จนกว่าการบันทึกจะเสร็จ</string>
+   <string name="record_single_file">ทุกหน้าในไฟล์เดียว</string>
+   <string name="record_single_hint">แต่ละหน้าที่บันทึกจะต่อท้ายไฟล์ %1$s ไฟล์เดียว</string>
+   <string name="record_single_done">เสร็จแล้ว เพิ่มหน้าแล้ว: %1$d</string>
+   <string name="record_single_stopped">หยุดแล้ว เพิ่มหน้าแล้ว: %1$d</string>
    <string name="text_is_too_long">ข้อความยาวเกินไป</string>
    <string name="settings">การตั้งค่า</string>
    <string name="play_pause">เล่น / หยุดชั่วคราว</string>

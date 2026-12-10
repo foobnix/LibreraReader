@@ -635,6 +635,10 @@
    <string name="record_done">முடிந்தது. சேமிக்கப்பட்ட கோப்புகள்: %1$d</string>
    <string name="record_stopped">நிறுத்தப்பட்டது. சேமிக்கப்பட்ட கோப்புகள்: %1$d</string>
    <string name="record_keep_open">பதிவு முடியும் வரை இந்தச் சாளரத்தைத் திறந்தே வைத்திருங்கள்.</string>
+   <string name="record_single_file">எல்லாப் பக்கங்களும் ஒரே கோப்பில்</string>
+   <string name="record_single_hint">பதிவுசெய்யப்படும் ஒவ்வொரு பக்கமும் ஒரே %1$s கோப்பின் இறுதியில் சேர்க்கப்படும்.</string>
+   <string name="record_single_done">முடிந்தது. சேர்க்கப்பட்ட பக்கங்கள்: %1$d</string>
+   <string name="record_single_stopped">நிறுத்தப்பட்டது. சேர்க்கப்பட்ட பக்கங்கள்: %1$d</string>
    <string name="text_is_too_long">எழுத்து வரம்பு மீறப்பட்டுள்ளது</string>
    <string name="settings">அமைப்புகள்</string>
    <string name="play_pause">தொடங்கு / இடைநிறுத்தம்</string>

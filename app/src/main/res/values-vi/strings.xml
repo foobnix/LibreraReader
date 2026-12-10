@@ -635,6 +635,10 @@
    <string name="record_done">Xong. Số tệp đã lưu: %1$d</string>
    <string name="record_stopped">Đã dừng. Số tệp đã lưu: %1$d</string>
    <string name="record_keep_open">Hãy giữ cửa sổ này mở cho đến khi ghi xong.</string>
+   <string name="record_single_file">Tất cả các trang trong một tệp</string>
+   <string name="record_single_hint">Mỗi trang được ghi sẽ được thêm vào cuối một tệp %1$s duy nhất.</string>
+   <string name="record_single_done">Xong. Số trang đã thêm: %1$d</string>
+   <string name="record_single_stopped">Đã dừng. Số trang đã thêm: %1$d</string>
    <string name="text_is_too_long">Văn bản quá dài</string>
    <string name="settings">Cài đặt</string>
    <string name="play_pause">Tạm dừng chơi</string>

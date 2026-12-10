@@ -635,6 +635,10 @@
    <string name="record_done">പൂർത്തിയായി. സേവ് ചെയ്ത ഫയലുകൾ: %1$d</string>
    <string name="record_stopped">നിർത്തി. സേവ് ചെയ്ത ഫയലുകൾ: %1$d</string>
    <string name="record_keep_open">റെക്കോർഡിംഗ് പൂർത്തിയാകുന്നത് വരെ ഈ വിൻഡോ തുറന്നിടുക.</string>
+   <string name="record_single_file">എല്ലാ പേജുകളും ഒരു ഫയലിൽ</string>
+   <string name="record_single_hint">റെക്കോർഡ് ചെയ്യുന്ന ഓരോ പേജും ഒരൊറ്റ %1$s ഫയലിന്റെ അവസാനം ചേർക്കുന്നു.</string>
+   <string name="record_single_done">പൂർത്തിയായി. ചേർത്ത പേജുകൾ: %1$d</string>
+   <string name="record_single_stopped">നിർത്തി. ചേർത്ത പേജുകൾ: %1$d</string>
    <string name="text_is_too_long">പ്രതീക പരിധി കവിഞ്ഞു</string>
    <string name="settings">ക്രമീകരണങ്ങൾ</string>
    <string name="play_pause">പ്ലേ / താൽക്കാലികമായി നിർത്തുക</string>

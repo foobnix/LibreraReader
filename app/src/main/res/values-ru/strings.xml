@@ -635,6 +635,10 @@
    <string name="record_done">Готово. Сохранено файлов: %1$d</string>
    <string name="record_stopped">Остановлено. Сохранено файлов: %1$d</string>
    <string name="record_keep_open">Не закрывайте это окно, пока идёт запись.</string>
+   <string name="record_single_file">Все страницы в одном файле</string>
+   <string name="record_single_hint">Каждая записанная страница добавляется в конец одного файла %1$s.</string>
+   <string name="record_single_done">Готово. Добавлено страниц: %1$d</string>
+   <string name="record_single_stopped">Остановлено. Добавлено страниц: %1$d</string>
    <string name="text_is_too_long">Текст слишком длинный</string>
    <string name="settings">Настройки</string>
    <string name="play_pause">Воспроизведение / пауза</string>

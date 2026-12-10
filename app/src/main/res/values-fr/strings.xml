@@ -635,6 +635,10 @@
    <string name="record_done">Terminé. Fichiers enregistrés : %1$d</string>
    <string name="record_stopped">Arrêté. Fichiers enregistrés : %1$d</string>
    <string name="record_keep_open">Gardez cette fenêtre ouverte jusqu\'à la fin de l\'enregistrement.</string>
+   <string name="record_single_file">Toutes les pages dans un seul fichier</string>
+   <string name="record_single_hint">Chaque page enregistrée est ajoutée à la fin d\'un seul fichier %1$s.</string>
+   <string name="record_single_done">Terminé. Pages ajoutées : %1$d</string>
+   <string name="record_single_stopped">Arrêté. Pages ajoutées : %1$d</string>
    <string name="text_is_too_long">Le texte est trop long</string>
    <string name="settings">Paramètres</string>
    <string name="play_pause">Jouer pause</string>

@@ -637,6 +637,10 @@
    <string name="record_done">Feito. Ficheiros gardados: %1$d</string>
    <string name="record_stopped">Detido. Ficheiros gardados: %1$d</string>
    <string name="record_keep_open">Mantén esta xanela aberta ata que remate a gravación.</string>
+   <string name="record_single_file">Todas as páxinas nun só ficheiro</string>
+   <string name="record_single_hint">Cada páxina gravada engádese ao final dun único ficheiro %1$s.</string>
+   <string name="record_single_done">Feito. Páxinas engadidas: %1$d</string>
+   <string name="record_single_stopped">Detido. Páxinas engadidas: %1$d</string>
    <string name="text_is_too_long">Superouse o límite de caracteres</string>
    <string name="settings">Axustes</string>
    <string name="play_pause">Reproducir/pausar</string>

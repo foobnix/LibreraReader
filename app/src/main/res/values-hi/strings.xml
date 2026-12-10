@@ -635,6 +635,10 @@
    <string name="record_done">हो गया। सहेजी गई फ़ाइलें: %1$d</string>
    <string name="record_stopped">रोका गया। सहेजी गई फ़ाइलें: %1$d</string>
    <string name="record_keep_open">रिकॉर्डिंग पूरी होने तक यह विंडो खुली रखें।</string>
+   <string name="record_single_file">सभी पृष्ठ एक ही फ़ाइल में</string>
+   <string name="record_single_hint">रिकॉर्ड किया गया हर पृष्ठ एक ही %1$s फ़ाइल के अंत में जोड़ा जाता है।</string>
+   <string name="record_single_done">हो गया। जोड़े गए पृष्ठ: %1$d</string>
+   <string name="record_single_stopped">रोका गया। जोड़े गए पृष्ठ: %1$d</string>
    <string name="text_is_too_long">पाठ बहुत लंबा है</string>
    <string name="settings">समायोजन</string>
    <string name="play_pause">चालू करे रोके</string>

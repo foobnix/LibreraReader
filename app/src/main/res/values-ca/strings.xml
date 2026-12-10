@@ -635,6 +635,10 @@
    <string name="record_done">Fet. Fitxers desats: %1$d</string>
    <string name="record_stopped">Aturat. Fitxers desats: %1$d</string>
    <string name="record_keep_open">Mantingueu aquesta finestra oberta fins que acabi l\'enregistrament.</string>
+   <string name="record_single_file">Totes les pàgines en un sol fitxer</string>
+   <string name="record_single_hint">Cada pàgina enregistrada s\'afegeix al final d\'un sol fitxer %1$s.</string>
+   <string name="record_single_done">Fet. Pàgines afegides: %1$d</string>
+   <string name="record_single_stopped">Aturat. Pàgines afegides: %1$d</string>
    <string name="text_is_too_long">S\'ha superat el límit de caràcters</string>
    <string name="settings">Configuració</string>
    <string name="play_pause">Reprodueix/pausa</string>

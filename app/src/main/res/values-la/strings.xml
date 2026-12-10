@@ -635,6 +635,10 @@
    <string name="record_done">Factum. Fasciculi servati: %1$d</string>
    <string name="record_stopped">Intermissum. Fasciculi servati: %1$d</string>
    <string name="record_keep_open">Hanc fenestram apertam tene donec recitatio finiatur.</string>
+   <string name="record_single_file">Omnes paginae in uno fasciculo</string>
+   <string name="record_single_hint">Quaeque pagina recitata ad finem unius fasciculi %1$s additur.</string>
+   <string name="record_single_done">Factum. Paginae additae: %1$d</string>
+   <string name="record_single_stopped">Intermissum. Paginae additae: %1$d</string>
    <string name="text_is_too_long">Illud est nimis longum</string>
    <string name="settings">Occasus</string>
    <string name="play_pause">Play / diapsalma</string>

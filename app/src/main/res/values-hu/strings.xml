@@ -635,6 +635,10 @@
    <string name="record_done">Kész. Mentett fájlok: %1$d</string>
    <string name="record_stopped">Leállítva. Mentett fájlok: %1$d</string>
    <string name="record_keep_open">Hagyja nyitva ezt az ablakot, amíg a felvétel be nem fejeződik.</string>
+   <string name="record_single_file">Minden oldal egy fájlban</string>
+   <string name="record_single_hint">Minden felvett oldal egyetlen %1$s-fájl végéhez adódik.</string>
+   <string name="record_single_done">Kész. Hozzáadott oldalak: %1$d</string>
+   <string name="record_single_stopped">Leállítva. Hozzáadott oldalak: %1$d</string>
    <string name="text_is_too_long">A szöveg túl hosszú</string>
    <string name="settings">Beállítások</string>
    <string name="play_pause">Lejátszás / szünet</string>

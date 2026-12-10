@@ -635,6 +635,10 @@
    <string name="record_done">完了。保存したファイル: %1$d</string>
    <string name="record_stopped">停止しました。保存したファイル: %1$d</string>
    <string name="record_keep_open">録音が終わるまでこのウィンドウを開いたままにしてください。</string>
+   <string name="record_single_file">すべてのページを1つのファイルに</string>
+   <string name="record_single_hint">録音した各ページは1つの%1$sファイルの末尾に追加されます。</string>
+   <string name="record_single_done">完了。追加したページ: %1$d</string>
+   <string name="record_single_stopped">停止しました。追加したページ: %1$d</string>
    <string name="text_is_too_long">テキストが長すぎます</string>
    <string name="settings">設定</string>
    <string name="play_pause">プレイ/一時停止</string>

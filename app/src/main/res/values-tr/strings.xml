@@ -635,6 +635,10 @@
    <string name="record_done">Tamamlandı. Kaydedilen dosyalar: %1$d</string>
    <string name="record_stopped">Durduruldu. Kaydedilen dosyalar: %1$d</string>
    <string name="record_keep_open">Kayıt bitene kadar bu pencereyi açık tutun.</string>
+   <string name="record_single_file">Tüm sayfalar tek dosyada</string>
+   <string name="record_single_hint">Kaydedilen her sayfa tek bir %1$s dosyasının sonuna eklenir.</string>
+   <string name="record_single_done">Tamamlandı. Eklenen sayfalar: %1$d</string>
+   <string name="record_single_stopped">Durduruldu. Eklenen sayfalar: %1$d</string>
    <string name="text_is_too_long">Metin çok uzun</string>
    <string name="settings">Ayarlar</string>
    <string name="play_pause">Oynat/durdur</string>

@@ -635,6 +635,10 @@
    <string name="record_done">Ferdig. Lagrede filer: %1$d</string>
    <string name="record_stopped">Stoppet. Lagrede filer: %1$d</string>
    <string name="record_keep_open">Hold dette vinduet åpent til opptaket er ferdig.</string>
+   <string name="record_single_file">Alle sider i én fil</string>
+   <string name="record_single_hint">Hver innspilte side legges til på slutten av én %1$s-fil.</string>
+   <string name="record_single_done">Ferdig. Sider lagt til: %1$d</string>
+   <string name="record_single_stopped">Stoppet. Sider lagt til: %1$d</string>
    <string name="text_is_too_long">Teksten er for lang</string>
    <string name="settings">Innstillinger</string>
    <string name="play_pause">Play / pause</string>

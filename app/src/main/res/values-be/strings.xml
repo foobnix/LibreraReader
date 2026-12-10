@@ -635,6 +635,10 @@
    <string name="record_done">Гатова. Захавана файлаў: %1$d</string>
    <string name="record_stopped">Спынена. Захавана файлаў: %1$d</string>
    <string name="record_keep_open">Не закрывайце гэта акно, пакуль ідзе запіс.</string>
+   <string name="record_single_file">Усе старонкі ў адным файле</string>
+   <string name="record_single_hint">Кожная запісаная старонка дадаецца ў канец аднаго файла %1$s.</string>
+   <string name="record_single_done">Гатова. Дададзена старонак: %1$d</string>
+   <string name="record_single_stopped">Спынена. Дададзена старонак: %1$d</string>
    <string name="text_is_too_long">Перавышаны ліміт сімвалаў</string>
    <string name="settings">Налады</string>
    <string name="play_pause">Прайграванне/паўза</string>

@@ -635,6 +635,10 @@
    <string name="record_done">完成。已儲存檔案：%1$d</string>
    <string name="record_stopped">已停止。已儲存檔案：%1$d</string>
    <string name="record_keep_open">錄製完成前請保持此視窗開啟。</string>
+   <string name="record_single_file">所有頁面儲存在一個檔案中</string>
+   <string name="record_single_hint">錄製的每一頁都會附加到同一個 %1$s 檔案的末尾。</string>
+   <string name="record_single_done">完成。已新增頁面：%1$d</string>
+   <string name="record_single_stopped">已停止。已新增頁面：%1$d</string>
    <string name="text_is_too_long">文本過長</string>
    <string name="settings">設置</string>
    <string name="play_pause">播放/暫停</string>

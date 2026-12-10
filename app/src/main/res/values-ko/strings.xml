@@ -635,6 +635,10 @@
    <string name="record_done">완료. 저장된 파일: %1$d</string>
    <string name="record_stopped">중지됨. 저장된 파일: %1$d</string>
    <string name="record_keep_open">녹음이 끝날 때까지 이 창을 열어 두세요.</string>
+   <string name="record_single_file">모든 페이지를 한 파일에</string>
+   <string name="record_single_hint">녹음한 각 페이지는 하나의 %1$s 파일 끝에 추가됩니다.</string>
+   <string name="record_single_done">완료. 추가된 페이지: %1$d</string>
+   <string name="record_single_stopped">중지됨. 추가된 페이지: %1$d</string>
    <string name="text_is_too_long">텍스트가 너무 깁니다</string>
    <string name="settings">설정</string>
    <string name="play_pause">재생 / 일시 중지</string>

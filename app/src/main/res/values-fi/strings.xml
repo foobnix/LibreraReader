@@ -635,6 +635,10 @@
    <string name="record_done">Valmis. Tallennettuja tiedostoja: %1$d</string>
    <string name="record_stopped">Pysäytetty. Tallennettuja tiedostoja: %1$d</string>
    <string name="record_keep_open">Pidä tämä ikkuna auki, kunnes tallennus on valmis.</string>
+   <string name="record_single_file">Kaikki sivut yhteen tiedostoon</string>
+   <string name="record_single_hint">Jokainen tallennettu sivu lisätään yhden %1$s-tiedoston loppuun.</string>
+   <string name="record_single_done">Valmis. Lisättyjä sivuja: %1$d</string>
+   <string name="record_single_stopped">Pysäytetty. Lisättyjä sivuja: %1$d</string>
    <string name="text_is_too_long">Teksti on liian pitkä</string>
    <string name="settings">Asetukset</string>
    <string name="play_pause">Toista / tauota</string>

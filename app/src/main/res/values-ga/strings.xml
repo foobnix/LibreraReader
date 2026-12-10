@@ -635,6 +635,10 @@
    <string name="record_done">Déanta. Comhaid sábháilte: %1$d</string>
    <string name="record_stopped">Stoptha. Comhaid sábháilte: %1$d</string>
    <string name="record_keep_open">Coinnigh an fhuinneog seo oscailte go dtí go mbeidh an taifeadadh críochnaithe.</string>
+   <string name="record_single_file">Gach leathanach in aon chomhad amháin</string>
+   <string name="record_single_hint">Cuirtear gach leathanach a thaifeadtar le deireadh aon chomhad %1$s amháin.</string>
+   <string name="record_single_done">Déanta. Leathanaigh curtha leis: %1$d</string>
+   <string name="record_single_stopped">Stoptha. Leathanaigh curtha leis: %1$d</string>
    <string name="text_is_too_long">Sáraítear an teorainn carachtar</string>
    <string name="settings">Socruithe</string>
    <string name="play_pause">Imirt / sos</string>

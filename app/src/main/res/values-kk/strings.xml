@@ -635,6 +635,10 @@
    <string name="record_done">Дайын. Сақталған файлдар: %1$d</string>
    <string name="record_stopped">Тоқтатылды. Сақталған файлдар: %1$d</string>
    <string name="record_keep_open">Жазба аяқталғанша осы терезені жаппаңыз.</string>
+   <string name="record_single_file">Барлық беттер бір файлда</string>
+   <string name="record_single_hint">Жазылған әр бет бір %1$s файлының соңына қосылады.</string>
+   <string name="record_single_done">Дайын. Қосылған беттер: %1$d</string>
+   <string name="record_single_stopped">Тоқтатылды. Қосылған беттер: %1$d</string>
    <string name="text_is_too_long">Мәтін тым ұзын</string>
    <string name="settings">Параметрлерін таңдаңыз</string>
    <string name="play_pause">Ойнату / тоқтата тұру</string>
