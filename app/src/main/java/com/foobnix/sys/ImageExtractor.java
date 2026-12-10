@@ -101,6 +101,11 @@ public class ImageExtractor {
     public static volatile CodecContext codecContex;
     public static String pathCache;
     static int pageCount = 0;
+
+    /** Pages in the book open for reading, as the two-page spreads are laid out by. */
+    public static int getPageCount() {
+        return pageCount;
+    }
     static int whCache;
     private static ImageExtractor instance;
     private final Context c;

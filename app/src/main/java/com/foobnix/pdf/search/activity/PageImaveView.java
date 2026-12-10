@@ -703,15 +703,15 @@ public class PageImaveView extends View {
     }
 
     /**
-     * Only one page to the screen, neither cut in two nor turned - the others are made up of
-     * parts of the page the codec does not draw by itself; a cropped page once the part it
+     * A page neither cut in two nor turned - those are made up of parts of the page the codec
+     * does not draw by itself; one page or two side by side; a cropped page once the part it
      * keeps is known - and only the page on screen and those either side of it, which share
      * the zoom and are turned to next.
      */
     private boolean isDetailWanted() {
         return imageDrawable != null && drawableWidth != 0 && drawableHeight != 0 && getWidth() != 0
-                && !AppSP.get().isDouble && !AppSP.get().isCut && AppState.get().rotate == 0
-                && isCropMappable(0) && isAttachedToWindow() && isNearCurrentPage();
+                && !AppSP.get().isCut && AppState.get().rotate == 0
+                && (spreadPage >= 0 || isCropMappable(0)) && isAttachedToWindow() && isNearCurrentPage();
     }
 
     private void renderDetail() {
@@ -771,8 +771,23 @@ public class PageImaveView extends View {
         }
         final RectF slice = new RectF(region.left / drawableWidth, region.top / drawableHeight,
                                       region.right / drawableWidth, region.bottom / drawableHeight);
-        // A cropped page is the part of the page it keeps: the slice is of that part
-        if (AppSP.get().isCrop) {
+        // Two pages side by side: each drawn on its own, where it lies in the spread
+        Spread spread = null;
+        if (spreadPage >= 0) {
+            final int first = AppSP.get().isDoubleCoverAlone ? spreadPage - 1 : spreadPage;
+            RectF crop1 = null;
+            RectF crop2 = null;
+            if (AppSP.get().isCrop) {
+                crop1 = PageImageState.get().getPageCrop(first);
+                crop2 = PageImageState.get().getPageCrop(first + 1);
+                if (crop1 == null) {
+                    return;
+                }
+            }
+            spread = new Spread(first, spreadWidth, crop1, crop2, AppState.get().isRTLByDefault,
+                                MagicHelper.getBgColor(), drawableWidth, drawableHeight);
+        } else if (AppSP.get().isCrop) {
+            // A cropped page is the part of the page it keeps: the slice is of that part
             final RectF crop = PageImageState.get().getPageCrop(pageNumber);
             if (crop == null) {
                 return;
@@ -791,6 +806,7 @@ public class PageImaveView extends View {
         final boolean background = MagicHelper.isNeedBookBackgroundImage();
         detailPending.incrementAndGet();
         final boolean pinch = pinching;
+        final Spread twoPages = spread;
         DETAIL.execute(() -> {
             final long start = System.currentTimeMillis();
             Bitmap bitmap = null;
@@ -801,8 +817,9 @@ public class PageImaveView extends View {
                 final com.foobnix.sys.ImageExtractor extractor =
                         com.foobnix.sys.ImageExtractor.getInstance(LibreraApp.context);
                 if (generation == detailGeneration && url != null && !extractor.crashedBefore(url)) {
-                    bitmap = extractor.drawGuarded(url + "#detail",
-                            () -> drawDetail(page, width, height, slice, invert, background, textureRegion));
+                    bitmap = extractor.drawGuarded(url + "#detail", () -> twoPages == null
+                            ? drawDetail(page, width, height, slice, invert, background, textureRegion)
+                            : drawSpreadDetail(twoPages, region, width, height, invert, background, textureRegion));
                 }
                 // Put on the GPU here, off the screen's threads: a part is as large as 2.25
                 // screens, and drawn as it was, the render thread stopped to upload it in the
@@ -882,6 +899,163 @@ public class PageImaveView extends View {
     }
 
     /**
+     * Two pages shown side by side, as {@link com.foobnix.sys.ImageExtractor} lays them out: each
+     * as wide as the page url asks, as high as its own shape makes it, cropped or not, and
+     * centred in the height of the higher one; the book's first page on the right in a book read
+     * right to left; past the last page an empty white one as large as the first.
+     */
+    private static final class Spread {
+        final int first;
+        final int width;
+        final RectF crop1, crop2;
+        final boolean rtl;
+        final int bgColor;
+        final int drawableWidth, drawableHeight;
+
+        Spread(final int first, final int width, final RectF crop1, final RectF crop2, final boolean rtl,
+               final int bgColor, final int drawableWidth, final int drawableHeight) {
+            this.first = first;
+            this.width = width;
+            this.crop1 = crop1;
+            this.crop2 = crop2;
+            this.rtl = rtl;
+            this.bgColor = bgColor;
+            this.drawableWidth = drawableWidth;
+            this.drawableHeight = drawableHeight;
+        }
+    }
+
+    /** The size a page has in the spread, in the pixels it was made at, or null if not known. */
+    private static int[] spreadPageSize(final org.ebookdroid.core.codec.CodecDocument doc, final int page,
+                                        final int width, final RectF crop) {
+        final org.ebookdroid.core.codec.CodecPageInfo info = doc.getPageInfo(page);
+        if (info == null || info.width <= 0 || info.height <= 0) {
+            return null;
+        }
+        final float k = (float) info.height / info.width;
+        int w = width;
+        int h = (int) (width * k);
+        if (crop != null) {
+            w = Math.round(w * crop.width());
+            h = Math.round(h * crop.height());
+        }
+        return w > 0 && h > 0 ? new int[]{w, h} : null;
+    }
+
+    /**
+     * Draws the part of a two-page spread on screen: each page's share of it drawn by the codec
+     * at the screen's sharpness, where the page lies in the spread, on the spread's colour.
+     */
+    private static Bitmap drawSpreadDetail(final Spread s, final RectF region, final int width, final int height,
+                                           final boolean invert, final boolean background,
+                                           final RectF textureRegion) {
+        final org.ebookdroid.core.codec.CodecDocument doc = com.foobnix.sys.ImageExtractor.codeCache;
+        if (doc == null || doc.isRecycled() || s.first < 0 || s.width <= 0) {
+            return null;
+        }
+        int count = com.foobnix.sys.ImageExtractor.getPageCount();
+        if (count <= 0) {
+            count = doc.getPageCount();
+        }
+        if (s.first >= count) {
+            return null;
+        }
+        final int[] size1 = spreadPageSize(doc, s.first, s.width, s.crop1);
+        final boolean blank = s.first + 1 >= count;
+        if (!blank && AppSP.get().isCrop && s.crop2 == null) {
+            return null;
+        }
+        final int[] size2 = blank ? size1 : spreadPageSize(doc, s.first + 1, s.width, s.crop2);
+        if (size1 == null || size2 == null) {
+            return null;
+        }
+        final int[] left = s.rtl ? size2 : size1;
+        final int[] right = s.rtl ? size1 : size2;
+        final int spreadWidth = left[0] + right[0];
+        final int spreadHeight = Math.max(left[1], right[1]);
+        // The spread on screen may be scaled down as a whole: its pages are where it puts them
+        final float sx = (float) s.drawableWidth / spreadWidth;
+        final float sy = (float) s.drawableHeight / spreadHeight;
+        if (Math.abs(sx / sy - 1) > 0.02f) {
+            // Not the spread these sizes make: a page drawn in the wrong place is worse than a blur
+            LOG.d("PageDetail", "spread mismatch", s.drawableWidth, s.drawableHeight, spreadWidth, spreadHeight);
+            return null;
+        }
+        final int leftTop = (spreadHeight - left[1]) / 2;
+        final int rightTop = (spreadHeight - right[1]) / 2;
+        final RectF leftPlace = new RectF(0, leftTop * sy, left[0] * sx, (leftTop + left[1]) * sy);
+        final RectF rightPlace = new RectF(left[0] * sx, rightTop * sy, spreadWidth * sx, (rightTop + right[1]) * sy);
+
+        final Bitmap out = Bitmap.createBitmap(width, height, com.foobnix.pdf.info.AppsConfig.CURRENT_BITMAP_ARGB);
+        final Canvas canvas = new Canvas(out);
+        canvas.drawColor(s.bgColor);
+        final float kx = width / region.width();
+        final float ky = height / region.height();
+        final boolean drawn;
+        if (s.rtl) {
+            drawn = drawSpreadPage(doc, canvas, s.first + 1, blank, s.crop2, leftPlace, region, kx, ky, invert)
+                    && drawSpreadPage(doc, canvas, s.first, false, s.crop1, rightPlace, region, kx, ky, invert);
+        } else {
+            drawn = drawSpreadPage(doc, canvas, s.first, false, s.crop1, leftPlace, region, kx, ky, invert)
+                    && drawSpreadPage(doc, canvas, s.first + 1, blank, s.crop2, rightPlace, region, kx, ky, invert);
+        }
+        if (!drawn) {
+            out.recycle();
+            return null;
+        }
+        return background ? MagicHelper.updateWithBackground(out, textureRegion) : out;
+    }
+
+    /** @return false when the page's share of the part could not be drawn */
+    private static boolean drawSpreadPage(final org.ebookdroid.core.codec.CodecDocument doc, final Canvas canvas,
+                                          final int page, final boolean blank, final RectF crop, final RectF place,
+                                          final RectF region, final float kx, final float ky, final boolean invert) {
+        final RectF part = new RectF(place);
+        if (!part.intersect(region)) {
+            return true;
+        }
+        final Rect dest = new Rect(Math.round((part.left - region.left) * kx), Math.round((part.top - region.top) * ky),
+                                   Math.round((part.right - region.left) * kx), Math.round((part.bottom - region.top) * ky));
+        if (dest.width() <= 0 || dest.height() <= 0) {
+            return true;
+        }
+        if (blank) {
+            final Paint white = new Paint();
+            white.setColor(Color.WHITE);
+            canvas.drawRect(dest, white);
+            return true;
+        }
+        final RectF slice = new RectF((part.left - place.left) / place.width(), (part.top - place.top) / place.height(),
+                                      (part.right - place.left) / place.width(), (part.bottom - place.top) / place.height());
+        if (crop != null) {
+            slice.set(crop.left + slice.left * crop.width(), crop.top + slice.top * crop.height(),
+                      crop.left + slice.right * crop.width(), crop.top + slice.bottom * crop.height());
+        }
+        Bitmap bitmap;
+        final org.ebookdroid.core.codec.CodecPage codecPage = doc.getPage(page);
+        try {
+            final BitmapRef ref = codecPage.renderBitmap(dest.width(), dest.height(), slice, false);
+            bitmap = ref == null ? null : ref.getBitmap();
+        } finally {
+            if (!codecPage.isRecycled()) {
+                codecPage.recycle();
+            }
+        }
+        if (bitmap == null) {
+            return false;
+        }
+        if (invert) {
+            final RawBitmap raw = new RawBitmap(bitmap, new Rect(0, 0, bitmap.getWidth(), bitmap.getHeight()));
+            raw.invert();
+            bitmap.recycle();
+            bitmap = raw.toBitmap().getBitmap();
+        }
+        canvas.drawBitmap(bitmap, null, dest, null);
+        bitmap.recycle();
+        return true;
+    }
+
+    /**
      * Two fingers held on the page: the part on screen is drawn at the zoom they hold every half
      * second, a part at a time, so the page is sharp while it is still being zoomed and moved.
      */
@@ -953,8 +1127,21 @@ public class PageImaveView extends View {
     // The page's url, as the page is drawn from it: its crash marks are kept by it
     private String pageUrl;
 
+    // Two pages side by side: the page url's first page and the width each page is made at;
+    // -1 for one page alone
+    private int spreadPage = -1;
+    private int spreadWidth;
+
     public void setPageUrl(final String pageUrl) {
         this.pageUrl = pageUrl;
+        final com.foobnix.pdf.info.PageUrl url = pageUrl == null ? null : com.foobnix.pdf.info.PageUrl.fromString(pageUrl);
+        if (url != null && url.isDouble()) {
+            spreadPage = url.getPage();
+            spreadWidth = url.getWidth();
+        } else {
+            spreadPage = -1;
+            spreadWidth = 0;
+        }
     }
 
     public void addBitmap(Bitmap bitmap) {

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Two pages side by side, the cover alone: 2 and 3. Drawn on the frame all the page icons share (a page at 8,4-24,28 of 32), so
-     side by side they are one size. Tinted where it is shown. -->
+<!-- Two pages side by side, the cover alone: 2 and 3. Two pages wide (3,4-29,28 of 32), as high as
+     the one-page icon (a page at 8,4-24,28), so side by side they are one height. Tinted where it is shown. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="32dp"
     android:height="32dp"
     android:viewportWidth="32"
     android:viewportHeight="32">
     <path
-        android:pathData="M10,4 H22 A2,2 0 0 1 24,6 V26 A2,2 0 0 1 22,28 H10 A2,2 0 0 1 8,26 V6 A2,2 0 0 1 10,4 Z"
+        android:pathData="M5,4 H27 A2,2 0 0 1 29,6 V26 A2,2 0 0 1 27,28 H5 A2,2 0 0 1 3,26 V6 A2,2 0 0 1 5,4 Z"
         android:strokeColor="@color/black"
         android:strokeWidth="2"
         android:strokeLineCap="round"
@@ -19,13 +19,13 @@
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
-        android:pathData="M9.9,13.76 Q9.9,12 11.8,12 Q13.700000000000001,12 13.700000000000001,14.0 Q13.700000000000001,15.6 9.9,20 H13.700000000000001"
+        android:pathData="M7.2,13.2 Q7.2,11 9.5,11 Q11.8,11 11.8,13.5 Q11.8,15.5 7.2,21 H11.8"
         android:strokeColor="@color/black"
         android:strokeWidth="1.4"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
-        android:pathData="M18.3,13.2 Q19.439999999999998,12 20.2,12 Q22.099999999999998,12 22.099999999999998,13.92 Q22.099999999999998,16.0 19.7,16.0 Q22.099999999999998,16.0 22.099999999999998,18.08 Q22.099999999999998,20 20.2,20 Q19.439999999999998,20 18.3,18.8"
+        android:pathData="M20.2,12.5 Q21.58,11 22.5,11 Q24.8,11 24.8,13.4 Q24.8,16 21.89,16 Q24.8,16 24.8,18.6 Q24.8,21 22.5,21 Q21.58,21 20.2,19.5"
         android:strokeColor="@color/black"
         android:strokeWidth="1.4"
         android:strokeLineCap="round"
