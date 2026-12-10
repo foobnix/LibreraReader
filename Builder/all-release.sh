@@ -13,6 +13,18 @@ fi
 
 ./fonts.sh || exit 1
 
+# A Gradle home of its own, so this build runs at the same time as the builds of other apps
+# (LibreraX) without sharing their daemons, caches or locks: ./gradlew -stop at the end only
+# stops the daemons of this home. The settings (signing keys, librera_* folders) stay in the
+# global ~/.gradle/gradle.properties, linked into it. The first build downloads Gradle and the
+# dependencies into it once.
+export GRADLE_USER_HOME="$HOME/.gradle-librerareader"
+mkdir -p "$GRADLE_USER_HOME" || exit 1
+if [ ! -e "$GRADLE_USER_HOME/gradle.properties" ]; then
+  ln -s "$HOME/.gradle/gradle.properties" "$GRADLE_USER_HOME/gradle.properties" || exit 1
+fi
+echo "Gradle home: $GRADLE_USER_HOME"
+
 #/usr/libexec/java_home -V
 if [ "$(uname)" == "Darwin" ]; then
   export JAVA_HOME=`/usr/libexec/java_home -v 24`
