@@ -11,7 +11,6 @@ import android.widget.PopupMenu;
 
 import androidx.appcompat.widget.TooltipCompat;
 
-import com.foobnix.android.utils.Dips;
 import com.foobnix.model.AppSP;
 import com.foobnix.model.AppState;
 import com.foobnix.pdf.info.ExtUtils;
@@ -102,8 +101,8 @@ public class MenuBuilderM {
 
     /** The angle the page is turned by, on one row under its name. */
     /**
-     * The view the book is read in: vertical, paged or musician's (not on e-ink, as the open
-     * dialog has it).
+     * The view the book is read in: vertical or paged. Musician's mode is not offered here; in it
+     * neither is marked.
      */
     public static void addViewModes(final View anchor, final MyPopupMenu p, final DocumentController dc) {
         final java.util.List<Integer> modes = new java.util.ArrayList<>();
@@ -112,14 +111,6 @@ public class MenuBuilderM {
         names.add(AppState.get().nameVerticalMode);
         modes.add(AppState.READING_MODE_BOOK);
         names.add(AppState.get().nameHorizontalMode);
-        if (!Dips.isEInk()) {
-            // Short in a row of choices, unless the reader named the mode themselves
-            final String musician = AppState.get().nameMusicianMode;
-            modes.add(AppState.READING_MODE_MUSICIAN);
-            names.add(musician == null || musician.isEmpty()
-                    || musician.equals(anchor.getContext().getString(R.string.mode_musician))
-                    ? anchor.getContext().getString(R.string.mode_musician_short) : musician);
-        }
 
         final int current = modes.indexOf(AppSP.get().readingMode);
         // The names say what they are: no title over them
