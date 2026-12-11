@@ -142,6 +142,7 @@ public class AppState {
     private static final String[][] OPDS_CATALOGS = {
             {"https://www.gutenberg.org/ebooks.opds/", "Project Gutenberg", "Free eBooks since 1971", ""},
             {"https://unglue.it/api/opds/", "Unglue.it", "Free Creative Commons eBooks", "en"},
+            {"https://firesidefolio.com/opds/catalog", "Fireside Folio", "Free public-domain books, comics and magazines", "en"},
             {"https://gallica.bnf.fr/opds", "Gallica", "Bibliothèque nationale de France", "fr"},
             {"https://www.ebooksgratuits.com/opds/", "Ebooks libres et gratuits", "Livres numériques gratuits", "fr"},
             {"https://ebooks-bnr.com/opds/", "Bibliothèque numérique romande", "Ebooks gratuits", "fr"},
