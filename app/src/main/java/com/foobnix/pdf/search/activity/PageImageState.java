@@ -34,6 +34,12 @@ public class PageImageState {
      * page bitmap is not cropped.
      */
     private final SparseArray<RectF> pagesCrop = new SparseArray<RectF>();
+    /**
+     * The same for half pages, keyed by page * 2 + half - 1: the part of the half (0..1 of it)
+     * kept, which the half's sharp zoom part is drawn from. Halves are rendered on Glide's
+     * threads while the reader reads them, hence the lock.
+     */
+    private final SparseArray<RectF> halvesCrop = new SparseArray<RectF>();
     private Matrix matrix = new Matrix();
 
     public static volatile int currentPage = 0;
@@ -63,6 +69,27 @@ public class PageImageState {
         pagesLinks.clear();
         pagesMarks.clear();
         pagesCrop.clear();
+        synchronized (halvesCrop) {
+            halvesCrop.clear();
+        }
+    }
+
+    /** @param half 1 the left half, 2 the right one */
+    public RectF getHalfCrop(int page, int half) {
+        synchronized (halvesCrop) {
+            final RectF crop = halvesCrop.get(page * 2 + half - 1);
+            return crop == null ? null : new RectF(crop);
+        }
+    }
+
+    public void putHalfCrop(int page, int half, RectF crop) {
+        synchronized (halvesCrop) {
+            if (crop == null) {
+                halvesCrop.remove(page * 2 + half - 1);
+            } else {
+                halvesCrop.put(page * 2 + half - 1, new RectF(crop));
+            }
+        }
     }
 
     public RectF getPageCrop(int page) {
@@ -79,6 +106,9 @@ public class PageImageState {
 
     public void clearPagesCrop() {
         pagesCrop.clear();
+        synchronized (halvesCrop) {
+            halvesCrop.clear();
+        }
     }
 
     public List<TextWord> getSelectedWords(int page) {

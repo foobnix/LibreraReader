@@ -395,7 +395,7 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
             @Override
             public android.graphics.RectF pageRect(View pageView) {
                 final View image = pageView.findViewById(R.id.myImage1);
-                return image instanceof PageImaveView ? ((PageImaveView) image).pageOnScreen(0) : null;
+                return image instanceof PageImaveView ? ((PageImaveView) image).sheetOnScreen() : null;
             }
         });
         viewPager.setPageCurl(pageCurl);

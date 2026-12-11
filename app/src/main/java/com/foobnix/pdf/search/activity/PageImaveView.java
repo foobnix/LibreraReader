@@ -703,15 +703,15 @@ public class PageImaveView extends View {
     }
 
     /**
-     * A page neither cut in two nor turned - those are made up of parts of the page the codec
-     * does not draw by itself; one page or two side by side; a cropped page once the part it
-     * keeps is known - and only the page on screen and those either side of it, which share
+     * A page not turned - made up of parts of the page the codec does not draw by itself; one
+     * page, half of one, or two side by side; a cropped page once the part it keeps is known - and
+     * only the page on screen and those either side of it, which share
      * the zoom and are turned to next.
      */
     private boolean isDetailWanted() {
         return imageDrawable != null && drawableWidth != 0 && drawableHeight != 0 && getWidth() != 0
-                && !AppSP.get().isCut && AppState.get().rotate == 0
-                && (spreadPage >= 0 || isCropMappable(0)) && isAttachedToWindow() && isNearCurrentPage();
+                && (!AppSP.get().isCut || cutHalf != 0) && AppState.get().rotate == 0
+                && (spreadPage >= 0 || cutHalf != 0 || isCropMappable(0)) && isAttachedToWindow() && isNearCurrentPage();
     }
 
     private void renderDetail() {
@@ -786,6 +786,24 @@ public class PageImaveView extends View {
             }
             spread = new Spread(first, spreadWidth, crop1, crop2, AppState.get().isRTLByDefault,
                                 MagicHelper.getBgColor(), drawableWidth, drawableHeight);
+        } else if (cutHalf != 0) {
+            // A cropped half is the part of the half it keeps: the slice is of that part first
+            if (AppSP.get().isCrop) {
+                final RectF crop = PageImageState.get().getHalfCrop(cutPage, cutHalf);
+                if (crop == null) {
+                    LOG.d("PageDetail", "half crop not known", cutPage, cutHalf);
+                    return;
+                }
+                slice.set(crop.left + slice.left * crop.width(), crop.top + slice.top * crop.height(),
+                          crop.left + slice.right * crop.width(), crop.top + slice.bottom * crop.height());
+            }
+            // Half a page: the slice is of the half shown, each half as many whole pixels of the
+            // page made as ImageExtractor cuts it into (an odd last column is left out)
+            final float middle = cutWidth > 0 ? (float) (cutWidth / 2) / cutWidth : 0.5f;
+            final float left = cutHalf == 1 ? 0 : middle;
+            final float right = cutHalf == 1 ? middle : 2 * middle;
+            slice.left = left + slice.left * (right - left);
+            slice.right = left + slice.right * (right - left);
         } else if (AppSP.get().isCrop) {
             // A cropped page is the part of the page it keeps: the slice is of that part
             final RectF crop = PageImageState.get().getPageCrop(pageNumber);
@@ -799,7 +817,8 @@ public class PageImaveView extends View {
         // under: the background lies over the image as made, cropped or not
         final RectF textureRegion = new RectF(region.left / drawableWidth, region.top / drawableHeight,
                                               region.right / drawableWidth, region.bottom / drawableHeight);
-        final int page = pageNumber;
+        // Half a page: the book's page it is half of
+        final int page = cutHalf != 0 ? cutPage : pageNumber;
         final String url = pageUrl;
         final int generation = ++detailGeneration;
         final boolean invert = !AppState.get().isDayNotInvert;
@@ -1131,6 +1150,11 @@ public class PageImaveView extends View {
     // -1 for one page alone
     private int spreadPage = -1;
     private int spreadWidth;
+    // Half a page: which half (1 left, 2 right; 0 a whole page), the book's page, the width the
+    // whole page is made at before it is cut
+    private int cutHalf;
+    private int cutPage;
+    private int cutWidth;
 
     public void setPageUrl(final String pageUrl) {
         this.pageUrl = pageUrl;
@@ -1141,6 +1165,13 @@ public class PageImaveView extends View {
         } else {
             spreadPage = -1;
             spreadWidth = 0;
+        }
+        if (url != null && AppSP.get().isCut && (url.getNumber() == 1 || url.getNumber() == 2)) {
+            cutHalf = url.getNumber();
+            cutPage = url.getPage();
+            cutWidth = url.getWidth();
+        } else {
+            cutHalf = 0;
         }
     }
 
@@ -1402,6 +1433,24 @@ public class PageImaveView extends View {
             return new RectF(left + width / 2, top, left + width, top + height);
         }
         return new RectF(left, top, left + width, top + height);
+    }
+
+    /**
+     * Where the page stands on the view for a page turn's curl: the page drawn, or one not drawn
+     * yet where its paper is shown, as large as the last page drawn - turned back to quickly, the
+     * page before is often still being made, and the curl was then the whole view high, past a
+     * page cropped to its print. Null when no page was drawn yet.
+     */
+    public RectF sheetOnScreen() {
+        if (drawableWidth != 0 && drawableHeight != 0) {
+            return pageOnScreen(0);
+        }
+        if (lastDrawableWidth <= 0 || lastDrawableHeight <= 0) {
+            return null;
+        }
+        final RectF rect = new RectF(0, 0, lastDrawableWidth, lastDrawableHeight);
+        imageMatrix().mapRect(rect);
+        return rect;
     }
 
     private float imageScale() {

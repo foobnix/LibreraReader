@@ -604,7 +604,10 @@ public class ImageExtractor {
             // render, which measures the crop on a much smaller bitmap, cannot replace the
             // rectangle belonging to the page text stored below.
             final boolean mappable = pageUrl.isDoText() && pageUrl.getNumber() == 0 && pageUrl.getRotate() == 0;
-            final RectF appliedCrop = mappable ? new RectF() : null;
+            // A half page's crop, of the half, is kept apart: the half's sharp zoom part is
+            // drawn from it, text selection still stays off for it
+            final boolean half = pageUrl.isDoText() && pageUrl.getNumber() != 0 && pageUrl.getRotate() == 0;
+            final RectF appliedCrop = mappable || half ? new RectF() : null;
 
             if (BookType.DJVU.is(pageUrl.getPath())) {
                 Bitmap sample = pageCodec.renderBitmapSimple(PageCropper.MAX_WIDTH, PageCropper.MAX_HEIGHT, rectF).getBitmap();
@@ -617,10 +620,16 @@ public class ImageExtractor {
 
             if (mappable) {
                 PageImageState.get().putPageCrop(pageUrl.getPage(), appliedCrop);
+            } else if (half) {
+                PageImageState.get().putHalfCrop(pageUrl.getPage(), pageUrl.getNumber(), appliedCrop);
             }
         } else if (pageUrl.isDoText()) {
             // Drop any rectangle left over from an earlier cropped render of this page.
-            PageImageState.get().putPageCrop(pageUrl.getPage(), null);
+            if (pageUrl.getNumber() == 0) {
+                PageImageState.get().putPageCrop(pageUrl.getPage(), null);
+            } else {
+                PageImageState.get().putHalfCrop(pageUrl.getPage(), pageUrl.getNumber(), null);
+            }
         }
 
         if (pageUrl.isInvert()) {

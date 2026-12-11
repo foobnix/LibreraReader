@@ -848,8 +848,11 @@ public class SearchFragment2 extends UIFragment<FileMeta> {
                                            .searchBy(txt, SORT_BY.getByID(AppState.get().sortBy),
                                                    AppState.get().isSortAsc);
 
+            final long queried = SystemClock.uptimeMillis();
             ExtUtils.removeReadBooks(searchBy);
             ExtUtils.removeNotFound(searchBy);
+            LOG.d("SeachFragment2", "books", searchBy.size(), "found on storage in",
+                  SystemClock.uptimeMillis() - queried, "ms");
             if (!Android6.canWrite(LibreraApp.context)) {
                 // Not allowed to read storage yet: what the library knows of it cannot be opened
                 ExtUtils.removeUnreadable(searchBy);
