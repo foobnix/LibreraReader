@@ -237,6 +237,11 @@ public class VerticalModeController extends DocumentController {
 
     @Override
     public void onNextPage(final boolean animate) {
+        if (musicianAtScrollLimit(true)) {
+            ctr.getDocumentController().getView().stopScroller();
+            goToPageCentered(0, animate);
+            return;
+        }
         int page = pageInMiddle() + 1;
 
         // if (AppState.get().isLoopAutoplay) {
@@ -250,16 +255,42 @@ public class VerticalModeController extends DocumentController {
 
     @Override
     public void onPrevPage(final boolean animate) {
+        if (musicianAtScrollLimit(false)) {
+            ctr.getDocumentController().getView().stopScroller();
+            goToPageCentered(getPageCount() - 1, animate);
+            return;
+        }
         int page = pageInMiddle() - 1;
 
         // if (AppState.get().isLoopAutoplay) {
         LOG.d("onPrevPage", page, getPageCount());
-        if (AppSP.get().readingMode == AppState.READING_MODE_MUSICIAN && page == -1) {
-            page = getPageCount() - 1;
+        if (page < 0 && AppSP.get().readingMode == AppState.READING_MODE_MUSICIAN) {
+            // Not at the start - that wrapped above. With the last page cropped shorter than
+            // the screen the middle of the screen can already be the first page while the view
+            // is at the end: turn back to it instead of wrapping round from a start it is not at.
+            page = 0;
         }
         //}
 
         goToPageCentered(page, animate);
+    }
+
+    /**
+     * Whether a page turn is at the end (forward) or the start of the musician's scroll. The
+     * scroll runs round there: forward past the end starts again at the first page, and back
+     * past the start goes to the last. It is read from the scroll limits, not from the page in
+     * the middle of the screen, because with auto-crop on the first or the last page may be
+     * shorter than half the screen: the middle then falls on the page after or before it, and
+     * a turn would aim at that boundary page instead of past it. The clamped scroll would
+     * leave the view where it was, so the wrap would never happen.
+     */
+    private boolean musicianAtScrollLimit(boolean forward) {
+        if (AppSP.get().readingMode != AppState.READING_MODE_MUSICIAN) {
+            return false;
+        }
+        final Rect limits = ctr.getDocumentController().getScrollLimits();
+        final int y = ctr.getDocumentController().getView().getScrollY();
+        return forward ? y >= limits.bottom - 1 : y <= Math.max(limits.top, 0);
     }
 
     /**
