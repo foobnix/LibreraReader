@@ -203,7 +203,9 @@ public class ParallelEpubConversionDeviceTest {
     @Test
     public void pageNumbersOfEveryFileAreCollected() throws Exception {
         Fb2Extractor.epub3Pages.clear();
-        convert(book(), 6);
+        File converted = convert(book(), 6);
+        String chapter = new String(entries(converted).get("OEBPS/ch40.xhtml"), StandardCharsets.UTF_8);
+        assertTrue(chapter.contains("<br/><pn>page 40</pn><br/><a id=\"page40\"></a>"));
         assertEquals(40, Fb2Extractor.epub3Pages.size());
         // In page order, as the contents list them
         assertEquals(Integer.valueOf(1), Fb2Extractor.epub3Pages.keySet().iterator().next());
