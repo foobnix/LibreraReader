@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">あなたは新しい設定を適用する必要があります</string>
    <string name="block_page_movement_horizontally">ロック：ページのドラッグを無効</string>
    <string name="there_are_no_email_applications_installed_">メールアプリがインストールされていません。</string>
+   <string name="saf_book_open_failed">「%1$s」を開けませんでした。ご利用のストレージサービスからファイルを開いてみてください。</string>
    <string name="file_not_found">ファイルが見つかりません</string>
    <string name="you_need_grant_permission5">アプリがあなたの蔵書をすべて検索して表示するには、あなたの許可が必要です。</string>
    <string name="allow">許可</string>

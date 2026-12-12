@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">Àplica sas impostatziones noas tuas</string>
    <string name="block_page_movement_horizontally">Blocadu: su trìsinu de pàginas est disabilitadu</string>
    <string name="there_are_no_email_applications_installed_">Perunu cliente de posta eletrònica installadu</string>
+   <string name="saf_book_open_failed">Impossìbile a abèrrere «%1$s». Proa a abèrrere su documentu dae su servìtziu in ue lu sarvas.</string>
    <string name="file_not_found">Documentu no agatadu</string>
    <string name="you_need_grant_permission5">S\'aplicatzione tenet bisòngiu de su permissu tuo pro atzapare e ammustrare totu sos libros tuos.</string>
    <string name="allow">Permite</string>

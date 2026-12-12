@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">Bạn cần áp dụng các cài đặt mới</string>
    <string name="block_page_movement_horizontally">Chặn trang theo chiều ngang</string>
    <string name="there_are_no_email_applications_installed_">Ứng dụng email không được cài đặt.</string>
+   <string name="saf_book_open_failed">Không thể mở “%1$s”. Hãy thử mở tệp qua dịch vụ lưu trữ của bạn.</string>
    <string name="file_not_found">Tập tin không tìm thấy</string>
    <string name="you_need_grant_permission5">Ứng dụng cần sự cho phép của bạn để tìm và hiển thị tất cả sách của bạn.</string>
    <string name="allow">Cho phép</string>

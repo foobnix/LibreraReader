@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">Musisz zastosować nowe ustawienia</string>
    <string name="block_page_movement_horizontally">Zablokuj ruch strony w poziomie</string>
    <string name="there_are_no_email_applications_installed_">Nie zainstalowano klienta poczty e-mail</string>
+   <string name="saf_book_open_failed">Nie udało się otworzyć pliku „%1$s”. Spróbuj otworzyć plik bezpośrednio w usłudze, w której jest zapisany.</string>
    <string name="file_not_found">Nie znaleziono pliku</string>
    <string name="you_need_grant_permission5">Aplikacja potrzebuje Twojej zgody, aby znaleźć i wyświetlić wszystkie Twoje książki.</string>
    <string name="allow">Zezwól</string>

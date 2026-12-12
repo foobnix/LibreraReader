@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">Die neuen Einstellungen müssen angewendet werden</string>
    <string name="block_page_movement_horizontally">Horizontale Seitenbewegung blockieren</string>
    <string name="there_are_no_email_applications_installed_">E-Mail-Anwendung nicht installiert</string>
+   <string name="saf_book_open_failed">„%1$s“ konnte nicht geöffnet werden. Versuchen Sie, die Datei direkt über Ihren Speicherdienst zu öffnen.</string>
    <string name="file_not_found">Datei nicht gefunden</string>
    <string name="you_need_grant_permission5">Die App benötigt Ihre Erlaubnis, um alle Ihre Bücher zu finden und anzuzeigen.</string>
    <string name="allow">Zulassen</string>

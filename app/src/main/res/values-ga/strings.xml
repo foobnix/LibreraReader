@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">Cuir do chuid socruithe nua i bhfeidhm le do thoil</string>
    <string name="block_page_movement_horizontally">Faoi ghlas: tá tarraingt leathanaigh díchumasaithe</string>
    <string name="there_are_no_email_applications_installed_">Níl aon chliant ríomhphoist suiteáilte</string>
+   <string name="saf_book_open_failed">Níorbh fhéidir “%1$s” a oscailt. Bain triail as an gcomhad a oscailt trí do sheirbhís stórála.</string>
    <string name="file_not_found">Níor aimsíodh comhad</string>
    <string name="you_need_grant_permission5">Teastaíonn do chead ón aip chun do chuid leabhar go léir a aimsiú agus a thaispeáint.</string>
    <string name="allow">Ceadaigh</string>

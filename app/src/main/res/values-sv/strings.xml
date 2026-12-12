@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">Du måste ange de nya inställningarna</string>
    <string name="block_page_movement_horizontally">Blockera sidrörelsen horisontellt</string>
    <string name="there_are_no_email_applications_installed_">E-postprogram inte är installerad.</string>
+   <string name="saf_book_open_failed">Det gick inte att öppna ”%1$s”. Prova att öppna filen direkt från din lagringstjänst.</string>
    <string name="file_not_found">Filen hittades inte</string>
    <string name="you_need_grant_permission5">Appen behöver din tillåtelse för att hitta och visa alla dina böcker.</string>
    <string name="allow">Tillåt</string>

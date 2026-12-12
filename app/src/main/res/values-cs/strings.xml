@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">Použijte prosím vaše nová nastavení</string>
    <string name="block_page_movement_horizontally">Zamknuto: přetažení stránky je zakázáno</string>
    <string name="there_are_no_email_applications_installed_">Není nainstalován žádný e-mailový klient</string>
+   <string name="saf_book_open_failed">Soubor „%1$s“ se nepodařilo otevřít. Zkuste ho otevřít přímo ve službě, kde ho máte uložený.</string>
    <string name="file_not_found">Soubor nenalezen</string>
    <string name="you_need_grant_permission5">Aplikace potřebuje vaše svolení k nalezení a zobrazení všech vašich knih.</string>
    <string name="allow">Povolit</string>

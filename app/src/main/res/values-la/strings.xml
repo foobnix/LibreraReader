@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">You need to apply the new settings</string>
    <string name="block_page_movement_horizontally">Block horizontal page movement</string>
    <string name="there_are_no_email_applications_installed_">No email application installed.</string>
+   <string name="saf_book_open_failed">«%1$s» aperiri non potuit. Conare plicam aperire per ministerium quo plicas tuas servas.</string>
    <string name="file_not_found">Plica abest</string>
    <string name="you_need_grant_permission5">Applicatio permissionem tuam requirit ut omnes libros tuos inveniat et ostentet.</string>
    <string name="allow">Permittere</string>

@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">Anda perlu menerapkan setting baru</string>
    <string name="block_page_movement_horizontally">Blok gerakan halaman secara horisontal</string>
    <string name="there_are_no_email_applications_installed_">Aplikasi email tidak terinstal</string>
+   <string name="saf_book_open_failed">“%1$s” tidak dapat dibuka. Coba buka berkas melalui layanan penyimpanan Anda.</string>
    <string name="file_not_found">Berkas tidak ditemukan</string>
    <string name="you_need_grant_permission5">Aplikasi ini memerlukan izin Anda untuk menemukan dan menampilkan semua buku Anda.</string>
    <string name="allow">Izinkan</string>

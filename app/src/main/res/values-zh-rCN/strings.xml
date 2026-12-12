@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">请应用新设置</string>
    <string name="block_page_movement_horizontally">已锁定:已禁用页面拖动</string>
    <string name="there_are_no_email_applications_installed_">未安装电子邮件客户端</string>
+   <string name="saf_book_open_failed">无法打开“%1$s”。请尝试从你使用的存储服务中打开此文件。</string>
    <string name="file_not_found">文件未找到</string>
    <string name="you_need_grant_permission5">该应用需要您的许可才能查找和显示您的所有书籍。</string>
    <string name="allow">允许</string>

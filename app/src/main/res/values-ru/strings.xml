@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">Чтобы изменения вступили в силу, необходимо применить новые настройки</string>
    <string name="block_page_movement_horizontally">Если замочек \"закрыть\", страницы не будут смещаться в стороны</string>
    <string name="there_are_no_email_applications_installed_">Приложения для работы с E-mail не установлены</string>
+   <string name="saf_book_open_failed">Не удалось открыть «%1$s». Попробуйте открыть файл через свой сервис хранения данных.</string>
    <string name="file_not_found">Файл не найден</string>
    <string name="you_need_grant_permission5">Приложению требуется ваше разрешение для поиска и отображения всех ваших книг.</string>
    <string name="allow">Разрешить</string>

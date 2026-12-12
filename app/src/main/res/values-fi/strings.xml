@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">Ota uudet asetukset vielä käyttöön</string>
    <string name="block_page_movement_horizontally">Lukittu: sivun raahaaminen on pois käytöstä</string>
    <string name="there_are_no_email_applications_installed_">Sähköpostisovellusta ei ole asennettuna.</string>
+   <string name="saf_book_open_failed">Tiedostoa ”%1$s” ei voitu avata. Kokeile avata tiedosto suoraan tallennuspalvelustasi.</string>
    <string name="file_not_found">Tiedostoa ei löytynyt</string>
    <string name="you_need_grant_permission5">Sovellus tarvitsee lupasi kaikkien kirjojen löytämiseen ja näyttämiseen.</string>
    <string name="allow">Salli</string>

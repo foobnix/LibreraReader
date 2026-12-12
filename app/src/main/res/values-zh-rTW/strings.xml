@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">需要應用此新設置？</string>
    <string name="block_page_movement_horizontally">禁用頁面移動</string>
    <string name="there_are_no_email_applications_installed_">沒有安裝電子郵件!</string>
+   <string name="saf_book_open_failed">無法開啟「%1$s」。請嘗試從你使用的儲存服務開啟這個檔案。</string>
    <string name="file_not_found">無結果</string>
    <string name="you_need_grant_permission5">該應用程式需要您的許可才能找到和顯示您的所有書籍。</string>
    <string name="allow">允許</string>

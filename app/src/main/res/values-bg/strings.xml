@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">Моля, приложете новите си настройки</string>
    <string name="block_page_movement_horizontally">Заключено: плъзгането на страници е забранено</string>
    <string name="there_are_no_email_applications_installed_">Не е инсталиран клиент за имейл</string>
+   <string name="saf_book_open_failed">„%1$s“ не може да се отвори. Опитайте да отворите файла през услугата за съхранение, която използвате.</string>
    <string name="file_not_found">Файлът не е намерен</string>
    <string name="you_need_grant_permission5">Приложението се нуждае от вашето разрешение, за да намери и покаже всички ваши книги.</string>
    <string name="allow">Разреши</string>

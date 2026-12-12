@@ -245,6 +245,7 @@
    <string name="you_neet_to_apply_the_new_settings">Жаңа параметрлерді қолданыңыз</string>
    <string name="block_page_movement_horizontally">Құлыпталған: бет апару мүмкіндігі өшірілген</string>
    <string name="there_are_no_email_applications_installed_">Электрондық пошта клиенті орнатылмаған</string>
+   <string name="saf_book_open_failed">«%1$s» файлын ашу мүмкін болмады. Файлды өзіңіз пайдаланатын сақтау қызметі арқылы ашып көріңіз.</string>
    <string name="file_not_found">Файл табылмады</string>
    <string name="you_need_grant_permission5">Қолданбаға барлық кітаптарыңызды табу және көрсету үшін сіздің рұқсатыңыз қажет.</string>
    <string name="allow">Рұқсат беру</string>
