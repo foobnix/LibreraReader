@@ -517,7 +517,9 @@ public class PdfiumEngineDeviceTest {
             page.addMarkupAnnotation(quadPoints, AnnotationType.HIGHLIGHT, Colors.toMupdfColor(Color.YELLOW));
 
             assertTrue("the document now has changes", pdfium.hasChanges());
-            final List<Annotation> annotations = page.getAnnotations();
+            // The fixture already has a URI link, which PDFium can also list as an annotation.
+            final List<Annotation> annotations = new ArrayList<>(page.getAnnotations());
+            annotations.removeIf(annotation -> annotation.type == AnnotationType.LINK);
             assertEquals("the highlight is listed: " + annotations, 1, annotations.size());
             assertEquals(AnnotationType.HIGHLIGHT, annotations.get(0).type);
             assertTrue("the annotation knows its page", page.getPageHandle() != 0);
