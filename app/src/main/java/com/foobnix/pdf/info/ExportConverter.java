@@ -205,7 +205,7 @@ public class ExportConverter {
 
         IO.writeObjSync(AppProfile.syncBookmarks, resObj2);
 
-        SharedBooks.cache.clear();
+        SharedBooks.clearCache();
 
     }
 
