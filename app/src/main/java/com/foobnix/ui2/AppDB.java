@@ -556,6 +556,16 @@ public class AppDB {
         return fileMetaDao.load(path);
     }
 
+    /** Update only reading progress, preserving concurrently extracted book metadata. */
+    public void updateReadingProgress(String path, float progress) {
+        FileMetaDao dao = fileMetaDao;
+        if (dao == null) return;
+        dao.getDatabase().execSQL("UPDATE FILE_META SET IS_RECENT_PROGRESS=? WHERE PATH=?",
+                new Object[]{progress, path});
+        FileMeta cached = dao.load(path);
+        if (cached != null) cached.setIsRecentProgress(progress);
+    }
+
     public FileMeta getOrCreate(String path) {
         if (fileMetaDao == null) {
             FileMeta fileMeta = new FileMeta(path);
