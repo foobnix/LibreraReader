@@ -584,6 +584,15 @@ public abstract class HorizontalModeController extends DocumentController {
 
     }
 
+    @Override protected void forgetShownMark(final AppAnnotation annotation) {
+        final android.util.SparseArray<List<AnnotationsFinder.Drawn>> shown = PageImageState.get().pagesMarks;
+        for (int i = 0; i < shown.size(); i++) {
+            shown.setValueAt(i, without(shown.valueAt(i), annotation));
+        }
+        EventBus.getDefault()
+                .post(new InvalidateMessage());
+    }
+
     @Override public void clearSelectedText() {
         EventBus.getDefault()
                 .post(new MessagePageXY(MessagePageXY.TYPE_HIDE));

@@ -202,6 +202,23 @@ public class VerticalModeController extends DocumentController {
     }
 
     @Override
+    protected void forgetShownMark(final AppAnnotation annotation) {
+        if (ctr == null || ctr.getDocumentModel() == null) {
+            return;
+        }
+        final Page[] pages = ctr.getDocumentModel().getPages();
+        if (pages == null) {
+            return;
+        }
+        for (Page page : pages) {
+            if (page != null) {
+                page.marks = without(page.marks, annotation);
+            }
+        }
+        ctr.getDocumentController().toggleRenderingEffects();
+    }
+
+    @Override
     public void clearSelectedText() {
         EventBus.getDefault().post(new MessagePageXY(MessagePageXY.TYPE_HIDE));
         ctr.getDocumentController().clearSelectedText();

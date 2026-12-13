@@ -1940,7 +1940,33 @@ public abstract class DocumentController {
         }
         AnnotationsData.get().remove(annotation);
         AnnotationsFinder.invalidate();
+        forgetShownMark(annotation);
         LOG.d("removeAnnotation", annotation);
+    }
+
+    /**
+     * Takes a removed mark off the pages that are already showing it, and draws them again.
+     *
+     * A page works out its marks once, when it is decoded, and keeps them: a mark removed from
+     * the list of bookmarks, away from the page, stayed drawn on it until the page was decoded
+     * again, though it was no longer anywhere to be found.
+     */
+    protected void forgetShownMark(final AppAnnotation annotation) {
+    }
+
+    /** The marks a page shows, without one; the same list when it was not among them. */
+    protected static List<AnnotationsFinder.Drawn> without(final List<AnnotationsFinder.Drawn> marks,
+                                                          final AppAnnotation annotation) {
+        if (marks == null || marks.isEmpty()) {
+            return marks;
+        }
+        final List<AnnotationsFinder.Drawn> result = new ArrayList<AnnotationsFinder.Drawn>(marks.size());
+        for (AnnotationsFinder.Drawn mark : marks) {
+            if (!annotation.equals(mark.annotation)) {
+                result.add(mark);
+            }
+        }
+        return result.size() == marks.size() ? marks : result;
     }
 
     public void showEditDialogIfNeed() {

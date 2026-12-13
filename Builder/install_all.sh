@@ -2,7 +2,7 @@
 
 # Where copyApks puts the builds: librera_builds_dir in the global ~/.gradle/gradle.properties
 BUILDS_DIR=$(sed -n 's/^librera_builds_dir=//p' "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties" | tail -n 1)
-if [ "debug" != "$1" ] && [ -z "$BUILDS_DIR" ]; then
+if [ "debug" != "$1" ] && [ ! -d "$1" ] && [ -z "$BUILDS_DIR" ]; then
   echo "ERROR: librera_builds_dir is not set in ~/.gradle/gradle.properties"
   exit 1
 fi
@@ -14,6 +14,10 @@ else
   if [ -z "$1" ]; then
     echo "==[Testing]=="
     APK="$BUILDS_DIR"
+  elif [ -d "$1" ]; then
+    # a folder of APKs given by its path, e.g. the build output of one flavour
+    echo "==[$1]=="
+    APK="$1"
   else
     echo "==[$1]=="
     APK="$BUILDS_DIR/$1"

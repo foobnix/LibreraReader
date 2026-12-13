@@ -1,5 +1,16 @@
 #!/usr/bin/env bash
 
+# How long the whole script took, from here to the end: printed when it ends, also when it stops
+# on an error (the exit status is kept)
+SCRIPT_START=$(date +%s)
+echo "Started: $(date '+%H:%M:%S')"
+print_build_time() {
+  local STATUS=$? ELAPSED=$(( $(date +%s) - SCRIPT_START ))
+  printf "Finished: %s, took %dm %02ds%s\n" "$(date '+%H:%M:%S')" $((ELAPSED / 60)) $((ELAPSED % 60)) \
+    "$([ $STATUS -ne 0 ] && echo " (FAILED, exit $STATUS)")"
+}
+trap print_build_time EXIT
+
 # The whole release, built on the MuPDF there is a link script for: ./all-release.sh 1.28.5
 # (or through all-release-1.28.5.sh). The MuPDF version is written beside the builds.
 MUPDF=${1:-1.28.5}
@@ -53,23 +64,36 @@ if [ -z "$CODE_AFTER" ] || [ "$CODE_AFTER" = "$CODE_BEFORE" ]; then
 fi
 echo "Version raised: $CODE_BEFORE -> $CODE_AFTER"
 
+# updateFDroid writes the raised version into app/build.gradle as the F-Droid one as well. The
+# flavours are built in one gradle run, and an "Fdroid" task in it gives every APK of the run the
+# F-Droid version, so the two must be the same.
+FDROID_CODE=$(sed -n 's/^ *FDroidCodeNumber = //p' app/build.gradle | tr -d ' \r')
+FDROID_VERSION=$(sed -n 's/^ *FDroidVersionNumber = "\(.*\)"/\1/p' app/build.gradle | tr -d '\r')
+APP_VERSION=$(sed -n 's/^appVersionNumberBase=//p' app/gradle.properties | tr -d ' \r').$(sed -n 's/^appVersionNumberIndex=//p' app/gradle.properties | tr -d ' \r')
+if [ "$FDROID_CODE" != "$CODE_AFTER" ] || [ "$FDROID_VERSION" != "$APP_VERSION" ]; then
+  echo "ERROR: F-Droid version $FDROID_VERSION ($FDROID_CODE) is not $APP_VERSION ($CODE_AFTER)"
+  exit 1
+fi
+
 #./gradlew assemblePdf_v2Release bundlePdf_v2Release
 #./gradlew assembleEbookaRelease bundleEbookaRelease
 
 
-./gradlew --no-build-cache assembleLibreraRelease -Pmupdf=$MUPDF || exit 1
-./gradlew --no-build-cache assemblePdf_v2Release -Pmupdf=$MUPDF || exit 1
-./gradlew --no-build-cache assembleEbookaRelease -Pmupdf=$MUPDF || exit 1
-./gradlew --no-build-cache assemblePdf_classicRelease -Pmupdf=$MUPDF || exit 1
-./gradlew --no-build-cache assembleTts_readerRelease -Pmupdf=$MUPDF || exit 1
-./gradlew --no-build-cache assembleEpub_readerRelease -Pmupdf=$MUPDF || exit 1
-./gradlew --no-build-cache assembleProRelease -Pmupdf=$MUPDF || exit 1
-./gradlew --no-build-cache assembleTts_readerRelease -Pmupdf=$MUPDF || exit 1
-./gradlew --no-build-cache assembleEpub_readerRelease -Pmupdf=$MUPDF || exit 1
-./gradlew --no-build-cache assembleFdroidRelease -Pmupdf=$MUPDF || exit 1
-
-./gradlew --no-build-cache assembleFdroidWRelease -Pmupdf=$MUPDF || exit 1
-./gradlew --no-build-cache assembleProWRelease -Pmupdf=$MUPDF || exit 1
+# Every flavour in one gradle run, so the project is configured once, not once per APK. The
+# F-Droid flavours can share it: updateFDroid gave them the same version as the others (checked
+# above), and an "Fdroid" task in a run gives every APK of it the F-Droid version.
+./gradlew --no-build-cache \
+  assembleLibreraRelease \
+  assemblePdf_v2Release \
+  assembleEbookaRelease \
+  assemblePdf_classicRelease \
+  assembleTts_readerRelease \
+  assembleEpub_readerRelease \
+  assembleProRelease \
+  assembleProWRelease \
+  assembleFdroidRelease \
+  assembleFdroidWRelease \
+  -Pmupdf=$MUPDF || exit 1
 
 
 ./gradlew --no-build-cache copyApks -Prelease -Pmupdf=$MUPDF || exit 1

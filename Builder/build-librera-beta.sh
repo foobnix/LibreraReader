@@ -1,4 +1,15 @@
 #!/usr/bin/env bash
+
+# How long the whole script took, from here to the end: printed when it ends, also when it stops
+# on an error (the exit status is kept)
+SCRIPT_START=$(date +%s)
+echo "Started: $(date '+%H:%M:%S')"
+print_build_time() {
+  local STATUS=$? ELAPSED=$(( $(date +%s) - SCRIPT_START ))
+  printf "Finished: %s, took %dm %02ds%s\n" "$(date '+%H:%M:%S')" $((ELAPSED / 60)) $((ELAPSED % 60)) \
+    "$([ $STATUS -ne 0 ] && echo " (FAILED, exit $STATUS)")"
+}
+trap print_build_time EXIT
 #./fonts.sh
 
 # every translation must have the same number of lines as the English strings.xml
@@ -74,6 +85,17 @@ if [ -z "$CODE_AFTER" ] || [ "$CODE_AFTER" = "$CODE_BEFORE" ]; then
 fi
 echo "Version raised: $CODE_BEFORE -> $CODE_AFTER"
 
+# updateFDroid writes the raised version into app/build.gradle as the F-Droid one as well. The
+# flavours are built in one gradle run, and an "Fdroid" task in it gives every APK of the run the
+# F-Droid version, so the two must be the same.
+FDROID_CODE=$(sed -n 's/^ *FDroidCodeNumber = //p' app/build.gradle | tr -d ' \r')
+FDROID_VERSION=$(sed -n 's/^ *FDroidVersionNumber = "\(.*\)"/\1/p' app/build.gradle | tr -d '\r')
+APP_VERSION=$(sed -n 's/^appVersionNumberBase=//p' app/gradle.properties | tr -d ' \r').$(sed -n 's/^appVersionNumberIndex=//p' app/gradle.properties | tr -d ' \r')
+if [ "$FDROID_CODE" != "$CODE_AFTER" ] || [ "$FDROID_VERSION" != "$APP_VERSION" ]; then
+  echo "ERROR: F-Droid version $FDROID_VERSION ($FDROID_CODE) is not $APP_VERSION ($CODE_AFTER)"
+  exit 1
+fi
+
 # One pass per MuPDF, the version is only raised once: every beta is of the same Librera
 for MUPDF in "${MUPDF_VERSIONS[@]}"; do
   echo "=================="
@@ -85,17 +107,21 @@ for MUPDF in "${MUPDF_VERSIONS[@]}"; do
   # the native library of the MuPDF before must not end up in these APKs
   ./gradlew --no-build-cache clean || exit 1
 
-  ./gradlew --no-build-cache assembleProRelease -Pmupdf=$MUPDF || exit 1
-  ./gradlew --no-build-cache assembleLibreraRelease -Pmupdf=$MUPDF || exit 1
-  ./gradlew --no-build-cache assembleFdroidRelease -Pmupdf=$MUPDF || exit 1
-  
+  # Every flavour in one gradle run, so the project is configured once, not once per APK. The
+  # F-Droid flavours can share it: updateFDroid gave them the same version as the others (checked
+  # above), and an "Fdroid" task in a run gives every APK of it the F-Droid version.
+  #
   # proW holds no MuPDF, so -Pmupdf says nothing about what is in it; it is passed all the same
   # so the APK is named like the others and copyApks prunes the previous beta's by the same
   # pattern. Built inside this loop because the clean above would otherwise drop its outputs
   # before copyApks runs.
-  
-  ./gradlew --no-build-cache assembleFdroidWRelease -Pmupdf=$MUPDF || exit 1
-  ./gradlew --no-build-cache assembleProWRelease -Pmupdf=$MUPDF || exit 1
+  ./gradlew --no-build-cache \
+    assembleProRelease \
+    assembleLibreraRelease \
+    assembleFdroidRelease \
+    assembleFdroidWRelease \
+    assembleProWRelease \
+    -Pmupdf=$MUPDF || exit 1
 
   ####################################
 
@@ -113,3 +139,6 @@ cd Builder
 ./remove_all.sh
 # The betas are in a folder of their own now: LibreraPro inside librera_builds_dir
 ./install_all.sh LibreraPro
+# Librera Reader (com.foobnix.pdf.reader) is not copied to the Testing folders, so it is installed
+# from its build output: the APKs of the last MuPDF built above
+./install_all.sh "$(cd .. && pwd)/app/build/outputs/apk/librera/release"
