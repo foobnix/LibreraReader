@@ -946,6 +946,21 @@ public abstract class HorizontalModeController extends DocumentController {
     }
 
     @Override
+    public String getSelectionSentence() {
+        final List<TextWord> words = PageImageState.get().getSelectedWords(currentPage);
+        if (words == null || words.isEmpty()) {
+            return "";
+        }
+        final int page = docPageOf(currentPage, words.get(0).number);
+        return com.foobnix.words.Sentences.around(PageImageState.get().pagesText.get(page), words);
+    }
+
+    @Override
+    public void redrawPage() {
+        EventBus.getDefault().post(new InvalidateMessage());
+    }
+
+    @Override
     public int[] getSelectionPlace(final String text) {
         final List<TextWord> words = PageImageState.get().getSelectedWords(currentPage);
         if (words == null || words.isEmpty()) {

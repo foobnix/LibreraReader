@@ -1714,6 +1714,10 @@ public class DragingDialogs {
                                          boolean withAnnotation1,
                                          final Runnable reloadUI,
                                          final MessageEditMark edit) {
+        if (edit == null) {
+            com.foobnix.words.WordsMenu.show(anchor, controller);
+            return;
+        }
         final boolean withAnnotation = AppsConfig.isPDF_DRAW_ENABLE() && withAnnotation1;
         new DragingPopup(R.string.text, anchor, 300, 400) {
             @Override public View getContentView(LayoutInflater inflater) {
