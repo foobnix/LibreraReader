@@ -1,0 +1,93 @@
+name: Build debug APK
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      MUPDF_VERSION: "1.28.6"
+      ABI: arm64-v8a
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install NDK r29
+        run: |
+          NDK_PKG=$(sdkmanager --list 2>/dev/null | grep -o 'ndk;29\.[0-9.]*' | sort -V | tail -1)
+          echo "Using $NDK_PKG"
+          yes | sdkmanager "$NDK_PKG" > /dev/null
+          echo "NDK_DIR=$ANDROID_SDK_ROOT/ndk/${NDK_PKG#ndk;}" >> "$GITHUB_ENV"
+
+      - name: Gradle properties for CI
+        run: |
+          mkdir -p ~/.gradle
+          {
+            echo "librera_ndk_dir=$NDK_DIR"
+            echo "RELEASE_STORE_FILE=debug-fork.keystore"
+            echo "RELEASE_STORE_PASSWORD=android"
+            echo "RELEASE_KEY_ALIAS=androiddebugkey"
+            echo "RELEASE_KEY_PASSWORD=android"
+            echo "org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8"
+          } >> ~/.gradle/gradle.properties
+
+      - name: Restore native libraries
+        id: native-cache
+        uses: actions/cache@v4
+        with:
+          path: native-out
+          key: native-${{ env.ABI }}-${{ env.MUPDF_VERSION }}-${{ hashFiles('Builder/jni/**', 'Builder/link_to_mupdf_1.28.6.sh') }}
+
+      - name: Build native libraries
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ make pkg-config xxd libglu1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev mesa-common-dev
+          cd Builder
+          sed -i -e '1a set -e' -e 's/mkdir /mkdir -p /g' -e 's/rm -r \$LIBS/rm -rf $LIBS/' -e 's/make release/make -j$(nproc) release/' -e 's/--recursive/--recursive --depth 1 --shallow-submodules/' \
+                 -e 's|"\$NDK" NDK_APPLICATION_MK|"$NDK" -j$(nproc) NDK_APPLICATION_MK|' \
+                 -e '/APP_ABI=armeabi-v7a/d' -e '/APP_ABI=x86 /d' -e '/APP_ABI=x86_64 /d' \
+                 -e 's/APP_ABI=arm64-v8a   APP_PLATFORM=android-24 &/APP_ABI=arm64-v8a APP_PLATFORM=android-24/' \
+                 -e 's/for ABI in armeabi-v7a arm64-v8a x86 x86_64/for ABI in arm64-v8a/' \
+                 link_to_mupdf_${MUPDF_VERSION}.sh
+          ./link_to_mupdf_${MUPDF_VERSION}.sh
+          mkdir -p ../native-out/$ABI
+          cp -p mupdf-${MUPDF_VERSION}/platform/librera/libs-nomupdf/$ABI/*.so ../native-out/$ABI/
+          ls -la ../native-out/$ABI
+
+      - name: Place native libraries
+        run: |
+          rm -rf app/src/main/jniLibs app/src/noMupdf/jniLibs
+          mkdir -p app/src/noMupdf/jniLibs
+          cp -r native-out/$ABI app/src/noMupdf/jniLibs/
+
+      - name: Prepare Gradle files for the fdroidW build
+        run: |
+          sed -i -e '/libDepFree/d' -e '/libDepPro/d' -e '/foojay/d' settings.gradle.kts
+          sed -i -e '/enable = true/d' -e '/_appGdriveKey/d' -e '/_admob/d' -e '/googleServices/d' -e '/dep_/d' app/build.gradle
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        run: ./gradlew --no-configuration-cache :app:assembleFdroidWDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: librera-words-debug-apk
+          path: app/build/outputs/apk/fdroidW/debug/*.apk
+          if-no-files-found: error
