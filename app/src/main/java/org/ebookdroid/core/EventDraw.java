@@ -255,6 +255,11 @@ public class EventDraw implements IEvent {
 
     /** The reader's own highlights, underlines and strikethroughs. */
     private void drawAnnotations(final Page page) {
+        for (final RectF normalized : com.foobnix.words.UnknownWords.get().rectsOn(page.texts)) {
+            final RectF rect = page.getPageRegion(pageBounds, new RectF(normalized));
+            rect.offset(-viewState.viewBase.x, -viewState.viewBase.y);
+            AnnotationsPainter.draw(canvas, rect, com.foobnix.words.UnknownWords.MARK);
+        }
         if (LengthUtils.isEmpty(page.marks)) {
             return;
         }

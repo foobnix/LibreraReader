@@ -308,6 +308,12 @@ public class PageImaveView extends View {
     }
 
     private void drawMarks(Canvas canvas, int number) {
+        if (!AppSP.get().isCut && isCropMappable(number)) {
+            final TextWord[][] words = PageImageState.get().pagesText.get(docPageOf(number));
+            for (RectF rect : com.foobnix.words.UnknownWords.get().rectsOn(words)) {
+                AnnotationsPainter.draw(canvas, transform(rect, number), com.foobnix.words.UnknownWords.MARK);
+            }
+        }
         for (AnnotationsFinder.Drawn mark : getPageMarks(number)) {
             for (RectF rect : mark.rects) {
                 AnnotationsPainter.draw(canvas, transform(rect, number), mark.annotation);

@@ -77,6 +77,12 @@ android {
     }
 
     signingConfigs {
+        forkDebug {
+            storeFile file('debug-fork.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
         release {
             storeFile file(RELEASE_STORE_FILE)
             storePassword RELEASE_STORE_PASSWORD
@@ -96,6 +102,9 @@ android {
         }
         debug {
             debuggable = true
+            signingConfig = signingConfigs.forkDebug
+            applicationIdSuffix = '.words'
+            manifestPlaceholders = [appName: "Librera Words"]
         }
     }
 

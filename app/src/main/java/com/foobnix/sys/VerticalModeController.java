@@ -202,6 +202,19 @@ public class VerticalModeController extends DocumentController {
     }
 
     @Override
+    public String getSelectionSentence() {
+        final int first = ctr.getDocumentController().getFirstVisiblePage();
+        final int last = ctr.getDocumentController().getLastVisiblePage();
+        for (int i = first; i < last + 1; i++) {
+            final Page page = ctr.getDocumentModel().getPageByDocIndex(i);
+            if (page != null && page.selectedText != null && !page.selectedText.isEmpty()) {
+                return com.foobnix.words.Sentences.around(page.texts, page.selectedText);
+            }
+        }
+        return "";
+    }
+
+    @Override
     public void clearSelectedText() {
         EventBus.getDefault().post(new MessagePageXY(MessagePageXY.TYPE_HIDE));
         ctr.getDocumentController().clearSelectedText();

@@ -112,6 +112,19 @@
         </provider>
 
         <activity
+            android:name="com.foobnix.words.WordsActivity"
+            android:exported="true"
+            android:icon="${appIcon}"
+            android:label="Мои слова"
+            android:taskAffinity="com.foobnix.words"
+            android:theme="@android:style/Theme.DeviceDefault.Light">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name="com.foobnix.zipmanager.SendReceiveActivity"
             android:exported="true"
             android:launchMode="singleTask">

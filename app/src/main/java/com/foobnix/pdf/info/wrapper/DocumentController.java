@@ -1389,6 +1389,10 @@ public abstract class DocumentController {
     public void redrawPage() {
     }
 
+    public String getSelectionSentence() {
+        return "";
+    }
+
     public abstract void updateRendering();
 
     public void goToPageByTTS() {
