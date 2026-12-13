@@ -1940,33 +1940,50 @@ public abstract class DocumentController {
         }
         AnnotationsData.get().remove(annotation);
         AnnotationsFinder.invalidate();
-        forgetShownMark(annotation);
+        updateShownMark(annotation, null);
         LOG.d("removeAnnotation", annotation);
     }
 
-    /**
-     * Takes a removed mark off the pages that are already showing it, and draws them again.
-     *
-     * A page works out its marks once, when it is decoded, and keeps them: a mark removed from
-     * the list of bookmarks, away from the page, stayed drawn on it until the page was decoded
-     * again, though it was no longer anywhere to be found.
-     */
-    protected void forgetShownMark(final AppAnnotation annotation) {
+    /** After a mark's colour or kind was changed away from the page: the pages show it so. */
+    public void markChanged(final AppAnnotation annotation) {
+        if (annotation == null) {
+            return;
+        }
+        AnnotationsFinder.invalidate();
+        updateShownMark(annotation, annotation);
     }
 
-    /** The marks a page shows, without one; the same list when it was not among them. */
-    protected static List<AnnotationsFinder.Drawn> without(final List<AnnotationsFinder.Drawn> marks,
-                                                          final AppAnnotation annotation) {
+    /**
+     * Puts a changed mark on the pages already showing it, or with null takes a removed one off,
+     * and draws them again.
+     *
+     * A page works out its marks once, when it is decoded, and keeps them: a mark removed or
+     * changed from the list of bookmarks, away from the page, stayed drawn as it was until the
+     * page was decoded again.
+     */
+    protected void updateShownMark(final AppAnnotation annotation, final AppAnnotation replacement) {
+    }
+
+    /** The marks a page shows, with one replaced or, for null, left out; the same list if absent. */
+    protected static List<AnnotationsFinder.Drawn> replaced(final List<AnnotationsFinder.Drawn> marks,
+                                                           final AppAnnotation annotation,
+                                                           final AppAnnotation replacement) {
         if (marks == null || marks.isEmpty()) {
             return marks;
         }
+        boolean found = false;
         final List<AnnotationsFinder.Drawn> result = new ArrayList<AnnotationsFinder.Drawn>(marks.size());
         for (AnnotationsFinder.Drawn mark : marks) {
             if (!annotation.equals(mark.annotation)) {
                 result.add(mark);
+                continue;
+            }
+            found = true;
+            if (replacement != null) {
+                result.add(new AnnotationsFinder.Drawn(replacement, mark.rects));
             }
         }
-        return result.size() == marks.size() ? marks : result;
+        return found ? result : marks;
     }
 
     public void showEditDialogIfNeed() {

@@ -37,10 +37,25 @@
 
         <!-- Ringed like the buttons the settings panel is drawn with, rather than the
              platform's grey slabs. The dialog colours the rings when it binds them. -->
+        <!-- While rows are being picked: edits the one picked row -->
+        <TextView
+            android:id="@+id/editBookmarkSelected"
+            style="@style/textLink"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="3dip"
+            android:layout_marginLeft="3dip"
+            android:layout_marginRight="3dip"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:textAllCaps="true"
+            android:visibility="gone"
+            android:text="@string/edit" />
+
         <TextView
             android:id="@+id/addBookmarkNormal"
             style="@style/textLink"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginBottom="3dip"
             android:layout_marginLeft="3dip"
@@ -53,7 +68,7 @@
         <TextView
             android:id="@+id/addPageBookmarkQuick"
             style="@style/textLink"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginBottom="3dip"
             android:layout_marginLeft="3dip"

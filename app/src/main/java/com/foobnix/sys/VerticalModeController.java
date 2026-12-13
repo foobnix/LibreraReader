@@ -202,7 +202,7 @@ public class VerticalModeController extends DocumentController {
     }
 
     @Override
-    protected void forgetShownMark(final AppAnnotation annotation) {
+    protected void updateShownMark(final AppAnnotation annotation, final AppAnnotation replacement) {
         if (ctr == null || ctr.getDocumentModel() == null) {
             return;
         }
@@ -212,7 +212,7 @@ public class VerticalModeController extends DocumentController {
         }
         for (Page page : pages) {
             if (page != null) {
-                page.marks = without(page.marks, annotation);
+                page.marks = replaced(page.marks, annotation, replacement);
             }
         }
         ctr.getDocumentController().toggleRenderingEffects();

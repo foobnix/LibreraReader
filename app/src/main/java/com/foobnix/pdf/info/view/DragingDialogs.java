@@ -2820,6 +2820,27 @@ public class DragingDialogs {
         TTSEngine.fastTTSBookmakr(controller);
     }
 
+    /** The largest size up to full that puts the button's words on its one line uncut. */
+    private static void fitTextToWidth(final TextView button, final float fullSize) {
+        final int width = button.getWidth() - button.getTotalPaddingLeft() - button.getTotalPaddingRight();
+        if (width <= 0) {
+            return;
+        }
+        // These buttons are all in capitals, and capitals are wider
+        final String text = button.getText().toString().toUpperCase(java.util.Locale.getDefault());
+        final android.text.TextPaint paint = new android.text.TextPaint(button.getPaint());
+        final float min = Dips.spToPx(9);
+        float size = fullSize;
+        paint.setTextSize(size);
+        while (size > min && paint.measureText(text) > width) {
+            size -= 1;
+            paint.setTextSize(size);
+        }
+        if (Math.abs(button.getTextSize() - size) > 0.5f) {
+            button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
+        }
+    }
+
     public static void dialogShowBookmarks(final FrameLayout anchor,
                                            final DocumentController controller,
                                            final Runnable onRefeshUI) {
@@ -2849,6 +2870,10 @@ public class DragingDialogs {
                 if (appBookmark instanceof BookmarksAdapter.Header) {
                     return;
                 }
+                if (bookmarksAdapter.isSelecting()) {
+                    bookmarksAdapter.toggle(appBookmark);
+                    return;
+                }
                 if (appBookmark.isF) {
                     controller.floatingBookmark = appBookmark;
                 } else {
@@ -2869,17 +2894,16 @@ public class DragingDialogs {
                                            final int position,
                                            final long id) {
                 final AppBookmark item = objects.get(position);
-                // A section title is not a bookmark, and a mark's text belongs to the book - it
-                // is removed with the cross, not renamed here
-                if (item instanceof BookmarksAdapter.Header || item instanceof BookmarksAdapter.Mark) {
+                if (item instanceof BookmarksAdapter.Header) {
                     return true;
                 }
-                ListBoxHelper.showEditDeleteDialog(item,
-                                                   controller,
-                                                   bookmarksAdapter,
-                                                   objects,
-                                                   allData,
-                                                   onRefeshUI);
+                // The same for a bookmark and a mark: start picking rows - to edit one, to
+                // remove with its cross, or to share several at once
+                if (bookmarksAdapter.isSelecting()) {
+                    bookmarksAdapter.toggle(item);
+                } else {
+                    bookmarksAdapter.startSelecting(item);
+                }
                 return true;
             }
         };
@@ -2942,7 +2966,6 @@ public class DragingDialogs {
                 if (quickBookmark instanceof TextView) {
                     TintUtil.asLinkButton((TextView) quickBookmark);
                 }
-                addBookmark.setOnClickListener(onAddBookmark);
 
                 final View.OnClickListener onQuickBookmark = new View.OnClickListener() {
                     @Override public void onClick(final View v) {
@@ -2952,7 +2975,74 @@ public class DragingDialogs {
                     }
                 };
 
-                a.findViewById(R.id.addPageBookmarkQuick).setOnClickListener(onQuickBookmark);
+                final TextView editSelected = a.findViewById(R.id.editBookmarkSelected);
+                TintUtil.asLinkButton(editSelected);
+                // Three to a row while picking, and "Share (12)" in a long language: the words get
+                // smaller to fit their third of the row rather than being cut off, and back to full
+                // size when the row has two again. Sized here: the platform's auto-size kept the
+                // small size once the button grew.
+                for (View button : new View[]{editSelected, addBookmark, quickBookmark}) {
+                    if (button instanceof TextView) {
+                        final TextView textButton = (TextView) button;
+                        final float fullSize = textButton.getTextSize();
+                        final Runnable fit = () -> fitTextToWidth(textButton, fullSize);
+                        textButton.addOnLayoutChangeListener((v, l, t, r, bottom, ol, ot, or, ob) -> {
+                            if (r - l != or - ol) {
+                                v.post(fit);
+                            }
+                        });
+                        textButton.addTextChangedListener(new SmallTextWatcher() {
+                            @Override public void onTextChanged(String text) {
+                                textButton.post(fit);
+                            }
+                        });
+                    }
+                }
+
+                // While rows are picked the two buttons share them or stop picking, and a third
+                // edits the one picked row; otherwise they add bookmarks, as they always did
+                final Runnable onSelectionChanged = () -> {
+                    final boolean selecting = bookmarksAdapter.isSelecting();
+                    final int count = bookmarksAdapter.getSelected().size();
+                    editSelected.setVisibility(selecting ? View.VISIBLE : View.GONE);
+                    editSelected.setEnabled(count == 1);
+                    editSelected.setAlpha(count == 1 ? 1f : 0.4f);
+                    addBookmark.setEnabled(!selecting || count > 0);
+                    addBookmark.setAlpha(!selecting || count > 0 ? 1f : 0.4f);
+                    if (addBookmark instanceof TextView) {
+                        ((TextView) addBookmark).setText(selecting
+                                                         ? controller.getString(R.string.share) + " (" + count + ")"
+                                                         : controller.getString(R.string.add));
+                    }
+                    if (quickBookmark instanceof TextView) {
+                        ((TextView) quickBookmark).setText(selecting ? R.string.cancel : R.string.fast_bookmark);
+                    }
+                };
+                bookmarksAdapter.setOnSelectionChanged(onSelectionChanged);
+
+                addBookmark.setOnClickListener(v -> {
+                    if (!bookmarksAdapter.isSelecting()) {
+                        onAddBookmark.onClick(v);
+                        return;
+                    }
+                    final String title = TxtUtils.isNotEmpty(controller.getTitle())
+                                         ? controller.getTitle()
+                                         : controller.getCurrentBook().getName();
+                    final Intent intent = new Intent(Intent.ACTION_SEND);
+                    intent.setType("text/plain");
+                    intent.putExtra(Intent.EXTRA_TEXT, bookmarksAdapter.selectedAsText(title));
+                    controller.getActivity()
+                              .startActivity(Intent.createChooser(intent, controller.getString(R.string.share)));
+                    bookmarksAdapter.startSelecting(null);
+                });
+
+                a.findViewById(R.id.addPageBookmarkQuick).setOnClickListener(v -> {
+                    if (bookmarksAdapter.isSelecting()) {
+                        bookmarksAdapter.startSelecting(null);
+                    } else {
+                        onQuickBookmark.onClick(v);
+                    }
+                });
 
                 objects.clear();
                 allData.clear();
@@ -3003,6 +3093,28 @@ public class DragingDialogs {
                     }
                 };
                 rebuild.run();
+
+                editSelected.setOnClickListener(v -> {
+                    final List<AppBookmark> picked = bookmarksAdapter.getSelected();
+                    if (picked.size() != 1) {
+                        return;
+                    }
+                    final AppBookmark item = picked.get(0);
+                    bookmarksAdapter.startSelecting(null);
+                    if (item instanceof BookmarksAdapter.Mark) {
+                        // The dialog a tap on the mark in the book opens: colour, kind, remove
+                        final AppAnnotation mark = ((BookmarksAdapter.Mark) item).mark;
+                        dialogEditMark(anchor, controller, onRefeshUI, new MessageEditMark(mark, () -> {
+                            controller.markChanged(mark);
+                            bookmarksAdapter.notifyDataSetChanged();
+                        }, () -> {
+                            marksByBook.remove(item);
+                            rebuild.run();
+                        }));
+                    } else {
+                        ListBoxHelper.showEditDeleteDialog(item, controller, bookmarksAdapter, objects, allData, onRefeshUI);
+                    }
+                });
 
                 setTitlePopupIcon(R.drawable.glyphicons_498_more_vertical);
                 titlePopupMenu = new MyPopupMenu(controller.getActivity(), null);

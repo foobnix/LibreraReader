@@ -1,8 +1,10 @@
 package com.foobnix.pdf.info.presentation;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.text.SpannableString;
+import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.BackgroundColorSpan;
 import android.text.style.ForegroundColorSpan;
@@ -13,11 +15,13 @@ import android.view.View;
 import android.view.View.OnClickListener;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.CheckBox;
 import android.widget.ImageView;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import androidx.core.graphics.ColorUtils;
+import androidx.core.widget.CompoundButtonCompat;
 import androidx.core.view.ViewCompat;
 
 import com.foobnix.android.utils.Dips;
@@ -33,7 +37,11 @@ import com.foobnix.pdf.info.TintUtil;
 import com.foobnix.pdf.info.wrapper.MagicHelper;
 import com.foobnix.pdf.info.wrapper.DocumentController;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 public class BookmarksAdapter extends BaseAdapter {
 
@@ -84,6 +92,14 @@ public class BookmarksAdapter extends BaseAdapter {
     private DocumentController controller;
     private Runnable onRefresh;
 
+    /**
+     * Picking rows, after a long press: each row shows a box to tick and the cross that removes
+     * it. Out of it the list only reads - no crosses to catch by accident while scrolling.
+     */
+    private boolean selecting;
+    private final Set<AppBookmark> selected = Collections.newSetFromMap(new IdentityHashMap<AppBookmark, Boolean>());
+    private Runnable onSelectionChanged;
+
     public BookmarksAdapter(Context context,
                             List<AppBookmark> objects,
                             List<AppBookmark> allData,
@@ -117,12 +133,16 @@ public class BookmarksAdapter extends BaseAdapter {
         final ImageView cloudImage = (ImageView) view.findViewById(R.id.cloudImage);
         cloudImage.setVisibility(View.GONE);
         final View deleteView = view.findViewById(R.id.remove2);
-        deleteView.setVisibility(View.VISIBLE);
+        deleteView.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        final CheckBox check = (CheckBox) view.findViewById(R.id.check);
+        check.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        check.setChecked(selected.contains(bookmark));
         // The cross takes the colour the dialog's buttons are: the reader's marks, or on a light
         // sheet, where those would vanish, the theme colour.
         final int removeColor = TintUtil.isLightSurface(context, android.R.attr.colorBackground)
                                 ? TintUtil.color : MagicHelper.getTextOrIconColor();
         TintUtil.setTintImageNoAlpha((ImageView) deleteView, removeColor);
+        CompoundButtonCompat.setButtonTintList(check, ColorStateList.valueOf(removeColor));
         view.findViewById(R.id.remove).setVisibility(View.GONE);
 
         ((View) image.getParent()).setVisibility(View.GONE);
@@ -135,9 +155,11 @@ public class BookmarksAdapter extends BaseAdapter {
         titleView.setVisibility(View.GONE);
 
         if (bookmark instanceof Mark) {
-            // Shown as it is on the page, with no page number in front of it - the mark is the
-            // words, and the page it is on is in the badge beside it like every other row's
-            styleAsMark(textView, ((Mark) bookmark).mark);
+            // Shown as it is on the page, after the page it is on, as every bookmark row is
+            final SpannableStringBuilder text = new SpannableStringBuilder();
+            text.append(String.valueOf(bookmark.getPage(controller.getPageCount()))).append(": ");
+            text.append(styled(((Mark) bookmark).mark));
+            textView.setText(text);
         } else if (bookmark.isF) {
             textView.setText("{" + bookmark.getPage(controller.getPageCount()) + "}" + ": " + bookmark.text);
         } else {
@@ -174,7 +196,11 @@ public class BookmarksAdapter extends BaseAdapter {
 
                 objects.remove(bookmark);
                 allData.remove(bookmark);
+                selected.remove(bookmark);
                 notifyDataSetChanged();
+                if (onSelectionChanged != null) {
+                    onSelectionChanged.run();
+                }
 
                 if (onRefresh != null) {
                     onRefresh.run();
@@ -200,6 +226,11 @@ public class BookmarksAdapter extends BaseAdapter {
      * colour it was made with - so the list reads as what the reader actually marked.
      */
     public static void styleAsMark(final TextView textView, final AppAnnotation mark) {
+        textView.setText(styled(mark));
+    }
+
+    /** A mark's words, styled the way {@link #styleAsMark} shows them. */
+    public static SpannableString styled(final AppAnnotation mark) {
         final int color = AnnotationsPainter.parseColor(mark.color);
         final SpannableString text = new SpannableString(mark.text);
         final int end = text.length();
@@ -220,7 +251,72 @@ public class BookmarksAdapter extends BaseAdapter {
                         0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 break;
         }
-        textView.setText(text);
+        return text;
+    }
+
+    // ---------------------------------------------------------------- picking rows
+
+    public boolean isSelecting() {
+        return selecting;
+    }
+
+    /** Starts picking rows with this one ticked, or, with null, stops and forgets the ticks. */
+    public void startSelecting(final AppBookmark first) {
+        selected.clear();
+        selecting = first != null;
+        if (first != null && !(first instanceof Header)) {
+            selected.add(first);
+        }
+        notifyDataSetChanged();
+        if (onSelectionChanged != null) {
+            onSelectionChanged.run();
+        }
+    }
+
+    public void toggle(final AppBookmark bookmark) {
+        if (bookmark == null || bookmark instanceof Header) {
+            return;
+        }
+        if (!selected.remove(bookmark)) {
+            selected.add(bookmark);
+        }
+        notifyDataSetChanged();
+        if (onSelectionChanged != null) {
+            onSelectionChanged.run();
+        }
+    }
+
+    /** The ticked rows, in the order the list shows them. */
+    public List<AppBookmark> getSelected() {
+        final List<AppBookmark> result = new ArrayList<AppBookmark>();
+        for (AppBookmark bookmark : allData) {
+            if (selected.contains(bookmark)) {
+                result.add(bookmark);
+            }
+        }
+        return result;
+    }
+
+    /** Told whenever the ticks, or picking itself, change - for the buttons above the list. */
+    public void setOnSelectionChanged(final Runnable onSelectionChanged) {
+        this.onSelectionChanged = onSelectionChanged;
+    }
+
+    /**
+     * The ticked rows as one text to share: the book, then each quote with its page.
+     */
+    public String selectedAsText(final String title) {
+        final StringBuilder result = new StringBuilder();
+        if (TxtUtils.isNotEmpty(title)) {
+            result.append(title.trim()).append("\n\n");
+        }
+        final String page = context.getString(R.string.page);
+        for (AppBookmark bookmark : getSelected()) {
+            result.append('\u201C').append(TxtUtils.nullToEmpty(bookmark.getText()).trim()).append('\u201D');
+            result.append("\n").append(page).append(' ').append(bookmark.getPage(controller.getPageCount()));
+            result.append("\n\n");
+        }
+        return result.toString().trim();
     }
 
     @Override public int getViewTypeCount() {
