@@ -104,6 +104,7 @@ android {
             debuggable = true
             signingConfig = signingConfigs.forkDebug
             applicationIdSuffix = '.words'
+            manifestPlaceholders = [appName: "Librera Words"]
         }
     }
 

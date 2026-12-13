@@ -10,6 +10,9 @@ concurrency:
   group: apk-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -93,3 +96,15 @@ jobs:
           name: librera-words-debug-apk
           path: app/build/outputs/apk/fdroidW/debug/*.apk
           if-no-files-found: error
+
+      - name: Publish APK as the latest-debug release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/fdroidW/debug/*.apk librera-words.apk
+          TAG="latest-${GITHUB_REF_NAME//\//-}"
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" librera-words.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Librera Words ($GITHUB_REF_NAME, ${GITHUB_SHA::7})" \
+            --notes "Debug APK from $GITHUB_REF_NAME at $GITHUB_SHA"
