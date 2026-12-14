@@ -4,7 +4,7 @@ layout: main
 # Privacy Policy
 
 **EPUB Reader** (Google Play package `epub.reader`) is one of the Librera Reader apps. It is published by
-Ivan Ivanenko, an individual developer, who is the data controller for it.
+Ivan Ivanenko (publishing as Librera), an individual developer, who is the data controller for it.
 
 This app is covered in full by the **[Librera Privacy Policy](https://librera.app/privacy.html)**. This page sums up what
 applies to EPUB Reader. Where the two differ, the full policy governs.
@@ -59,6 +59,6 @@ policy shows its effective date and version.
 
 **Contact Us**
 
-Ivan Ivanenko, individual developer<br>
+Ivan Ivanenko (publishing as Librera), individual developer<br>
 Email: librera.reader@gmail.com<br>
 Please say which app you are writing about.
