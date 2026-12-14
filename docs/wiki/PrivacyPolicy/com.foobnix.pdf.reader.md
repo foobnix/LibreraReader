@@ -60,5 +60,4 @@ policy shows its effective date and version.
 **Contact Us**
 
 Ivan Ivanenko (publishing as Librera), individual developer<br>
-Email: librera.reader@gmail.com<br>
-Please say which app you are writing about.
+Email: librera.reader@gmail.com
