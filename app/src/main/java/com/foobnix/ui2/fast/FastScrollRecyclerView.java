@@ -148,6 +148,27 @@ public class FastScrollRecyclerView extends RecyclerView {
         mFastScroller.setFastScrollStateChangeListener(fastScrollStateChangeListener);
     }
 
+    /**
+     * The list may be pulled up under the header and run on under the tabs, keeping that
+     * room as padding it scrolls through. The scroller stands beside the list in the same
+     * parent, so it is kept to the part between the two, where its handle can be seen.
+     */
+    @Override
+    public void setPadding(int left, int top, int right, int bottom) {
+        super.setPadding(left, top, right, bottom);
+        if (mFastScroller != null) {
+            mFastScroller.setVerticalInsets(top, bottom);
+        }
+    }
+
+    @Override
+    public void setPaddingRelative(int start, int top, int end, int bottom) {
+        super.setPaddingRelative(start, top, end, bottom);
+        if (mFastScroller != null) {
+            mFastScroller.setVerticalInsets(top, bottom);
+        }
+    }
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
@@ -160,6 +181,7 @@ public class FastScrollRecyclerView extends RecyclerView {
                 ViewGroup viewGroup = (ViewGroup) parent;
                 viewGroup.addView(mFastScroller);
                 mFastScroller.setLayoutParams(viewGroup);
+                mFastScroller.setVerticalInsets(getPaddingTop(), getPaddingBottom());
             }
         } catch (Exception e) {
             LOG.e(e);

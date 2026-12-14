@@ -161,6 +161,21 @@ public class FastScroller extends LinearLayout {
         }
     }
 
+    /**
+     * Keeps the scroller clear of what floats over the list at its top and bottom.
+     */
+    public void setVerticalInsets(int top, int bottom) {
+        if (!(getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) {
+            return;
+        }
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) getLayoutParams();
+        if (lp.topMargin != top || lp.bottomMargin != bottom) {
+            lp.topMargin = top;
+            lp.bottomMargin = bottom;
+            setLayoutParams(lp);
+        }
+    }
+
     public void setSectionIndexer(SectionIndexer sectionIndexer) {
         mSectionIndexer = sectionIndexer;
     }
@@ -362,7 +377,13 @@ public class FastScroller extends LinearLayout {
     private float getScrollProportion(RecyclerView recyclerView) {
         final int verticalScrollOffset = recyclerView.computeVerticalScrollOffset();
         final int verticalScrollRange = recyclerView.computeVerticalScrollRange();
-        float proportion = verticalScrollOffset / ((float) verticalScrollRange - mHeight);
+        final int verticalScrollExtent = recyclerView.computeVerticalScrollExtent();
+        // The scroller may be shorter than the list, standing clear of the chrome over it.
+        final int scrollable = verticalScrollRange - verticalScrollExtent;
+        if (scrollable <= 0) {
+            return 0;
+        }
+        float proportion = verticalScrollOffset / (float) scrollable;
         return mHeight * proportion;
     }
 
@@ -420,7 +441,7 @@ public class FastScroller extends LinearLayout {
     }
 
     private void showScrollbar() {
-        if (mRecyclerView.computeVerticalScrollRange() - mHeight > 0) {
+        if (mRecyclerView.computeVerticalScrollRange() - mRecyclerView.computeVerticalScrollExtent() > 0) {
             float transX = getResources().getDimensionPixelSize(R.dimen.fastscroll_scrollbar_padding);
 
             mScrollbar.setTranslationX(transX);
