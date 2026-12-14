@@ -319,30 +319,51 @@ public class ExtUtils {
     }
 
     public static void openFile(Activity a, FileMeta meta) {
-        File file = new File(meta.getPath());
+        final File file = new File(meta.getPath());
 
-        String safPath = ExtUtils.isExteralSD(meta.getPath()) ? meta.getPath() : null;
         // A book from the history, known by a path the app may no longer read: through a folder
         // the user handed over it is still there to open.
-        if (safPath == null && !file.canRead() && !Android6.canWrite(a)) {
-            safPath = getSafUriForPath(a, meta.getPath());
-            LOG.d("openFile by storage", meta.getPath(), safPath);
+        final boolean storageBook = ExtUtils.isExteralSD(meta.getPath());
+        if (!storageBook && (file.canRead() || Android6.canWrite(a))) {
+            openLocalFile(a, file);
+            return;
         }
 
-        if (safPath != null) {
-            LOG.d("openFile isExteralSD");
-            // The reader opens a file, and files everything it learns about the book - where you
-            // are in it, what you marked - under the path it opened. So a storage book is read
-            // from a copy of its own that keeps the same path every time, rather than from a
-            // scratch file that the next book opened would throw away.
-            file = CacheZipUtils.getSafBookCopy(a, safPath,
-                    safPath.equals(meta.getPath()) ? safCacheName(meta) : file.getName());
-            if (file == null) {
-                Toast.makeText(a, R.string.incorrect_value, Toast.LENGTH_SHORT).show();
-                return;
+        // The copy reads the book through the storage provider, which can take seconds (a cloud
+        // provider downloads it): off the main thread, or the app hangs (ANR).
+        new ProgressTask<File>() {
+            @Override public Context getContext() {
+                return a;
             }
-        }
 
+            @Override protected File doInBackground(Object... params) {
+                String safPath = storageBook ? meta.getPath() : getSafUriForPath(a, meta.getPath());
+                if (safPath == null) {
+                    return file;
+                }
+                LOG.d("openFile isExteralSD", meta.getPath(), safPath);
+                // The reader opens a file, and files everything it learns about the book - where
+                // you are in it, what you marked - under the path it opened. So a storage book is
+                // read from a copy of its own that keeps the same path every time, rather than
+                // from a scratch file that the next book opened would throw away.
+                return CacheZipUtils.getSafBookCopy(a, safPath,
+                        safPath.equals(meta.getPath()) ? safCacheName(meta) : file.getName());
+            }
+
+            @Override protected void onPostExecute(File copy) {
+                if (a.isFinishing() || a.isDestroyed()) {
+                    return;
+                }
+                if (copy == null) {
+                    Toast.makeText(a, R.string.incorrect_value, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                openLocalFile(a, copy);
+            }
+        }.execute();
+    }
+
+    private static void openLocalFile(Activity a, File file) {
         if (ExtUtils.doifFileExists(a, file)) {
 
             if (ExtUtils.isZip(file)) {

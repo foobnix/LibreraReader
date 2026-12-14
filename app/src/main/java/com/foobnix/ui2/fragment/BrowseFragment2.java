@@ -1507,33 +1507,28 @@ import java.util.Map;
         AlertDialogs.showOkDialog(a, getString(R.string.delete_the_directory_all_the_files_in_the_directory_),
                 new Runnable() {
                     @Override public void run() {
-                        if (Clouds.isLibreraSyncRootFolder(path)) {
+                        // A folder of books can take seconds to delete: off the main thread, or
+                        // the app hangs (ANR). The task shows the success or fail toast itself.
+                        new AsyncProgressResultToastTask(a, result -> {
+                            if (isAdded()) {
+                                resetFragment();
+                            }
+                            return false;
+                        }) {
 
-                            new AsyncProgressResultToastTask(a) {
-
-                                @Override protected Boolean doInBackground(Object... objects) {
-                                    try {
+                            @Override protected Boolean doInBackground(Object... objects) {
+                                try {
+                                    if (Clouds.isLibreraSyncRootFolder(path)) {
                                         GFile.deleteRemoteFile(new File(path));
-                                        a.runOnUiThread(() -> {
-                                            final boolean result = ExtUtils.deleteRecursive(new File(path));
-                                            AlertDialogs.showResultToasts(a, result);
-                                            resetFragment();
-                                        });
-                                        //GFile.runSyncService(a);
-                                    } catch (Exception e) {
-                                        LOG.e(e);
-                                        return false;
                                     }
-                                    return true;
+                                    return ExtUtils.deleteRecursive(new File(path));
+                                } catch (Exception e) {
+                                    LOG.e(e);
+                                    return false;
                                 }
+                            }
 
-                            }.execute();
-
-                        } else {
-                            final boolean result = ExtUtils.deleteRecursive(new File(path));
-                            AlertDialogs.showResultToasts(a, result);
-                            resetFragment();
-                        }
+                        }.execute();
 
                     }
                 });

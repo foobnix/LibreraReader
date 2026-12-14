@@ -299,7 +299,10 @@ public class MainTabs2 extends AdsFragmentActivity {
         }
 
         if (requestCode == REQUEST_CODE_ADD_RESOURCE && resultCode == Activity.RESULT_OK) {
-            getContentResolver().takePersistableUriPermission(data.getData(), Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if (!takeSafPermission(this, data)) {
+                Toast.makeText(this, R.string.fail, Toast.LENGTH_SHORT).show();
+                return;
+            }
             Uri uri = data.getData();
 
             String pathSAF = uri.toString();
@@ -338,6 +341,40 @@ public class MainTabs2 extends AdsFragmentActivity {
     }
 
     /**
+     * Keeps the access to a folder the system picker handed over. Only what the picker granted can
+     * be kept: some providers give read access only, or nothing persistable at all, and asking for
+     * more throws a SecurityException.
+     *
+     * @return whether the access was kept
+     */
+    static boolean takeSafPermission(Activity activity, Intent data) {
+        if (data == null || data.getData() == null) {
+            return false;
+        }
+        int granted = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        if (granted == 0) {
+            granted = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        }
+        try {
+            activity.getContentResolver().takePersistableUriPermission(data.getData(), granted);
+            return true;
+        } catch (SecurityException e) {
+            LOG.e(e);
+        }
+        if (granted == Intent.FLAG_GRANT_READ_URI_PERMISSION) {
+            return false;
+        }
+        try {
+            activity.getContentResolver().takePersistableUriPermission(data.getData(),
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            return true;
+        } catch (SecurityException e) {
+            LOG.e(e);
+            return false;
+        }
+    }
+
+    /**
      * Takes in a folder the user handed over through the system's picker, wherever it was asked
      * for. It is kept as a storage too, so the folders screen can reach it, and put into the
      * library paths; {@code rebuild} then says whether the library is scanned again here, which
@@ -352,8 +389,10 @@ public class MainTabs2 extends AdsFragmentActivity {
             return false;
         }
         Uri uri = data.getData();
-        activity.getContentResolver().takePersistableUriPermission(uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        if (!takeSafPermission(activity, data)) {
+            Toast.makeText(activity, R.string.fail, Toast.LENGTH_SHORT).show();
+            return false;
+        }
 
         String pathSAF = uri.toString();
         // the same folder handed over again - after a reinstall - is not listed twice
