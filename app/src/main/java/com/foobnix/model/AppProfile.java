@@ -307,8 +307,10 @@ public class AppProfile {
 
     public static List<String> getAllProfiles() {
         final File[] files = SYNC_FOLDER_ROOT.listFiles();
+        // A list the caller may change: the profiles dialog refills this very list when a
+        // profile is added, and the folder may not exist yet on the first one.
         if (files == null) {
-            return Collections.emptyList();
+            return new ArrayList<>();
         }
         List<String> res = new ArrayList<>();
         for (File file : files) {
