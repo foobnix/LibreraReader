@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* Dotykové zóny lze při pozastavení přetahovat a měnit jejich velikost</string>
    <string name="show_close_button">Zobrazit tlačítko zavřít</string>
    <string name="show_go_to_page_1_button">Zobrazit tlačítko přejít na stranu 1</string>
+   <string name="system_default">Výchozí systémové</string>
+   <string name="system_tts_settings">Systémová nastavení převodu textu na řeč</string>
+   <string name="tts_voice_online">online</string>
 </resources>

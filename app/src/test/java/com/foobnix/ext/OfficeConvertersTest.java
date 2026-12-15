@@ -3,6 +3,7 @@ package com.foobnix.ext;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.ext.office.DocToEpub;
 import com.foobnix.ext.office.DocxToEpub;
+import com.foobnix.ext.office.OdtToEpub;
 import com.foobnix.ext.office.RtfToEpub;
 
 import org.junit.After;
@@ -31,8 +32,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-// .docx, .doc and .rtf to EPUB with Librera's own converters; the files in resources/office were
-// made for this (python-docx, macOS textutil, and an RTF written by hand)
+// .docx, .odt, .doc and .rtf to EPUB with Librera's own converters; the files in resources/office
+// were made for this (python-docx, macOS textutil, LibreOffice from test.docx, and an RTF and
+// features.odt written by hand)
 public class OfficeConvertersTest {
 
     @Rule
@@ -73,6 +75,69 @@ public class OfficeConvertersTest {
         assertTrue(opf, opf.contains("<dc:creator>Test Author</dc:creator>"));
         final String nav = new String(epub.get("OEBPS/nav.xhtml"), "UTF-8");
         assertTrue(nav, nav.contains(">Chapter One<") && nav.contains(">Sub section<") && nav.contains(">Chapter Two<"));
+    }
+
+    @Test
+    public void odt() throws Exception {
+        // test.docx saved by LibreOffice Writer
+        final Map<String, byte[]> epub = convert("test.odt", "odt");
+        final String text = chapters(epub);
+        assertTrue(text, text.contains("<h1>Chapter One</h1>"));
+        assertTrue(text, text.contains("Plain, <b>bold</b>, <i>italic</i><u> underlined</u> H<sub>2</sub>O and x<sup>2</sup>"));
+        assertTrue(text, text.contains("&amp; &lt;escape&gt; &quot;quotes&quot;"));
+        assertTrue(text, text.contains("<ul><li>First bullet</li><li>Second bullet</li></ul>"));
+        assertTrue(text, text.contains("<ol><li>Numbered one</li></ol>"));
+        assertTrue(text, text.contains("<h2>Sub section</h2>"));
+        assertTrue(text, text.contains("<p class=\"center\">Centered Кирилиця ünïcödé</p>"));
+        assertTrue(text, text.contains("<tr><td><p>A1</p></td><td><p>B1</p></td></tr>"));
+        assertTrue(text, text.contains("<img src=\"images/image1.png\""));
+        assertNotNull(epub.get("OEBPS/images/image1.png"));
+        final String nav = new String(epub.get("OEBPS/nav.xhtml"), "UTF-8");
+        assertTrue(nav, nav.contains(">Chapter One<") && nav.contains(">Sub section<") && nav.contains(">Chapter Two<"));
+        assertTrue(OdtToEpub.isOpenDocument(resource("test.odt").getPath()));
+        assertFalse(OdtToEpub.isOpenDocument(resource("test.docx").getPath()));
+    }
+
+    @Test
+    public void odtFeatures() throws Exception {
+        final Map<String, byte[]> epub = convert("features.odt", "odt");
+        final String text = chapters(epub);
+        // the Title style is a heading, and its centring is the heading's
+        assertTrue(text, text.contains("<h1>The Book Title</h1>"));
+        assertTrue(text, text.contains("<h1>First Chapter</h1>"));
+        // spaces and new lines in the XML collapse; text:s keeps its spaces
+        assertTrue(text, text.contains("Words with spaces \u00A0\u00A0kept,"));
+        // a character style's parent, a numeric weight, struck, raised by percent, underlined
+        assertTrue(text, text.contains("<b><i>bold italic</i></b> <b>strong</b> <s>struck</s> E=mc<sup>2</sup> <u>under</u>."));
+        assertTrue(text, text.contains("<a href=\"https://librera.mobi/\">the site</a> or the start.<br/>Second line."));
+        assertTrue(text, text.contains("<p class=\"justify\"><i>A quotation, justified.</i></p>"));
+        assertTrue(text, text.contains("<p class=\"right\">Right aligned.</p>"));
+        assertTrue(text, text.contains("<ul><li>Bullet A<ol><li>Sub one</li><li>Sub two</li></ol></li><li>Bullet B</li></ul>"));
+        assertTrue(text, text.contains("<ol><li>Step one</li><li>Step two</li></ol>"));
+        // a captioned picture: the frame's text after the paragraph it is anchored to
+        assertTrue(text, text.contains("<p>Text beside the picture.</p>"));
+        assertTrue(text, text.contains("<p><i><img src=\"images/image1.png\" alt=\"\"/>Illustration 1: A red box</i></p>")
+                || text.contains("<p><img src=\"images/image1.png\" alt=\"\"/><i>Illustration 1: A red box</i></p>"));
+        assertTrue(text, text.contains("<td colspan=\"2\"><p>Spanned head</p></td></tr>"));
+        assertTrue(text, text.contains("<td><ul><li><p>In cell</p></li></ul></td>"));
+        // the same picture is kept once
+        assertTrue(text, text.contains("<img src=\"images/image1.png\" alt=\"\"/><img src=\"images/image2.png\" alt=\"\"/>"));
+        assertEquals(2, count(epub, "OEBPS/images/"));
+        assertTrue(text, text.contains("href=\"notes.xhtml#note1\">[1]</a>"));
+        assertTrue(text, text.contains("href=\"notes.xhtml#note2\">[2]</a>"));
+        final String notes = new String(epub.get("OEBPS/notes.xhtml"), "UTF-8");
+        assertTrue(notes, notes.contains("The footnote text.") && notes.contains("The endnote text."));
+        // deleted, hidden, comments and the generated table of contents are not shown
+        assertFalse(text, text.contains("DELETED"));
+        assertFalse(text, text.contains("HIDDEN"));
+        assertFalse(text, text.contains("COMMENT"));
+        assertFalse(text, text.contains("TOC ENTRY"));
+        final String opf = new String(epub.get("OEBPS/content.opf"), "UTF-8");
+        assertTrue(opf, opf.contains("<dc:title>Odt Feature Test</dc:title>"));
+        assertTrue(opf, opf.contains("<dc:creator>Odt Author</dc:creator>"));
+        assertTrue(opf, opf.contains("<dc:language>uk-UA</dc:language>"));
+        final String nav = new String(epub.get("OEBPS/nav.xhtml"), "UTF-8");
+        assertTrue(nav, nav.contains(">First Chapter<") && nav.contains(">Second Chapter<"));
     }
 
     @Test
@@ -142,6 +207,8 @@ public class OfficeConvertersTest {
         assertFalse(DocToEpub.convert(text.getPath(), folder.newFile("a.epub")));
         assertFalse(RtfToEpub.convert(text.getPath(), folder.newFile("b.epub")));
         assertFalse(DocxToEpub.convert(text.getPath(), folder.newFile("c.epub")));
+        assertFalse(OdtToEpub.convert(text.getPath(), folder.newFile("d.epub")));
+        assertFalse(OdtToEpub.isOpenDocument(text.getPath()));
     }
 
     // ---- helpers -----------------------------------------------------------------------------
@@ -152,6 +219,8 @@ public class OfficeConvertersTest {
         final boolean converted;
         if ("docx".equals(kind)) {
             converted = DocxToEpub.convert(source.getPath(), epub);
+        } else if ("odt".equals(kind)) {
+            converted = OdtToEpub.convert(source.getPath(), epub);
         } else if ("doc".equals(kind)) {
             converted = DocToEpub.convert(source.getPath(), epub);
         } else {

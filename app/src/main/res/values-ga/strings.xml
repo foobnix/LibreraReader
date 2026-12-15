@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* Is féidir na criosanna tapála a tharraingt agus a athmhéadú agus iad ar sos</string>
    <string name="show_close_button">Taispeáin an cnaipe dúnta</string>
    <string name="show_go_to_page_1_button">Taispeáin an cnaipe chun dul go leathanach 1</string>
+   <string name="system_default">Réamhshocrú an chórais</string>
+   <string name="system_tts_settings">Socruithe téacs go caint an chórais</string>
+   <string name="tts_voice_online">ar líne</string>
 </resources>

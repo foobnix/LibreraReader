@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* 一時停止中はタップゾーンをドラッグしてサイズを変更できます</string>
    <string name="show_close_button">閉じるボタンを表示</string>
    <string name="show_go_to_page_1_button">1ページへ移動ボタンを表示</string>
+   <string name="system_default">システムのデフォルト</string>
+   <string name="system_tts_settings">システムの音声読み上げ設定</string>
+   <string name="tts_voice_online">オンライン</string>
 </resources>

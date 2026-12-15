@@ -185,11 +185,49 @@ public abstract class DragingPopup {
 
                 popupView.requestLayout();
             } else {
-                AnchorHelper.setXY(anchor, Dips.dpToPx(Dips.screenWidthDP() - width) / 2, (Dips.screenHeight() - heigth) / 2);
-                popupView.getLayoutParams().width = Dips.dpToPx(width);
-                popupView.getLayoutParams().height = heigth;// Dips.dpToPx(heigth);
+                defaultPlace();
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+    }
+
+    /** The size the dialog opens at the first time, in the middle of the screen. */
+    private void defaultPlace() {
+        // Centred in the window the dialog stands in, not on the display: the system's display
+        // size leaves out the bars an edge-to-edge window draws under, and the dialog sat low
+        final View parent = (View) anchor.getParent();
+        final int parentWidth = parent != null && parent.getWidth() > 0 ? parent.getWidth() : Dips.screenWidth();
+        final int parentHeight = parent != null && parent.getHeight() > 0 ? parent.getHeight() : Dips.screenHeight();
+        final int w = Math.min(Dips.dpToPx(width), parentWidth);
+        final int h = Math.min(heigth, parentHeight);
+        AnchorHelper.setXY(anchor, (parentWidth - w) / 2, (parentHeight - h) / 2);
+        popupView.getLayoutParams().width = w;
+        popupView.getLayoutParams().height = h;
+        popupView.requestLayout();
+    }
+
+    /**
+     * A double tap on the title: the dialog fills the screen, and one that fills it already goes
+     * back to its default size and place. Which of the two is told from the dialog as it is, as
+     * it may have been left filling the screen when it was last closed.
+     */
+    private void toggleSize() {
+        try {
+            final View parent = (View) anchor.getParent();
+            final int parentWidth = parent != null && parent.getWidth() > 0 ? parent.getWidth() : Dips.screenWidth();
+            final int parentHeight = parent != null && parent.getHeight() > 0 ? parent.getHeight() : Dips.screenHeight();
+            final boolean fills = popupView.getLayoutParams().width >= parentWidth &&
+                                  popupView.getLayoutParams().height >= parentHeight;
+            if (fills) {
+                defaultPlace();
+            } else {
+                AnchorHelper.setXY(anchor, 0, 0);
+                popupView.getLayoutParams().width = parentWidth;
+                popupView.getLayoutParams().height = parentHeight;
                 popupView.requestLayout();
             }
+            saveLayout();
         } catch (Exception e) {
             LOG.e(e);
         }
@@ -330,8 +368,8 @@ public abstract class DragingPopup {
             private GestureDetector gestureDetector = new GestureDetector(topHeaderLayout.getContext(), new GestureDetector.SimpleOnGestureListener() {
                 @Override
                 public boolean onDoubleTap(MotionEvent e) {
-                    closeDialog();
-                    return super.onDoubleTap(e);
+                    toggleSize();
+                    return true;
                 }
             });
 

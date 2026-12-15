@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* Zona ketuk dapat diseret dan diubah ukurannya saat dijeda</string>
    <string name="show_close_button">Tampilkan tombol tutup</string>
    <string name="show_go_to_page_1_button">Tampilkan tombol ke halaman 1</string>
+   <string name="system_default">Bawaan sistem</string>
+   <string name="system_tts_settings">Pengaturan teks ke ucapan sistem</string>
+   <string name="tts_voice_online">daring</string>
 </resources>

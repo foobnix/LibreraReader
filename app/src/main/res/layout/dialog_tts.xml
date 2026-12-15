@@ -27,45 +27,31 @@
             android:textStyle="bold"
             android:visibility="gone" />
 
+        <!-- Engine, language and voice: each the system default until another is picked. Three
+             items to a row, so TintUtil.alignInRow leaves it be; the three names are one width
+             (TintUtil.sameWidth) and the values take the rest of the row, as a voice's name is long. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical">
 
             <TextView
-                android:id="@+id/ttsSettings"
-                style="@style/textLink"
+                android:id="@+id/ttsEngineLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minWidth="110dip"
-                android:minEms="2"
-                android:text="@string/voice" />
+                android:paddingStart="5dip"
+                android:paddingEnd="5dip"
+                android:singleLine="true"
+                android:text="@string/engine" />
 
             <TextView
                 android:id="@+id/ttsEngine"
-                android:lines="1"
-                android:layout_width="wrap_content"
+                style="@style/textLinkDropdown"
+                android:layout_width="0dip"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:maxWidth="100dip"
-                android:text="@string/empy" />
-
-            <TextView
-                android:id="@+id/langLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginLeft="5dip"
-                android:layout_weight="1"
-                android:text="@string/hyphenation_language"
-                android:visibility="gone" />
-
-            <TextView
-                android:lines="1"
-                android:id="@+id/ttsLang"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginLeft="10dip"
-                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
                 android:text="@string/empy" />
 
             <ImageView
@@ -76,6 +62,64 @@
                 android:padding="4dip"
                 android:src="@drawable/glyphicons_636_circle_info"
                 android:tint="@color/lt_grey" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/ttsLangLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="5dip"
+                android:paddingEnd="5dip"
+                android:singleLine="true"
+                android:text="@string/language" />
+
+            <TextView
+                android:id="@+id/ttsLang"
+                style="@style/textLinkDropdown"
+                android:layout_width="0dip"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="@string/empy" />
+
+            <Space
+                android:layout_width="@dimen/wh_button_small"
+                android:layout_height="1dip" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/ttsVoiceLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="5dip"
+                android:paddingEnd="5dip"
+                android:singleLine="true"
+                android:text="@string/voice" />
+
+            <TextView
+                android:id="@+id/ttsVoice"
+                style="@style/textLinkDropdown"
+                android:layout_width="0dip"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="@string/empy" />
+
+            <Space
+                android:layout_width="@dimen/wh_button_small"
+                android:layout_height="1dip" />
         </LinearLayout>
 
         <com.foobnix.pdf.info.view.CustomSeek

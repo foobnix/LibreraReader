@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* As zonas de toque podem ser arrastadas e redimensionadas quando pausado</string>
    <string name="show_close_button">Mostrar o botão de fechar</string>
    <string name="show_go_to_page_1_button">Mostrar o botão de ir para a página 1</string>
+   <string name="system_default">Padrão do sistema</string>
+   <string name="system_tts_settings">Configurações de conversão de texto em voz do sistema</string>
+   <string name="tts_voice_online">online</string>
 </resources>

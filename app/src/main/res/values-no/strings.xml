@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* Trykksonene kan dras og endre størrelse mens de er satt på pause</string>
    <string name="show_close_button">Vis lukkeknappen</string>
    <string name="show_go_to_page_1_button">Vis knappen for å gå til side 1</string>
+   <string name="system_default">Systemstandard</string>
+   <string name="system_tts_settings">Systeminnstillinger for tekst til tale</string>
+   <string name="tts_voice_online">nett</string>
 </resources>

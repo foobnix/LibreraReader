@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* Зоны нажатия можно перетаскивать и менять их размер во время паузы</string>
    <string name="show_close_button">Показывать кнопку закрытия</string>
    <string name="show_go_to_page_1_button">Показывать кнопку перехода на страницу 1</string>
+   <string name="system_default">Системный по умолчанию</string>
+   <string name="system_tts_settings">Системные настройки синтеза речи</string>
+   <string name="tts_voice_online">онлайн</string>
 </resources>

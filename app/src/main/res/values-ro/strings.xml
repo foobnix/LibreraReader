@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* Zonele de atingere pot fi trase și redimensionate în pauză</string>
    <string name="show_close_button">Afișează butonul de închidere</string>
    <string name="show_go_to_page_1_button">Afișează butonul de mers la pagina 1</string>
+   <string name="system_default">Implicit sistem</string>
+   <string name="system_tts_settings">Setări de sistem pentru citirea textului cu voce</string>
+   <string name="tts_voice_online">online</string>
 </resources>

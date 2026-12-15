@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* Sas zonas de tocu si podent tragare e cambiare de mannària in pàusa</string>
    <string name="show_close_button">Ammustra su butone de serrare</string>
    <string name="show_go_to_page_1_button">Ammustra su butone pro andare a sa pàgina 1</string>
+   <string name="system_default">Predefinidu de su sistema</string>
+   <string name="system_tts_settings">Cunfiguratziones de sistema de testu a boghe</string>
+   <string name="tts_voice_online">in lìnia</string>
 </resources>

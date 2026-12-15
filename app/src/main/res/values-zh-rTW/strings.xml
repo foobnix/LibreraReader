@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* 暫停時可以拖曳點按區域並調整其大小</string>
    <string name="show_close_button">顯示關閉按鈕</string>
    <string name="show_go_to_page_1_button">顯示跳到第 1 頁按鈕</string>
+   <string name="system_default">系統預設</string>
+   <string name="system_tts_settings">系統文字轉語音設定</string>
+   <string name="tts_voice_online">線上</string>
 </resources>

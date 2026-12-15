@@ -15,6 +15,9 @@ import java.util.List;
  */
 final class XmlNode {
 
+    /** The name of a piece of text kept in its place among the elements, see {@link #readMixed}. */
+    static final String TEXT = "#text";
+
     final String name;
     private String[] attributes;
     private List<XmlNode> children;
@@ -26,6 +29,19 @@ final class XmlNode {
 
     /** The element the parser stands on, read to its end. */
     static XmlNode read(XmlPullParser xpp) throws XmlPullParserException, IOException {
+        return read(xpp, false);
+    }
+
+    /**
+     * The element the parser stands on, read to its end, with its text kept in order among its
+     * elements as children named {@link #TEXT}: what OpenDocument needs, where a paragraph is
+     * "text {@code <text:span>}more{@code </text:span>} text".
+     */
+    static XmlNode readMixed(XmlPullParser xpp) throws XmlPullParserException, IOException {
+        return read(xpp, true);
+    }
+
+    private static XmlNode read(XmlPullParser xpp, boolean mixed) throws XmlPullParserException, IOException {
         final XmlNode node = new XmlNode(xpp.getName());
         final int count = xpp.getAttributeCount();
         if (count > 0) {
@@ -41,7 +57,7 @@ final class XmlNode {
                 if (node.children == null) {
                     node.children = new ArrayList<XmlNode>(4);
                 }
-                node.children.add(read(xpp));
+                node.children.add(read(xpp, mixed));
             } else if (event == XmlPullParser.TEXT || event == XmlPullParser.ENTITY_REF
                     || event == XmlPullParser.CDSECT) {
                 final String value = xpp.getText();
@@ -50,6 +66,19 @@ final class XmlNode {
                         node.text = new StringBuilder();
                     }
                     node.text.append(value);
+                    if (mixed) {
+                        if (node.children == null) {
+                            node.children = new ArrayList<XmlNode>(4);
+                        }
+                        final XmlNode last = node.children.isEmpty() ? null : node.children.get(node.children.size() - 1);
+                        if (last != null && TEXT.equals(last.name)) {
+                            last.text.append(value);
+                        } else {
+                            final XmlNode piece = new XmlNode(TEXT);
+                            piece.text = new StringBuilder(value);
+                            node.children.add(piece);
+                        }
+                    }
                 }
             } else if (event == XmlPullParser.END_DOCUMENT) {
                 break;

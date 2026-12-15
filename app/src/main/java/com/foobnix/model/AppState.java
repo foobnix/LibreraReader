@@ -598,6 +598,12 @@ public class AppState {
     public volatile int fastManyWords = 2;
     public volatile float ttsSpeed = 1.0f;
     public volatile float ttsPitch = 1.0f;
+    /** The TTS engine's package, or empty for the system default. See TTSEngine.getTTS. */
+    public String ttsEngine = "";
+    /** The language tag read in ("en-US"), or empty for the engine's default. */
+    public String ttsLanguage = "";
+    /** The engine's name for the voice read in, or empty for the language's default voice. */
+    public String ttsVoice = "";
     @IgnoreHashCode public boolean ttsReadBySentences = true;
     @IgnoreHashCode public boolean ttsPauseAfterParagraph = false;
     @IgnoreHashCode public boolean isTTSHighlightReading = true;

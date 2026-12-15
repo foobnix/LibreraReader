@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* Napautusalueita voi siirtää ja muuttaa niiden kokoa tauon aikana</string>
    <string name="show_close_button">Näytä sulkemispainike</string>
    <string name="show_go_to_page_1_button">Näytä sivulle 1 siirtymisen painike</string>
+   <string name="system_default">Järjestelmän oletus</string>
+   <string name="system_tts_settings">Järjestelmän tekstistä puheeksi -asetukset</string>
+   <string name="tts_voice_online">verkossa</string>
 </resources>

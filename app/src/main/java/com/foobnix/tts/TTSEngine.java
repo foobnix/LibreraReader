@@ -17,6 +17,7 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.TextToSpeech.EngineInfo;
 import android.speech.tts.TextToSpeech.OnInitListener;
 import android.speech.tts.TextToSpeech.OnUtteranceCompletedListener;
+import android.speech.tts.Voice;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.widget.Toast;
 
@@ -51,9 +52,13 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
 
@@ -236,7 +241,10 @@ public class TTSEngine {
             // (Android then logs "is not allowed to bind to private engine" and stays silent).
             // In that case pick an engine that is actually present instead of inheriting the
             // broken default.
-            final String fallback = resolveUsableEngine(LibreraApp.context);
+            // An engine the reader picked in the TTS dialog comes first, as long as it is still
+            // installed; otherwise the system default, or the fallback for a broken one.
+            final String chosen = chosenEngine(LibreraApp.context);
+            final String fallback = chosen != null ? chosen : resolveUsableEngine(LibreraApp.context);
             enginePackage = fallback;
             final int currentGeneration = ++generation;
             initialized = false;
@@ -248,6 +256,11 @@ public class TTSEngine {
                     }
                     initialized = status == TextToSpeech.SUCCESS;
                     initializationFailed = !initialized;
+                    if (initialized) {
+                        // Before anyone waiting hears of it, so the first sentence is already
+                        // read in the language and the voice that were picked
+                        applyVoiceSettings(ttsEngine);
+                    }
                     if (!initialized) {
                         pendingText = null;
                     }
@@ -270,7 +283,7 @@ public class TTSEngine {
                 }
             };
             if (fallback != null) {
-                LOG.d(TAG, "default TTS engine unusable, falling back to", fallback);
+                LOG.d(TAG, chosen != null ? "TTS engine chosen" : "default TTS engine unusable, falling back to", fallback);
                 ttsEngine = new TextToSpeech(LibreraApp.context, init, fallback);
             } else {
                 ttsEngine = new TextToSpeech(LibreraApp.context, init);
@@ -332,6 +345,359 @@ public class TTSEngine {
             LOG.e(e);
             return null;
         }
+    }
+
+    /**
+     * @return the package of the engine picked in the TTS dialog, or null for the system default -
+     *         also when the one picked has since been uninstalled.
+     */
+    static String chosenEngine(Context c) {
+        final String chosen = AppState.get().ttsEngine;
+        if (TxtUtils.isEmpty(chosen)) {
+            return null;
+        }
+        try {
+            for (ResolveInfo info : installedEngines(c)) {
+                if (info != null && info.serviceInfo != null && chosen.equals(info.serviceInfo.packageName)) {
+                    return chosen;
+                }
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return null;
+    }
+
+    /**
+     * Sets the voice, or else the language, picked in the TTS dialog. Neither picked leaves the
+     * engine's own default, which a freshly bound engine already speaks in.
+     */
+    private static void applyVoiceSettings(TextToSpeech tts) {
+        if (tts == null || Build.VERSION.SDK_INT < 21) {
+            return;
+        }
+        final AppState state = AppState.get();
+        try {
+            if (TxtUtils.isNotEmpty(state.ttsVoice)) {
+                final Set<Voice> voices = tts.getVoices();
+                if (voices != null) {
+                    for (Voice voice : voices) {
+                        if (voice != null && state.ttsVoice.equals(voice.getName())) {
+                            if (tts.setVoice(voice) == TextToSpeech.SUCCESS) {
+                                LOG.d(TAG, "voice", voice.getName());
+                                return;
+                            }
+                            break;
+                        }
+                    }
+                }
+                LOG.d(TAG, "voice not available", state.ttsVoice);
+            }
+            if (TxtUtils.isNotEmpty(state.ttsLanguage)) {
+                final Locale locale = Locale.forLanguageTag(state.ttsLanguage);
+                if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) {
+                    tts.setLanguage(locale);
+                    LOG.d(TAG, "language", state.ttsLanguage);
+                    // Some engines (Edge TTS) answer every language with their one default voice:
+                    // then the language's first voice is taken instead
+                    final Locale wanted = normalize(locale);
+                    final Voice current = tts.getVoice();
+                    final Locale got = current != null ? normalize(current.getLocale()) : null;
+                    if (wanted != null && !wanted.equals(got)) {
+                        final List<Voice> voices = voicesOf(installedVoices(tts), wanted);
+                        if (!voices.isEmpty() && tts.setVoice(voices.get(0)) == TextToSpeech.SUCCESS) {
+                            LOG.d(TAG, "voice of the language", voices.get(0).getName(), "not", current);
+                        }
+                    }
+                } else {
+                    LOG.d(TAG, "language not available", state.ttsLanguage);
+                }
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+    }
+
+    /**
+     * Binds the engine again, for an engine, language or voice picked in the TTS dialog: a fresh
+     * binding is also the only way back to the engine's own default language and voice.
+     */
+    public void rebind(OnInitListener onInit) {
+        stop();
+        shutdown();
+        getTTS(onInit);
+    }
+
+    /** @return the engines installed, as the bound engine reports them; empty before it is bound. */
+    public List<EngineInfo> getEngines() {
+        try {
+            final TextToSpeech engine = ttsEngine;
+            if (engine != null) {
+                final List<EngineInfo> engines = engine.getEngines();
+                if (engines != null) {
+                    return engines;
+                }
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return new ArrayList<EngineInfo>();
+    }
+
+    /** @return the package of the engine bound to, or null when it cannot be told. */
+    public String getCurrentEnginePackage() {
+        try {
+            final TextToSpeech engine = ttsEngine;
+            if (engine != null) {
+                return enginePackage != null ? enginePackage : engine.getDefaultEngine();
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return null;
+    }
+
+    /**
+     * @return the voices of the bound engine that can be spoken in now, by name, those that need
+     *         no network first. A voice still to be downloaded is left out, as speech in it never
+     *         comes. Asks the engine over Binder for the whole list - not on the main thread.
+     */
+    public List<Voice> getInstalledVoices() {
+        final TextToSpeech engine = ttsEngine;
+        if (engine == null || !isInitialized()) {
+            return new ArrayList<Voice>();
+        }
+        return installedVoices(engine);
+    }
+
+    /** The voices of an engine, as {@link #getInstalledVoices} gives them. */
+    static List<Voice> installedVoices(TextToSpeech engine) {
+        final List<Voice> result = new ArrayList<Voice>();
+        if (Build.VERSION.SDK_INT < 21 || engine == null) {
+            return result;
+        }
+        try {
+            final Set<Voice> voices = engine.getVoices();
+            if (voices != null) {
+                for (Voice voice : voices) {
+                    if (voice == null || voice.getLocale() == null || voice.getName() == null) {
+                        continue;
+                    }
+                    final Set<String> features = voice.getFeatures();
+                    if (features != null && features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) {
+                        continue;
+                    }
+                    result.add(voice);
+                }
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        Collections.sort(result, (a, b) -> {
+            if (a.isNetworkConnectionRequired() != b.isNetworkConnectionRequired()) {
+                return a.isNetworkConnectionRequired() ? 1 : -1;
+            }
+            return a.getName().compareToIgnoreCase(b.getName());
+        });
+        return result;
+    }
+
+    /**
+     * @return the languages the bound engine can speak in now, as language tags ("en-US") mapped
+     *         to their names, sorted by name. Not on the main thread, see {@link #getInstalledVoices}.
+     */
+    public Map<String, String> getInstalledLanguages() {
+        final List<Locale> locales = new ArrayList<Locale>();
+        for (Voice voice : getInstalledVoices()) {
+            locales.add(voice.getLocale());
+        }
+        if (locales.isEmpty() && Build.VERSION.SDK_INT >= 21) {
+            // An engine that lists no voices may still name its languages
+            try {
+                final TextToSpeech engine = ttsEngine;
+                final Set<Locale> available = engine != null && isInitialized() ? engine.getAvailableLanguages() : null;
+                if (available != null) {
+                    locales.addAll(available);
+                }
+            } catch (Exception e) {
+                LOG.e(e);
+            }
+        }
+        final List<String[]> named = new ArrayList<String[]>();
+        final Set<String> seen = new java.util.HashSet<String>();
+        for (Locale locale : locales) {
+            final Locale normal = normalize(locale);
+            if (normal == null) {
+                continue;
+            }
+            final String tag = normal.toLanguageTag();
+            if (seen.add(tag)) {
+                named.add(new String[] { tag, displayName(normal) });
+            }
+        }
+        Collections.sort(named, (a, b) -> a[1].compareToIgnoreCase(b[1]));
+        final Map<String, String> result = new LinkedHashMap<String, String>();
+        for (String[] pair : named) {
+            result.put(pair[0], pair[1]);
+        }
+        return result;
+    }
+
+    /**
+     * @return the language the bound engine speaks in, with its country ("en-US"), or null when
+     *         it is not bound or has none. Not on the main thread, see {@link #getInstalledVoices}.
+     */
+    @SuppressWarnings("deprecation") public Locale getCurrentLocale() {
+        try {
+            final TextToSpeech engine = ttsEngine;
+            if (engine == null || !isInitialized()) {
+                return null;
+            }
+            if (Build.VERSION.SDK_INT >= 21) {
+                final Voice voice = engine.getVoice();
+                if (voice != null && voice.getLocale() != null) {
+                    return normalize(voice.getLocale());
+                }
+            }
+            return normalize(engine.getLanguage());
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return null;
+    }
+
+    /** @return the voice the bound engine speaks in, or null when it cannot be told. Not on the main thread. */
+    public Voice getCurrentVoice() {
+        try {
+            final TextToSpeech engine = ttsEngine;
+            if (engine != null && isInitialized() && Build.VERSION.SDK_INT >= 21) {
+                final Voice voice = engine.getVoice();
+                return voice != null ? voice : engine.getDefaultVoice();
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return null;
+    }
+
+    /**
+     * @return a voice's name as a reader would say it, without what the language row already
+     *         tells: "en-US-AndrewMultilingualNeural" reads "Andrew Multilingual",
+     *         "en-us-x-tpf-local" reads "TPF". A voice that needs the network is marked so; one of
+     *         another country than {@code shown} keeps the country.
+     */
+    public static String voiceName(Context c, Voice voice, Locale shown) {
+        if (voice == null || voice.getName() == null) {
+            return UNKNOWN;
+        }
+        final String full = voice.getName();
+        final Locale locale = normalize(voice.getLocale());
+        String name = full;
+
+        // The locale in front: "en-us-x-", "en-US-", "eng_USA_", "en_"
+        name = name.replaceFirst("(?i)^[a-z]{2,3}([-_][a-z]{2,3})?([-_][a-z0-9]{1,8})?[-_]x[-_]", "");
+        name = name.replaceFirst("(?i)^[a-z]{2,3}[-_][a-z]{2,3}[-_]", "");
+        if (locale != null) {
+            name = name.replaceFirst("(?i)^" + locale.getLanguage() + "[-_]", "");
+        }
+        // How it is reached and what it is made with: "-local", "-network", "Neural"
+        name = name.replaceFirst("(?i)[-_](local|network|embedded|online|offline)$", "");
+        name = name.replaceFirst("Neural$", "");
+        // "AndrewMultilingual" reads as two words, "tpf" as a code
+        name = name.replaceAll("([a-z])([A-Z])", "$1 $2").replace('_', ' ').replace('-', ' ').trim();
+        if (name.matches("[a-z0-9]{1,4}")) {
+            name = name.toUpperCase(Locale.US);
+        }
+        if (name.isEmpty()) {
+            name = full;
+        }
+        name = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+
+        if (locale != null && shown != null && !locale.getCountry().isEmpty() &&
+            !locale.getCountry().equals(shown.getCountry())) {
+            name += " · " + new Locale("", locale.getCountry()).getDisplayCountry();
+        }
+        try {
+            if (voice.isNetworkConnectionRequired()) {
+                name += " (" + c.getString(R.string.tts_voice_online) + ")";
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return name;
+    }
+
+    /** @return the voices of the given language, those of its country first if it names one. */
+    public static List<Voice> voicesOf(List<Voice> voices, Locale locale) {
+        final List<Voice> country = new ArrayList<Voice>();
+        final List<Voice> language = new ArrayList<Voice>();
+        if (locale == null) {
+            return country;
+        }
+        for (Voice voice : voices) {
+            final Locale l = normalize(voice.getLocale());
+            if (l == null || !l.getLanguage().equals(locale.getLanguage())) {
+                continue;
+            }
+            if (l.getCountry().equals(locale.getCountry())) {
+                country.add(voice);
+            } else {
+                language.add(voice);
+            }
+        }
+        return country.isEmpty() ? language : country;
+    }
+
+    /** @return a language's name in the reader's language, as "English (United States)". */
+    public static String displayName(Locale locale) {
+        if (locale == null) {
+            return UNKNOWN;
+        }
+        final String name = locale.getDisplayName();
+        if (TxtUtils.isEmpty(name)) {
+            return locale.toLanguageTag();
+        }
+        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
+
+    private static Map<String, String> iso3Languages;
+    private static Map<String, String> iso3Countries;
+
+    /**
+     * Engines report a language in the legacy three-letter codes ("deu", "DEU") as often as in two:
+     * in two, the same language reads as the same, and java.util.Locale can name it.
+     */
+    static Locale normalize(Locale locale) {
+        if (locale == null || TxtUtils.isEmpty(locale.getLanguage())) {
+            return null;
+        }
+        synchronized (TTSEngine.class) {
+            if (iso3Languages == null) {
+                iso3Languages = new HashMap<String, String>();
+                for (String code : Locale.getISOLanguages()) {
+                    try {
+                        iso3Languages.put(new Locale(code).getISO3Language(), code);
+                    } catch (Exception ignored) {
+                    }
+                }
+                iso3Countries = new HashMap<String, String>();
+                for (String code : Locale.getISOCountries()) {
+                    try {
+                        iso3Countries.put(new Locale("", code).getISO3Country(), code);
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }
+        String language = locale.getLanguage();
+        if (language.length() == 3 && iso3Languages.containsKey(language)) {
+            language = iso3Languages.get(language);
+        }
+        String country = locale.getCountry();
+        if (country.length() == 3 && iso3Countries.containsKey(country)) {
+            country = iso3Countries.get(country);
+        }
+        return new Locale(language, country);
     }
 
     private static List<ResolveInfo> installedEngines(Context c) {

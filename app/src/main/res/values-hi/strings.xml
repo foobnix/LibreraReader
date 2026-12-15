@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* रुके होने पर टैप ज़ोन को खींचा और उनका आकार बदला जा सकता है</string>
    <string name="show_close_button">बंद करें बटन दिखाएँ</string>
    <string name="show_go_to_page_1_button">पृष्ठ 1 पर जाएँ बटन दिखाएँ</string>
+   <string name="system_default">सिस्टम डिफ़ॉल्ट</string>
+   <string name="system_tts_settings">सिस्टम टेक्स्ट-टू-स्पीच सेटिंग्स</string>
+   <string name="tts_voice_online">ऑनलाइन</string>
 </resources>

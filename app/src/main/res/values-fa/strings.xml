@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* نواحی لمسی را می‌توان هنگام توقف جابه‌جا کرد و اندازه‌شان را تغییر داد</string>
    <string name="show_close_button">نمایش دکمه بستن</string>
    <string name="show_go_to_page_1_button">نمایش دکمه رفتن به صفحه 1</string>
+   <string name="system_default">پیش‌فرض سیستم</string>
+   <string name="system_tts_settings">تنظیمات تبدیل متن به گفتار سیستم</string>
+   <string name="tts_voice_online">آنلاین</string>
 </resources>

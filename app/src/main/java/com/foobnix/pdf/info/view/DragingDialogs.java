@@ -30,7 +30,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.speech.tts.TextToSpeech.OnInitListener;
 import android.text.Html;
 import android.text.format.DateFormat;
 import android.view.Gravity;
@@ -161,6 +160,7 @@ import com.foobnix.tts.StreamDialog;
 import com.foobnix.tts.StreamPlaylist;
 import com.foobnix.tts.TTSControlsView;
 import com.foobnix.tts.TTSEngine;
+import com.foobnix.tts.TtsVoicePicker;
 import com.foobnix.tts.TTSRecordDialog;
 import com.foobnix.tts.TTSService;
 import com.foobnix.tts.TTSTracks;
@@ -975,7 +975,8 @@ public class DragingDialogs {
                 TextView ttsSkeakToFile = view.findViewById(R.id.ttsSkeakToFile);
 
                 final TextView ttsLang = view.findViewById(R.id.ttsLang);
-                // TxtUtils.underlineTextView(ttsLang);
+                final TtsVoicePicker voicePicker =
+                        new TtsVoicePicker(activity, textEngine, ttsLang, view.findViewById(R.id.ttsVoice));
 
                 final TextView ttsPauseDuration = view.findViewById(R.id.ttsPauseDuration);
                 if (AppState.get().ttsPauseDuration > 1000) {
@@ -1020,8 +1021,6 @@ public class DragingDialogs {
                         popupMenu.show();
                     }
                 });
-
-                ttsLang.setVisibility(TxtUtils.visibleIf(Build.VERSION.SDK_INT >= 21));
 
                 timerTime.setText(
                         AppState.get().ttsTimer + " " + controller.getString(R.string.minutes).toLowerCase(Locale.US));
@@ -1076,32 +1075,9 @@ public class DragingDialogs {
                 ttsPage.setVisibility(View.GONE);
                 timerStart.setVisibility(View.GONE);
 
-                TTSEngine.get().getTTS(new OnInitListener() {
-                    @Override public void onInit(int status) {
-                        textEngine.setText(TTSEngine.get().getCurrentEngineName());
-                        ttsLang.setText(TTSEngine.get().getCurrentLang());
-                        TxtUtils.bold(ttsLang);
-                    }
-                });
-
-                textEngine.setText(TTSEngine.get().getCurrentEngineName());
-                ttsLang.setText(TTSEngine.get().getCurrentLang());
-                TxtUtils.bold(ttsLang);
-
-                View ttsSettings = view.findViewById(R.id.ttsSettings);
-                textEngine.setOnClickListener((v) -> ttsSettings.performClick());
-                ttsLang.setOnClickListener((v) -> ttsSettings.performClick());
-
-                TxtUtils.underlineTextView(ttsSettings).setOnClickListener(new OnClickListener() {
-                    @Override public void onClick(View v) {
-                        try {
-                            TTSService.openSettingsIntent(activity);
-                        } catch (Exception e) {
-                            Toast.makeText(activity, e.getMessage(), Toast.LENGTH_LONG).show();
-                            LOG.e(e);
-                        }
-                    }
-                });
+                // Engine, language and voice, each the system default until another is picked;
+                // the system's own TTS settings are at the foot of the engine's list
+                voicePicker.bind();
 
                 final CustomSeek seekBarSpeed = view.findViewById(R.id.seekBarSpeed);
                 seekBarSpeed.init(0, 600, (int) (AppState.get().ttsSpeed * 100));
@@ -1178,13 +1154,10 @@ public class DragingDialogs {
                                                                   AppState.get().ttsPitch = (float) 1.0;
                                                                   AppState.get().ttsSpeed = (float) 1.0;
 
-                                                                  TTSEngine.get().shutdown();
-                                                                  TTSEngine.get().getTTS();
-
-                                                                  textEngine.setText(TTSEngine.get()
-                                                                                              .getCurrentEngineName());
-                                                                  ttsLang.setText(TTSEngine.get().getCurrentLang());
-                                                                  // TxtUtils.underlineTextView(textEngine);
+                                                                  AppState.get().ttsEngine = "";
+                                                                  AppState.get().ttsLanguage = "";
+                                                                  AppState.get().ttsVoice = "";
+                                                                  voicePicker.rebind();
 
                                                                   AppState.get().ttsSentecesDivs =
                                                                           AppState.TTS_PUNCUATIONS;
@@ -1385,13 +1358,15 @@ public class DragingDialogs {
                 view.findViewById(R.id.ttsBackToMain).setOnClickListener(v1 -> showSection.onResultRecive(false));
 
                 // The links in this dialog are drawn as ringed buttons, as the settings panel
-                // draws its own - all but the voice and the speed, which stay underlined words
-                // at the head of their rows, as the names of the sliders under them are words.
-                final TextView ttsSettingsLink = view.findViewById(R.id.ttsSettings);
-                ttsSettingsLink.setTag(null);
+                // draws its own - all but the speed, which stays an underlined word at the head
+                // of its row, as the names of the other sliders are words.
                 seekBarSpeed.getTitleText().setTag(null);
-                // The voice and the names of the sliders under it stand in one column, one width
-                TintUtil.sameWidth(ttsSettingsLink, seekBarSpeed.getTitleText(),
+                // Engine, language and voice are one width, their values one column: no wider,
+                // as the values - a voice's name above all - need the room
+                TintUtil.sameWidth(view.findViewById(R.id.ttsEngineLabel), view.findViewById(R.id.ttsLangLabel),
+                        view.findViewById(R.id.ttsVoiceLabel));
+                // The names of the sliders stand in one column, one width
+                TintUtil.sameWidth(seekBarSpeed.getTitleText(),
                         seekBarPitch.getTitleText(), seekVolume.getTitleText());
                 TintUtil.asLinkButtons(view);
 

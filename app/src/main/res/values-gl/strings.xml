@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* As zonas táctiles pódense arrastrar e redimensionar en pausa</string>
    <string name="show_close_button">Amosar o botón de pechar</string>
    <string name="show_go_to_page_1_button">Amosar o botón de ir á páxina 1</string>
+   <string name="system_default">Predeterminado do sistema</string>
+   <string name="system_tts_settings">Axustes de texto a voz do sistema</string>
+   <string name="tts_voice_online">en liña</string>
 </resources>

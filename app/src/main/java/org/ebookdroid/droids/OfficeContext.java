@@ -6,6 +6,7 @@ import com.foobnix.ext.CacheZipUtils;
 import com.foobnix.ext.EpubExtractor;
 import com.foobnix.ext.office.DocToEpub;
 import com.foobnix.ext.office.DocxToEpub;
+import com.foobnix.ext.office.OdtToEpub;
 import com.foobnix.ext.office.RtfToEpub;
 import com.foobnix.model.AppSP;
 import com.foobnix.pdf.info.JsonHelper;
@@ -23,12 +24,13 @@ import java.io.InputStream;
 import java.util.Map;
 
 /**
- * The office formats - {@code .docx}, {@code .doc}, {@code .rtf} - converted to an EPUB by
- * Librera's own converters ({@link DocxToEpub}, {@link DocToEpub}, {@link RtfToEpub}) and then
+ * The office formats - {@code .docx}, {@code .odt}, {@code .doc}, {@code .rtf} - converted to an
+ * EPUB by Librera's own converters ({@link DocxToEpub}, {@link OdtToEpub}, {@link DocToEpub},
+ * {@link RtfToEpub}) and then
  * opened as any EPUB is, by MuPDF or foliate, with the book's hyphenation and its footnotes.
  *
  * Which converter is used depends on what the file is, not on its name: a Word document saved
- * as RTF under a .doc name, or a .docx renamed .doc, opens all the same.
+ * as RTF under a .doc name, a .docx renamed .doc, or an .odt renamed .docx opens all the same.
  */
 public class OfficeContext extends PdfContext {
 
@@ -70,6 +72,9 @@ public class OfficeContext extends PdfContext {
                     break;
                 case DOCX:
                     converted = DocxToEpub.convert(fileName, temp);
+                    break;
+                case ODT:
+                    converted = OdtToEpub.convert(fileName, temp);
                     break;
                 default:
                     return openOther(fileName, password);
@@ -135,6 +140,7 @@ public class OfficeContext extends PdfContext {
     static final int RTF = 1;
     static final int DOC = 2;
     static final int DOCX = 3;
+    static final int ODT = 4;
 
     /** What the file is, from its first bytes. */
     static int kind(String fileName) {
@@ -158,7 +164,7 @@ public class OfficeContext extends PdfContext {
             return DOC;
         }
         if (read >= 4 && header[0] == 'P' && header[1] == 'K' && header[2] == 3 && header[3] == 4) {
-            return DOCX;
+            return OdtToEpub.isOpenDocument(fileName) ? ODT : DOCX;
         }
         return OTHER;
     }

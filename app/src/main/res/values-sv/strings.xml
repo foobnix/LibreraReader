@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* Tryckzonerna kan dras och ändra storlek när det är pausat</string>
    <string name="show_close_button">Visa stängningsknappen</string>
    <string name="show_go_to_page_1_button">Visa knappen för att gå till sidan 1</string>
+   <string name="system_default">Systemstandard</string>
+   <string name="system_tts_settings">Systeminställningar för text till tal</string>
+   <string name="tts_voice_online">online</string>
 </resources>

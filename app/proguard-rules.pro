@@ -66,12 +66,8 @@
     public static <fields>;
 }
 
-# Created with Class.newInstance(): document codecs (org.ebookdroid.BookType)
-# and StarView metafile actions (at.stefl.svm.enumeration.ActionType).
+# Created with Class.newInstance(): document codecs (org.ebookdroid.BookType).
 -keepclassmembers class * implements org.ebookdroid.core.codec.CodecContext {
-    <init>();
-}
--keepclassmembers class * extends at.stefl.svm.object.action.SVMAction {
     <init>();
 }
 

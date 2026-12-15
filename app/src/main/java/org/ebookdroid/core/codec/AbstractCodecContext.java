@@ -11,7 +11,6 @@ import com.foobnix.pdf.info.AppsConfig;
 import com.foobnix.pdf.info.ExtUtils;
 import com.foobnix.sys.TempHolder;
 
-import org.ebookdroid.BookType;
 import org.ebookdroid.droids.mupdf.codec.exceptions.MuPdfPasswordException;
 import org.ebookdroid.droids.mupdf.codec.exceptions.MuPdfPasswordRequiredException;
 import org.ebookdroid.ui.viewer.VerticalViewActivity;
@@ -92,10 +91,8 @@ public abstract class AbstractCodecContext implements CodecContext {
         LOG.d("Open-Document 2 LANG:", AppSP.get().hypenLang, fileNameOriginal);
 
         File cacheFileName = getCacheFileName(fileNameOriginal + getFileNameSalt(fileNameOriginal));
-        if (!BookType.ODT.is(fileNameOriginal)) {
-            // The books opened before this one stay converted, so going back to one is quick
-            ConvertedBooks.keep(CacheZipUtils.CACHE_BOOK_DIR, cacheFileName);
-        }
+        // The books opened before this one stay converted, so going back to one is quick
+        ConvertedBooks.keep(CacheZipUtils.CACHE_BOOK_DIR, cacheFileName);
 
         if (cacheFileName != null && cacheFileName.isFile()) {
             LOG.d("Open-Document from cache", fileNameOriginal);

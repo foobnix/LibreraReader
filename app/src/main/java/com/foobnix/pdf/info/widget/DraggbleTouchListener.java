@@ -42,7 +42,9 @@ public class DraggbleTouchListener implements OnTouchListener {
         anchor.setOnTouchListener(this);
     }
 
-    long time, time1;
+    long time1;
+    /** Whether the finger has moved far enough to drag; a dialog waits for it, see ACTION_MOVE. */
+    private boolean dragging;
 
     private Runnable onEventDetected;
 
@@ -69,19 +71,28 @@ public class DraggbleTouchListener implements OnTouchListener {
             initPoint.x = event.getRawX();
             initPoint.y = event.getRawY();
 
-            if (System.currentTimeMillis() - time < 250) {
-                if (popup != null) {
-                    popup.initState();
-                }
-
-            }
-            time = System.currentTimeMillis();
-
+            // A double tap on a dialog's title is the dialog's own: DragingPopup.toggleSize
+            dragging = popup == null;
         }
 
         if (event.getAction() == MotionEvent.ACTION_MOVE) {
             float dx = event.getRawX() - initPoint.x;
             float dy = event.getRawY() - initPoint.y;
+            if (!dragging) {
+                // A dialog is moved only once the finger really drags it. The double tap that
+                // resizes it trembles too, and it comes before the new size is laid out: kept
+                // to the old size, the dialog was pushed into the top left corner.
+                if (Math.abs(dx) + Math.abs(dy) <= Dips.dpToPx(10)) {
+                    return true;
+                }
+                dragging = true;
+                width = anchor.getWidth();
+                heigh = anchor.getHeight();
+                sWidth = root.getWidth();
+                sHeigh = root.getHeight();
+                initLatout.x = anchor.getX();
+                initLatout.y = anchor.getY();
+            }
             float x = initLatout.x + dx;
 
             if (x < 0) {
@@ -101,6 +112,7 @@ public class DraggbleTouchListener implements OnTouchListener {
 
             AnchorHelper.setXY(anchor, x, y);
 
+            // A dialog that fills the screen is made smaller as it is dragged, to stay draggable
             if (popup != null) {
                 if (heigh > Dips.screenHeight() - Dips.DP_25) {
                     popup.getView().getLayoutParams().height = Dips.screenHeight() - Dips.DP_25;

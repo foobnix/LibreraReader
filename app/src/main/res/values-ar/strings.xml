@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* يمكن سحب مناطق النقر وتغيير حجمها أثناء الإيقاف المؤقت</string>
    <string name="show_close_button">إظهار زر الإغلاق</string>
    <string name="show_go_to_page_1_button">إظهار زر الانتقال إلى الصفحة 1</string>
+   <string name="system_default">افتراضي النظام</string>
+   <string name="system_tts_settings">إعدادات تحويل النص إلى كلام في النظام</string>
+   <string name="tts_voice_online">عبر الإنترنت</string>
 </resources>

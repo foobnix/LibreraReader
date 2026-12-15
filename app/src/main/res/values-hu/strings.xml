@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* Az érintési zónák szüneteltetéskor áthelyezhetők és átméretezhetők</string>
    <string name="show_close_button">Bezárás gomb megjelenítése</string>
    <string name="show_go_to_page_1_button">Ugrás az 1. oldalra gomb megjelenítése</string>
+   <string name="system_default">Rendszer alapértelmezése</string>
+   <string name="system_tts_settings">Rendszer szövegfelolvasási beállításai</string>
+   <string name="tts_voice_online">online</string>
 </resources>

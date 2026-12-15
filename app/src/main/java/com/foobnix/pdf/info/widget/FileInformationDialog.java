@@ -76,7 +76,6 @@ import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 
-import at.stefl.svm.object.action.LineAction;
 
 public class FileInformationDialog {
 

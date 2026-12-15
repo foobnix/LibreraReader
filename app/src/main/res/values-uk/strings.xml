@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* Зони гортання можна перетягувати й змінювати їх розмір під час паузи</string>
    <string name="show_close_button">Показувати кнопку закриття</string>
    <string name="show_go_to_page_1_button">Показувати кнопку переходу на сторінку 1</string>
+   <string name="system_default">Системний за замовчуванням</string>
+   <string name="system_tts_settings">Системні налаштування синтезу мовлення</string>
+   <string name="tts_voice_online">онлайн</string>
 </resources>

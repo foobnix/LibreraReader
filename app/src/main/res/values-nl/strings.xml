@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* Tikzones kunnen tijdens pauze worden versleept en van grootte veranderd</string>
    <string name="show_close_button">Sluitknop tonen</string>
    <string name="show_go_to_page_1_button">Knop naar pagina 1 tonen</string>
+   <string name="system_default">Systeemstandaard</string>
+   <string name="system_tts_settings">Systeeminstellingen voor tekst-naar-spraak</string>
+   <string name="tts_voice_online">online</string>
 </resources>

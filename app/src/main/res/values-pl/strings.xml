@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* Strefy dotyku można przeciągać i zmieniać ich rozmiar podczas wstrzymania</string>
    <string name="show_close_button">Pokaż przycisk zamykania</string>
    <string name="show_go_to_page_1_button">Pokaż przycisk przejścia do strony 1</string>
+   <string name="system_default">Domyślne systemowe</string>
+   <string name="system_tts_settings">Systemowe ustawienia zamiany tekstu na mowę</string>
+   <string name="tts_voice_online">online</string>
 </resources>

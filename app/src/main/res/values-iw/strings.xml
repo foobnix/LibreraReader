@@ -779,4 +779,7 @@
    <string name="tap_zones_drag_note">* ניתן לגרור את אזורי ההקשה ולשנות את גודלם בזמן השהיה</string>
    <string name="show_close_button">הצג כפתור סגירה</string>
    <string name="show_go_to_page_1_button">הצג כפתור מעבר לעמוד 1</string>
+   <string name="system_default">ברירת המחדל של המערכת</string>
+   <string name="system_tts_settings">הגדרות המרת טקסט לדיבור של המערכת</string>
+   <string name="tts_voice_online">מקוון</string>
 </resources>
