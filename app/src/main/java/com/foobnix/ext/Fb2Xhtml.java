@@ -18,6 +18,9 @@ import java.util.regex.Pattern;
  * <pre>Uncaught TypeError: Failed to execute 'getComputedStyle' on 'Window'</pre>
  * The engine throws, and the book quietly falls back to MuPDF.
  *
+ * One FB2 element is renamed: {@code style}, which in FB2 is a run of text and in XHTML a block
+ * of CSS, becomes the {@code span} it stands for.
+ *
  * Three parts of the file are dropped rather than wrapped: {@code description} is metadata and
  * would be read out as the first page of text, {@code binary} holds the images base64-encoded and
  * would print as a wall of characters, and {@code stylesheet} is the book's own CSS.
@@ -155,6 +158,13 @@ public class Fb2Xhtml {
         if ("body".equals(name)) {
             // XHTML carries one body and FB2 brings several - the text, then the notes
             return isClose(tag) ? "</div>" : "<div class=\"fb2-body\">";
+        }
+        if ("style".equals(name)) {
+            // FB2's <style name="..."> is a run of text in a style the book names, a span. Kept
+            // as it is, in XHTML it is a CSS block: hidden by the stylesheet (style{display:none})
+            // and passed over by foliate, and its words were missing from the page.
+            final int at = isClose(tag) ? 2 : 1;
+            return tag.substring(0, at) + "span" + tag.substring(at + "style".length());
         }
         return tag;
     }

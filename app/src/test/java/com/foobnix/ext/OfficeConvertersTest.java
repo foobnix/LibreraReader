@@ -211,7 +211,74 @@ public class OfficeConvertersTest {
         assertFalse(OdtToEpub.isOpenDocument(text.getPath()));
     }
 
+    // A footnote call alone in a table cell or a paragraph: the paragraph has no text, and used to
+    // be taken as empty and dropped - the call gone, the note written with nothing leading to it.
+    @Test
+    public void docxFootnoteCallAloneInACell() throws Exception {
+        final Map<String, byte[]> epub = convert("note-cell-alone.docx", "docx");
+        final String text = chapters(epub);
+        assertTrue(text, text.contains("<td><p><sup><a id=\"ref1\" href=\"notes.xhtml#note1\">[1]</a></sup></p></td>"));
+        assertTrue(new String(epub.get("OEBPS/notes.xhtml"), "UTF-8").contains("Quartz note body."));
+    }
+
+    @Test
+    public void docxFootnoteCallWithTextInACell() throws Exception {
+        final String text = chapters(convert("note-cell-control.docx", "docx"));
+        assertTrue(text, text.contains("href=\"notes.xhtml#note1\">[1]</a>"));
+    }
+
+    @Test
+    public void docxFootnoteCallAloneInAParagraph() throws Exception {
+        // The cell's document with the call in a paragraph of its own instead of in the table.
+        final String body = "<w:p><w:r><w:t xml:space=\"preserve\">Hazel grows.</w:t></w:r></w:p>"
+                + "<w:p><w:r><w:rPr><w:rStyle w:val=\"NoteMark\"/></w:rPr><w:footnoteReference w:id=\"1\"/></w:r></w:p>";
+        final File docx = withDocumentBody(resource("note-cell-alone.docx"), body);
+        final File epub = folder.newFile("paragraph.docx.epub");
+        assertTrue(DocxToEpub.convert(docx.getPath(), epub));
+        final String text = chapters(entries(epub));
+        assertTrue(text, text.contains("<p><sup><a id=\"ref1\" href=\"notes.xhtml#note1\">[1]</a></sup></p>"));
+    }
+
+    @Test
+    public void rtfFootnoteCallAloneInAParagraph() throws Exception {
+        final Map<String, byte[]> epub = convert("note-paragraph-alone.rtf", "rtf");
+        final String text = chapters(epub);
+        assertTrue(text, text.contains("href=\"notes.xhtml#note1\">[1]</a>"));
+        assertTrue(new String(epub.get("OEBPS/notes.xhtml"), "UTF-8").contains("Quartz note body."));
+    }
+
+    @Test
+    public void rtfFootnoteCallWithText() throws Exception {
+        final String text = chapters(convert("note-paragraph-control.rtf", "rtf"));
+        assertTrue(text, text.contains("href=\"notes.xhtml#note1\">[1]</a>"));
+    }
+
     // ---- helpers -----------------------------------------------------------------------------
+
+    /** A copy of the .docx with the body of its document replaced. */
+    private File withDocumentBody(File docx, String body) throws IOException {
+        final File copy = folder.newFile("body-" + docx.getName());
+        final ZipFile zip = new ZipFile(docx);
+        final java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new FileOutputStream(copy));
+        try {
+            final Enumeration<? extends ZipEntry> all = zip.entries();
+            while (all.hasMoreElements()) {
+                final ZipEntry entry = all.nextElement();
+                byte[] data = read(zip.getInputStream(entry));
+                if ("word/document.xml".equals(entry.getName())) {
+                    final String xml = new String(data, "UTF-8");
+                    data = (xml.substring(0, xml.indexOf("<w:body>") + 8) + body + xml.substring(xml.indexOf("<w:sectPr"))).getBytes("UTF-8");
+                }
+                out.putNextEntry(new ZipEntry(entry.getName()));
+                out.write(data);
+                out.closeEntry();
+            }
+        } finally {
+            out.close();
+            zip.close();
+        }
+        return copy;
+    }
 
     private Map<String, byte[]> convert(String name, String kind) throws Exception {
         final File source = resource(name);
@@ -227,6 +294,10 @@ public class OfficeConvertersTest {
             converted = RtfToEpub.convert(source.getPath(), epub);
         }
         assertTrue(name + " converted", converted);
+        return entries(epub);
+    }
+
+    private static Map<String, byte[]> entries(File epub) throws Exception {
         final Map<String, byte[]> entries = new LinkedHashMap<String, byte[]>();
         final ZipFile zip = new ZipFile(epub);
         try {

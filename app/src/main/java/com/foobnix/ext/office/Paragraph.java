@@ -63,6 +63,8 @@ public final class Paragraph {
     // and a run of the same formatting is one element, not one a character
     private final StringBuilder pending = new StringBuilder();
     private Style pendingStyle;
+    /** Markup was put in: a footnote call, which shows though it has no text. */
+    private boolean markup;
 
     /** 1..6 for a heading, 0 for a paragraph. */
     public int heading;
@@ -96,7 +98,10 @@ public final class Paragraph {
     /** XHTML that is already well formed: a link to a footnote, say. */
     public void markup(String xhtml) {
         flush();
-        inline.append(xhtml);
+        if (xhtml != null && xhtml.length() > 0) {
+            markup = true;
+            inline.append(xhtml);
+        }
     }
 
     public void lineBreak() {
@@ -116,10 +121,14 @@ public final class Paragraph {
         }
     }
 
-    /** Whether the paragraph shows nothing: no text, no picture. */
+    /**
+     * Whether the paragraph shows nothing: no text, no picture, no footnote call. A call alone in
+     * its paragraph or table cell has no text, and was taken as blank: dropped, with its note
+     * still written and nothing leading to it.
+     */
     public boolean isBlank() {
         flush();
-        if (inline.indexOf("<img") >= 0) {
+        if (markup || inline.indexOf("<img") >= 0) {
             return false;
         }
         for (int i = 0; i < plain.length(); i++) {

@@ -139,4 +139,29 @@ public class TestFb2Xhtml {
         assertEquals("images/a.png|image/png|AAAABBBB", got.toString());
         assertFalse(out.toString(), out.toString().contains("AAAA"));
     }
+
+    @Test public void aNamedStyleKeepsItsText() {
+        // FB2's <style name> is a run of text in a style of the book's own, a span; kept by its
+        // name in an XHTML document it is a CSS block, and its words vanish from the page
+        final String out = run("<FictionBook>", "<body><section><title><p>Intro</p></title>"
+                + "<p>Clause is <style name=\"accent\">NamedStyle2961</style> binding.</p></section></body>",
+                "</FictionBook>");
+        assertTrue(out, out.contains("<p>Clause is <span name=\"accent\">NamedStyle2961</span> binding.</p>"));
+        assertFalse(out, out.contains("<style"));
+        assertFalse(out, out.contains("</style"));
+    }
+
+    @Test public void aNamedStyleAcrossLinesKeepsItsText() {
+        final String out = run("<FictionBook>", "<body><p>a <style name=\"x\">one", "two</style> b</p></body>",
+                "</FictionBook>");
+        assertTrue(out, out.contains("<span name=\"x\">one"));
+        assertTrue(out, out.contains("two</span> b"));
+    }
+
+    @Test public void stylesheetIsNotTakenForANamedStyle() {
+        final String out = run("<FictionBook>", "<stylesheet type=\"text/css\">p{}</stylesheet>",
+                "<body><p>text</p></body>", "</FictionBook>");
+        assertFalse(out, out.contains("span"));
+        assertFalse(out, out.contains("p{}"));
+    }
 }
