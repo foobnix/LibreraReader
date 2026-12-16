@@ -156,6 +156,10 @@ public class FoliateCss {
         // drops the whole rule it appears in.
         css.append("figure{text-indent:0 !important;}");
         css.append("div:has(>svg,>img){text-indent:0 !important;}");
+        // A cover page puts its picture straight in <body> (fb2mobi: `<body><svg width="100%">`);
+        // pushed in by the indent, it overflowed the column into a second, empty page. The
+        // paragraphs keep their indent: BookCSS gives p and div their own.
+        css.append("body:has(>svg,>img){text-indent:0 !important;}");
 
         return css.toString();
     }

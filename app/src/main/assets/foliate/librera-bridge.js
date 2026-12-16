@@ -812,6 +812,28 @@ const collectLinks = async () => {
  */
 const cssScale = (cfg = config) => (cfg && cfg.fontDensity) || window.devicePixelRatio || 1
 
+/** SVG attributes that some books write in lowercase, with their real spelling. */
+const SVG_ATTRIBUTES = [['viewbox', 'viewBox'], ['preserveaspectratio', 'preserveAspectRatio']]
+
+/**
+ * Gives a section's SVG back the attributes a book spelled in lowercase. fb2mobi covers write
+ * `<svg width="100%" height="100%" viewbox="0 0 573 800">`: an HTML parser fixes the case, so
+ * MuPDF and a browser show the picture fitted, but foliate reads the section as XML, where
+ * `viewbox` is not `viewBox`. The SVG then has no viewBox, the image is drawn at its own size and
+ * clipped to the SVG's box - a corner of the cover on an empty page.
+ */
+const fixSvgAttributes = doc => {
+    if (!doc || !doc.getElementsByTagNameNS) return
+    for (const svg of doc.getElementsByTagNameNS('http://www.w3.org/2000/svg', '*')) {
+        for (const [lower, name] of SVG_ATTRIBUTES) {
+            const value = svg.getAttribute(lower)
+            if (value === null) continue
+            if (!svg.hasAttribute(name)) svg.setAttribute(name, value)
+            svg.removeAttribute(lower)
+        }
+    }
+}
+
 /** The styles, with the root font size the engine was configured with. */
 const applyStyles = () => {
     if (!view || !view.renderer || !config) return
@@ -886,7 +908,9 @@ const handlers = {
             relocateCount++
             for (const waiter of relocateWaiters.splice(0, relocateWaiters.length)) waiter()
         })
-        view.addEventListener('load', () => {
+        view.addEventListener('load', event => {
+            // Before the paginator lays the section out and sizes its images
+            fixSvgAttributes(event.detail && event.detail.doc)
             // Each section gets the styles as it loads; the paginator re-applies them itself on a
             // section change, but the root font size is ours to keep setting.
             applyStyles()
