@@ -78,6 +78,7 @@ public class TTSEngine {
     private boolean initialized;
     private boolean initializationFailed;
     private String pendingText;
+    private SpeechPageTurn pendingPageTurn;
     private int generation;
     private final List<OnInitListener> lateInitListeners = new ArrayList<OnInitListener>();
     volatile MediaPlayer mp;
@@ -197,6 +198,7 @@ public class TTSEngine {
             initialized = false;
             initializationFailed = false;
             pendingText = null;
+            pendingPageTurn = null;
             lateInitListeners.clear();
             if (ttsEngine != null) {
                 ttsEngine.shutdown();
@@ -263,6 +265,7 @@ public class TTSEngine {
                     }
                     if (!initialized) {
                         pendingText = null;
+                        pendingPageTurn = null;
                     }
                     waiting.add(callback);
                     waiting.addAll(lateInitListeners);
@@ -275,9 +278,7 @@ public class TTSEngine {
                 } finally {
                     synchronized (helpObject) {
                         if (generation == currentGeneration && initialized && pendingText != null) {
-                            String queued = pendingText;
-                            pendingText = null;
-                            speekLocked(queued);
+                            speekLocked(pendingText, pendingPageTurn);
                         }
                     }
                 }
@@ -732,6 +733,7 @@ public class TTSEngine {
         LOG.d(TAG, "stop");
         synchronized (helpObject) {
             pendingText = null;
+            pendingPageTurn = null;
 
             if (ttsEngine != null) {
                 if (Build.VERSION.SDK_INT >= 15) {
@@ -754,12 +756,16 @@ public class TTSEngine {
     }
 
     @TargetApi(Build.VERSION_CODES.LOLLIPOP) public void speek(final String text) {
+        speek(text, null);
+    }
+
+    void speek(String text, SpeechPageTurn pageTurn) {
         synchronized (helpObject) {
-            speekLocked(text);
+            speekLocked(text, pageTurn);
         }
     }
 
-    @TargetApi(Build.VERSION_CODES.LOLLIPOP) private void speekLocked(final String text) {
+    @TargetApi(Build.VERSION_CODES.LOLLIPOP) private void speekLocked(final String text, SpeechPageTurn pageTurn) {
         this.text = text;
 
         if (AppSP.get().tempBookPage != AppSP.get().lastBookPage) {
@@ -787,9 +793,11 @@ public class TTSEngine {
         if (!initialized) {
             LOG.d(TAG, "speek: waiting for TTS initialization");
             pendingText = text;
+            pendingPageTurn = pageTurn;
             return;
         }
         pendingText = null;
+        pendingPageTurn = null;
 
         ttsEngine.setPitch(AppState.get().ttsPitch);
         if (AppState.get().ttsSpeed == 0.0f) {
@@ -802,7 +810,12 @@ public class TTSEngine {
         if (AppState.get().ttsPauseDuration > 0 && text.contains(TxtUtils.TTS_PAUSE)) {
             String[] parts = text.split(TxtUtils.TTS_PAUSE);
             ttsEngine.playSilence(0l, TextToSpeech.QUEUE_FLUSH, mapTemp);
-            for (int i = AppSP.get().lastBookParagraph; i < parts.length; i++) {
+            int start = 0;
+            int startParagraph = AppSP.get().lastBookParagraph;
+            for (int i = 0; i < parts.length; i++) {
+                int partStart = start;
+                start += parts[i].length();
+                if (i < startParagraph) continue;
 
                 String big = parts[i];
                 big = big.trim();
@@ -832,7 +845,12 @@ public class TTSEngine {
                     HashMap<String, String> mapTemp1 = new HashMap<String, String>();
                     mapTemp1.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, FINISHED_SIGNAL + i);
 
-                    ttsEngine.speak(big, TextToSpeech.QUEUE_ADD, mapTemp1);
+                    if (pageTurn == null) {
+                        ttsEngine.speak(big, TextToSpeech.QUEUE_ADD, mapTemp1);
+                    } else {
+                        pageTurn.speak(ttsEngine, big, TextToSpeech.QUEUE_ADD, mapTemp1,
+                                partStart + parts[i].indexOf(big));
+                    }
                     ttsEngine.playSilence(AppState.get().ttsPauseDuration, TextToSpeech.QUEUE_ADD, mapTemp);
                     LOG.d("pageHTML-parts", i, big);
                 }
@@ -841,7 +859,8 @@ public class TTSEngine {
         } else {
             String textToPlay = text.replace(TxtUtils.TTS_PAUSE, "");
             LOG.d("pageHTML-parts-single", text);
-            ttsEngine.speak(textToPlay, TextToSpeech.QUEUE_FLUSH, map);
+            if (pageTurn == null) ttsEngine.speak(textToPlay, TextToSpeech.QUEUE_FLUSH, map);
+            else pageTurn.speakWithoutPauses(ttsEngine, text, map);
         }
 
     }

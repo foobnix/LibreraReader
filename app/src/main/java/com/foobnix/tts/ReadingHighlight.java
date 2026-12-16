@@ -17,36 +17,37 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The sentence TTS is reading, for the page to mark.
- *
- * What is spoken has been through the TTS replacements, so it is found among the page's words by
- * the letters at its start, as an anchor is. From the last sentence back: a short one that is also
- * earlier on the page then cannot take the earlier place, and the one carried over from the page
- * before, which is not all here, is what is left at the top.
+ * Sentence rectangles for one physical page. Match sentence prefixes backwards so a repeated
+ * phrase near the bottom of a page keeps its own position after TTS replacements.
  */
 public final class ReadingHighlight {
 
     private static final int PREFIX = 24;
     private static final Handler handler = new Handler(Looper.getMainLooper());
 
-    private static List<List<RectF>> sentences = Collections.emptyList();
-    private static volatile int page = -1;
-    private static volatile List<RectF> shown = Collections.emptyList();
+    private static int shownPage = -1;
+    private static List<RectF> shown = Collections.emptyList();
 
-    private ReadingHighlight() {
+    private final int page;
+    private final String[] parts;
+    private final List<List<RectF>> sentences;
+
+    private ReadingHighlight(int page, String[] parts, List<List<RectF>> sentences) {
+        this.page = page;
+        this.parts = parts;
+        this.sentences = sentences;
     }
 
-    /** @param text what is about to be spoken, split as TTSEngine splits it */
-    public static synchronized void prepare(final int pageNumber, final TextWord[][] lines, final String text) {
-        clear();
-        if (lines == null || lines.length == 0 || text == null || !text.contains(TxtUtils.TTS_PAUSE)) {
-            sentences = Collections.emptyList();
-            return;
+    /** Build geometry for the whole physical page, including its deferred final sentence. */
+    static ReadingHighlight prepare(int pageNumber, TextWord[][] lines, String text) {
+        if (lines == null || lines.length == 0 || text == null) {
+            return new ReadingHighlight(pageNumber, new String[0], Collections.emptyList());
         }
         final List<TextWord> words = new ArrayList<TextWord>();
         final StringBuilder letters = new StringBuilder();
         final List<Integer> offsets = new ArrayList<Integer>();
         for (TextWord[] line : lines) {
+            if (line == null) continue;
             for (TextWord word : line) {
                 if (word != null && word.w != null) {
                     words.add(word);
@@ -91,28 +92,35 @@ public final class ReadingHighlight {
             result.add(AnnotationsFinder.mergeLines(run));
             from = next;
         }
-        sentences = result;
-        page = pageNumber;
+        return new ReadingHighlight(pageNumber, parts, result);
     }
 
-    /** @param index the sentence, as TTSEngine numbers its parts */
-    public static synchronized void show(final int index) {
-        if (index >= 0 && index < sentences.size()) {
-            shown = sentences.get(index);
-            redraw();
+    void showAt(int offset) {
+        // Offsets count the characters sent to the voice. Pause markers do not take space.
+        for (int i = 0; i < parts.length; i++) {
+            if (offset < parts[i].length()) {
+                publish(page, sentences.get(i));
+                return;
+            }
+            offset -= parts[i].length();
         }
+        clear();
+    }
+
+    private static synchronized void publish(int page, List<RectF> boxes) {
+        if (shownPage == page && shown == boxes) return;
+        shownPage = page;
+        shown = boxes;
+        redraw();
     }
 
     public static void clear() {
-        if (!shown.isEmpty()) {
-            shown = Collections.emptyList();
-            redraw();
-        }
+        publish(-1, Collections.emptyList());
     }
 
     /** What to mark on a page, 0-based. */
-    public static List<RectF> on(final int pageNumber) {
-        return pageNumber == page && AppState.get().isTTSHighlightReading ? shown
+    public static synchronized List<RectF> on(final int pageNumber) {
+        return pageNumber == shownPage && AppState.get().isTTSHighlightReading ? shown
                 : Collections.<RectF>emptyList();
     }
 
