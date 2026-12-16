@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.SharedPreferences.Editor;
+import android.graphics.Rect;
 import android.view.FocusFinder;
 import android.view.GestureDetector;
 import android.view.LayoutInflater;
@@ -14,6 +15,10 @@ import android.view.View.OnTouchListener;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
+
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.foobnix.android.utils.Apps;
 import com.foobnix.android.utils.Dips;
@@ -177,9 +182,16 @@ public abstract class DragingPopup {
             String tag = getTAG() + Dips.screenWidth();
             if (cache.containsKey(tag)) {
                 Place place = cache.get(tag);
-                AnchorHelper.setXY(anchor, place.x, place.y);
-                popupView.getLayoutParams().width = place.width;
-                popupView.getLayoutParams().height = place.height;
+                // Kept clear of the system's bars: a place saved before they were, or while
+                // they were hidden, put the title under the status bar, out of a finger's reach
+                final Rect area = freeArea();
+                final int w = Math.min(place.width, area.width());
+                final int h = Math.min(place.height, area.height());
+                final int x = Math.max(area.left, Math.min(place.x, area.right - w));
+                final int y = Math.max(area.top, Math.min(place.y, area.bottom - h));
+                AnchorHelper.setXY(anchor, x, y);
+                popupView.getLayoutParams().width = w;
+                popupView.getLayoutParams().height = h;
 
                 LOG.d("Anchor Load", tag, place.x, place.y, place.width, place.height);
 
@@ -194,17 +206,51 @@ public abstract class DragingPopup {
 
     /** The size the dialog opens at the first time, in the middle of the screen. */
     private void defaultPlace() {
-        // Centred in the window the dialog stands in, not on the display: the system's display
-        // size leaves out the bars an edge-to-edge window draws under, and the dialog sat low
-        final View parent = (View) anchor.getParent();
-        final int parentWidth = parent != null && parent.getWidth() > 0 ? parent.getWidth() : Dips.screenWidth();
-        final int parentHeight = parent != null && parent.getHeight() > 0 ? parent.getHeight() : Dips.screenHeight();
-        final int w = Math.min(Dips.dpToPx(width), parentWidth);
-        final int h = Math.min(heigth, parentHeight);
-        AnchorHelper.setXY(anchor, (parentWidth - w) / 2, (parentHeight - h) / 2);
+        // Centred in the part of the window the system's bars leave free, not on the display:
+        // the display's size leaves out the bars an edge-to-edge window draws under
+        final Rect area = freeArea();
+        final int w = Math.min(Dips.dpToPx(width), area.width());
+        final int h = Math.min(heigth, area.height());
+        AnchorHelper.setXY(anchor, area.left + (area.width() - w) / 2, area.top + (area.height() - h) / 2);
         popupView.getLayoutParams().width = w;
         popupView.getLayoutParams().height = h;
         popupView.requestLayout();
+    }
+
+    /**
+     * The part of the window the dialog may fill: all of it but the status and navigation bars
+     * and a cutout. Under the status bar the title could not be tapped - the bar takes the
+     * touches there - nor its close button.
+     */
+    private Rect freeArea() {
+        final View parent = (View) anchor.getParent();
+        final int parentWidth = parent != null && parent.getWidth() > 0 ? parent.getWidth() : Dips.screenWidth();
+        final int parentHeight = parent != null && parent.getHeight() > 0 ? parent.getHeight() : Dips.screenHeight();
+        final Rect area = new Rect(0, 0, parentWidth, parentHeight);
+        try {
+            final WindowInsetsCompat insets = parent != null ? ViewCompat.getRootWindowInsets(parent) : null;
+            if (insets != null) {
+                // The bars' room is kept free also while they are hidden, as in a full-screen
+                // reader: a swipe brings them back over the title otherwise
+                final Insets bars = Insets.max(
+                        insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars()),
+                        insets.getInsets(WindowInsetsCompat.Type.displayCutout()));
+                // The insets are the window's; the parent may not reach all its edges
+                final int[] at = new int[2];
+                parent.getLocationInWindow(at);
+                final View root = parent.getRootView();
+                area.left = Math.max(0, bars.left - at[0]);
+                area.top = Math.max(0, bars.top - at[1]);
+                area.right = parentWidth - Math.max(0, bars.right - (root.getWidth() - at[0] - parentWidth));
+                area.bottom = parentHeight - Math.max(0, bars.bottom - (root.getHeight() - at[1] - parentHeight));
+                if (area.width() < MIN_WH || area.height() < MIN_WH) {
+                    area.set(0, 0, parentWidth, parentHeight);
+                }
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return area;
     }
 
     /**
@@ -214,17 +260,15 @@ public abstract class DragingPopup {
      */
     private void toggleSize() {
         try {
-            final View parent = (View) anchor.getParent();
-            final int parentWidth = parent != null && parent.getWidth() > 0 ? parent.getWidth() : Dips.screenWidth();
-            final int parentHeight = parent != null && parent.getHeight() > 0 ? parent.getHeight() : Dips.screenHeight();
-            final boolean fills = popupView.getLayoutParams().width >= parentWidth &&
-                                  popupView.getLayoutParams().height >= parentHeight;
+            final Rect area = freeArea();
+            final boolean fills = popupView.getLayoutParams().width >= area.width() &&
+                                  popupView.getLayoutParams().height >= area.height();
             if (fills) {
                 defaultPlace();
             } else {
-                AnchorHelper.setXY(anchor, 0, 0);
-                popupView.getLayoutParams().width = parentWidth;
-                popupView.getLayoutParams().height = parentHeight;
+                AnchorHelper.setXY(anchor, area.left, area.top);
+                popupView.getLayoutParams().width = area.width();
+                popupView.getLayoutParams().height = area.height();
                 popupView.requestLayout();
             }
             saveLayout();

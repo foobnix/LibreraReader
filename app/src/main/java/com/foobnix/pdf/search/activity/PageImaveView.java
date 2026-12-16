@@ -703,15 +703,13 @@ public class PageImaveView extends View {
     }
 
     /**
-     * A page not turned - made up of parts of the page the codec does not draw by itself; one
-     * page, half of one, or two side by side; a cropped page once the part it keeps is known - and
-     * only the page on screen and those either side of it, which share
+     * One page, half of one, or two side by side, turned or not - a cropped page's part is looked
+     * for as it is drawn - and only the page on screen and those either side of it, which share
      * the zoom and are turned to next.
      */
     private boolean isDetailWanted() {
         return imageDrawable != null && drawableWidth != 0 && drawableHeight != 0 && getWidth() != 0
-                && (!AppSP.get().isCut || cutHalf != 0) && AppState.get().rotate == 0
-                && (spreadPage >= 0 || cutHalf != 0 || isCropMappable(0)) && isAttachedToWindow() && isNearCurrentPage();
+                && (!AppSP.get().isCut || cutHalf != 0) && isAttachedToWindow() && isNearCurrentPage();
     }
 
     private void renderDetail() {
@@ -773,52 +771,41 @@ public class PageImaveView extends View {
                                       region.right / drawableWidth, region.bottom / drawableHeight);
         // Two pages side by side: each drawn on its own, where it lies in the spread
         Spread spread = null;
+        Part part = null;
+        final boolean crop = AppSP.get().isCrop;
         if (spreadPage >= 0) {
             final int first = AppSP.get().isDoubleCoverAlone ? spreadPage - 1 : spreadPage;
             RectF crop1 = null;
             RectF crop2 = null;
-            if (AppSP.get().isCrop) {
-                crop1 = PageImageState.get().getPageCrop(first);
-                crop2 = PageImageState.get().getPageCrop(first + 1);
+            if (crop) {
+                crop1 = cropOf(first, 0, pageRotate);
+                crop2 = cropOf(first + 1, 0, pageRotate);
                 if (crop1 == null) {
+                    LOG.d("PageDetail", "crop not known", first);
                     return;
                 }
             }
             spread = new Spread(first, spreadWidth, crop1, crop2, AppState.get().isRTLByDefault,
-                                MagicHelper.getBgColor(), drawableWidth, drawableHeight);
-        } else if (cutHalf != 0) {
-            // A cropped half is the part of the half it keeps: the slice is of that part first
-            if (AppSP.get().isCrop) {
-                final RectF crop = PageImageState.get().getHalfCrop(cutPage, cutHalf);
-                if (crop == null) {
-                    LOG.d("PageDetail", "half crop not known", cutPage, cutHalf);
+                                MagicHelper.getBgColor(), drawableWidth, drawableHeight, pageRotate);
+        } else {
+            // One page or half of one, turned or not: the slice is undone back to the page as
+            // the codec draws it - the crop, the half, the turn - where the part is drawn
+            final int page = bookPage >= 0 ? bookPage : pageNumber;
+            RectF kept = null;
+            if (crop) {
+                kept = cropOf(page, cutHalf, pageRotate);
+                if (kept == null) {
+                    LOG.d("PageDetail", "crop not known", page, cutHalf, pageRotate);
                     return;
                 }
-                slice.set(crop.left + slice.left * crop.width(), crop.top + slice.top * crop.height(),
-                          crop.left + slice.right * crop.width(), crop.top + slice.bottom * crop.height());
             }
-            // Half a page: the slice is of the half shown, each half as many whole pixels of the
-            // page made as ImageExtractor cuts it into (an odd last column is left out)
-            final float middle = cutWidth > 0 ? (float) (cutWidth / 2) / cutWidth : 0.5f;
-            final float left = cutHalf == 1 ? 0 : middle;
-            final float right = cutHalf == 1 ? middle : 2 * middle;
-            slice.left = left + slice.left * (right - left);
-            slice.right = left + slice.right * (right - left);
-        } else if (AppSP.get().isCrop) {
-            // A cropped page is the part of the page it keeps: the slice is of that part
-            final RectF crop = PageImageState.get().getPageCrop(pageNumber);
-            if (crop == null) {
-                return;
-            }
-            slice.set(crop.left + slice.left * crop.width(), crop.top + slice.top * crop.height(),
-                      crop.left + slice.right * crop.width(), crop.top + slice.bottom * crop.height());
+            part = new Part(page, slice, kept, cutHalf, urlWidth, pageRotate);
         }
         // The part of the page image, in fractions of it, that the book's background is laid
         // under: the background lies over the image as made, cropped or not
         final RectF textureRegion = new RectF(region.left / drawableWidth, region.top / drawableHeight,
                                               region.right / drawableWidth, region.bottom / drawableHeight);
-        // Half a page: the book's page it is half of
-        final int page = cutHalf != 0 ? cutPage : pageNumber;
+        final int page = part != null ? part.page : spread.first;
         final String url = pageUrl;
         final int generation = ++detailGeneration;
         final boolean invert = !AppState.get().isDayNotInvert;
@@ -826,6 +813,7 @@ public class PageImaveView extends View {
         detailPending.incrementAndGet();
         final boolean pinch = pinching;
         final Spread twoPages = spread;
+        final Part onePage = part;
         DETAIL.execute(() -> {
             final long start = System.currentTimeMillis();
             Bitmap bitmap = null;
@@ -837,7 +825,7 @@ public class PageImaveView extends View {
                         com.foobnix.sys.ImageExtractor.getInstance(LibreraApp.context);
                 if (generation == detailGeneration && url != null && !extractor.crashedBefore(url)) {
                     bitmap = extractor.drawGuarded(url + "#detail", () -> twoPages == null
-                            ? drawDetail(page, width, height, slice, invert, background, textureRegion)
+                            ? drawDetail(onePage, width, height, invert, background, textureRegion)
                             : drawSpreadDetail(twoPages, region, width, height, invert, background, textureRegion));
                 }
                 // Put on the GPU here, off the screen's threads: a part is as large as 2.25
@@ -885,23 +873,121 @@ public class PageImaveView extends View {
         });
     }
 
-    /** Draws a part of the page, as the page it lies over is: night's inversion, the background. */
-    private static Bitmap drawDetail(final int page, final int width, final int height, final RectF slice,
-                                     final boolean invert, final boolean background, final RectF textureRegion) {
-        final org.ebookdroid.core.codec.CodecDocument doc = com.foobnix.sys.ImageExtractor.codeCache;
-        if (doc == null || doc.isRecycled()) {
-            return null;
+    /** The crop a page's bitmap was made with: of the page itself, or of it as turned and cut. */
+    private static RectF cropOf(final int page, final int half, final int rotate) {
+        return half == 0 && rotate == 0 ? PageImageState.get().getPageCrop(page)
+                : PageImageState.get().getDrawnCrop(page, half);
+    }
+
+    /** A part of one page or of half of one, as the bitmap shown was made from the page. */
+    private static final class Part {
+        final int page;
+        // The part, in fractions of the bitmap shown
+        final RectF slice;
+        // The part of the turned and cut page the bitmap kept, or null
+        final RectF crop;
+        // 1 the left half, 2 the right one, 0 the whole page
+        final int half;
+        // The width the page is made at, before it is turned
+        final int width;
+        final int rotate;
+
+        Part(final int page, final RectF slice, final RectF crop, final int half, final int width, final int rotate) {
+            this.page = page;
+            this.slice = new RectF(slice);
+            this.crop = crop;
+            this.half = half;
+            this.width = width;
+            this.rotate = rotate;
         }
+    }
+
+    /** A part given in fractions of the part kept: the same part in fractions of the whole. */
+    private static void uncrop(final RectF slice, final RectF crop) {
+        if (crop != null) {
+            slice.set(crop.left + slice.left * crop.width(), crop.top + slice.top * crop.height(),
+                      crop.left + slice.right * crop.width(), crop.top + slice.bottom * crop.height());
+        }
+    }
+
+    /**
+     * A part of a page turned clockwise by the angle, in fractions of it as turned: the same part
+     * of the page as the codec draws it, upright.
+     */
+    private static RectF unturn(final RectF s, final int rotate) {
+        switch (rotate) {
+            case 90:
+                return new RectF(s.top, 1 - s.right, s.bottom, 1 - s.left);
+            case 180:
+                return new RectF(1 - s.right, 1 - s.bottom, 1 - s.left, 1 - s.top);
+            case 270:
+                return new RectF(1 - s.bottom, s.left, 1 - s.top, s.right);
+            default:
+                return new RectF(s);
+        }
+    }
+
+    private static boolean isSideways(final int rotate) {
+        return rotate == 90 || rotate == 270;
+    }
+
+    /**
+     * Draws a part of the upright page and turns it as the page shown is turned, as
+     * {@link com.foobnix.sys.ImageExtractor} turns the whole page: width x height as turned.
+     */
+    private static Bitmap drawTurned(final org.ebookdroid.core.codec.CodecDocument doc, final int page,
+                                     final RectF upright, final int width, final int height, final int rotate) {
+        final boolean sideways = isSideways(rotate);
         Bitmap bitmap;
         final org.ebookdroid.core.codec.CodecPage codecPage = doc.getPage(page);
         try {
-            final BitmapRef ref = codecPage.renderBitmap(width, height, slice, false);
+            final BitmapRef ref = codecPage.renderBitmap(sideways ? height : width, sideways ? width : height, upright, false);
             bitmap = ref == null ? null : ref.getBitmap();
         } finally {
             if (!codecPage.isRecycled()) {
                 codecPage.recycle();
             }
         }
+        if (bitmap == null || rotate == 0) {
+            return bitmap;
+        }
+        final Matrix matrix = new Matrix();
+        matrix.postRotate(rotate);
+        final Bitmap turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+        if (turned != bitmap) {
+            bitmap.recycle();
+        }
+        return turned;
+    }
+
+    /** Draws a part of the page, as the page it lies over is: night's inversion, the background. */
+    private static Bitmap drawDetail(final Part part, final int width, final int height,
+                                     final boolean invert, final boolean background, final RectF textureRegion) {
+        final org.ebookdroid.core.codec.CodecDocument doc = com.foobnix.sys.ImageExtractor.codeCache;
+        if (doc == null || doc.isRecycled()) {
+            return null;
+        }
+        final RectF slice = new RectF(part.slice);
+        // A cropped page is the part of the page, turned and cut, it keeps
+        uncrop(slice, part.crop);
+        if (part.half != 0) {
+            // Half a page: of the page turned, each half as many whole pixels of it as
+            // ImageExtractor cuts it into (an odd last column is left out)
+            int turnedWidth = part.width;
+            if (isSideways(part.rotate)) {
+                final org.ebookdroid.core.codec.CodecPageInfo info = doc.getPageInfo(part.page);
+                if (info == null || info.width <= 0 || info.height <= 0) {
+                    return null;
+                }
+                turnedWidth = (int) (part.width * ((float) info.height / info.width));
+            }
+            final float middle = turnedWidth > 0 ? (float) (turnedWidth / 2) / turnedWidth : 0.5f;
+            final float left = part.half == 1 ? 0 : middle;
+            final float right = part.half == 1 ? middle : 2 * middle;
+            slice.left = left + slice.left * (right - left);
+            slice.right = left + slice.right * (right - left);
+        }
+        Bitmap bitmap = drawTurned(doc, part.page, unturn(slice, part.rotate), width, height, part.rotate);
         if (bitmap == null) {
             return null;
         }
@@ -930,9 +1016,11 @@ public class PageImaveView extends View {
         final boolean rtl;
         final int bgColor;
         final int drawableWidth, drawableHeight;
+        final int rotate;
 
         Spread(final int first, final int width, final RectF crop1, final RectF crop2, final boolean rtl,
-               final int bgColor, final int drawableWidth, final int drawableHeight) {
+               final int bgColor, final int drawableWidth, final int drawableHeight, final int rotate) {
+            this.rotate = rotate;
             this.first = first;
             this.width = width;
             this.crop1 = crop1;
@@ -946,7 +1034,7 @@ public class PageImaveView extends View {
 
     /** The size a page has in the spread, in the pixels it was made at, or null if not known. */
     private static int[] spreadPageSize(final org.ebookdroid.core.codec.CodecDocument doc, final int page,
-                                        final int width, final RectF crop) {
+                                        final int width, final RectF crop, final int rotate) {
         final org.ebookdroid.core.codec.CodecPageInfo info = doc.getPageInfo(page);
         if (info == null || info.width <= 0 || info.height <= 0) {
             return null;
@@ -954,6 +1042,11 @@ public class PageImaveView extends View {
         final float k = (float) info.height / info.width;
         int w = width;
         int h = (int) (width * k);
+        if (isSideways(rotate)) {
+            final int t = w;
+            w = h;
+            h = t;
+        }
         if (crop != null) {
             w = Math.round(w * crop.width());
             h = Math.round(h * crop.height());
@@ -979,12 +1072,12 @@ public class PageImaveView extends View {
         if (s.first >= count) {
             return null;
         }
-        final int[] size1 = spreadPageSize(doc, s.first, s.width, s.crop1);
+        final int[] size1 = spreadPageSize(doc, s.first, s.width, s.crop1, s.rotate);
         final boolean blank = s.first + 1 >= count;
         if (!blank && AppSP.get().isCrop && s.crop2 == null) {
             return null;
         }
-        final int[] size2 = blank ? size1 : spreadPageSize(doc, s.first + 1, s.width, s.crop2);
+        final int[] size2 = blank ? size1 : spreadPageSize(doc, s.first + 1, s.width, s.crop2, s.rotate);
         if (size1 == null || size2 == null) {
             return null;
         }
@@ -1012,11 +1105,11 @@ public class PageImaveView extends View {
         final float ky = height / region.height();
         final boolean drawn;
         if (s.rtl) {
-            drawn = drawSpreadPage(doc, canvas, s.first + 1, blank, s.crop2, leftPlace, region, kx, ky, invert)
-                    && drawSpreadPage(doc, canvas, s.first, false, s.crop1, rightPlace, region, kx, ky, invert);
+            drawn = drawSpreadPage(doc, canvas, s.first + 1, blank, s.crop2, leftPlace, region, kx, ky, invert, s.rotate)
+                    && drawSpreadPage(doc, canvas, s.first, false, s.crop1, rightPlace, region, kx, ky, invert, s.rotate);
         } else {
-            drawn = drawSpreadPage(doc, canvas, s.first, false, s.crop1, leftPlace, region, kx, ky, invert)
-                    && drawSpreadPage(doc, canvas, s.first + 1, blank, s.crop2, rightPlace, region, kx, ky, invert);
+            drawn = drawSpreadPage(doc, canvas, s.first, false, s.crop1, leftPlace, region, kx, ky, invert, s.rotate)
+                    && drawSpreadPage(doc, canvas, s.first + 1, blank, s.crop2, rightPlace, region, kx, ky, invert, s.rotate);
         }
         if (!drawn) {
             out.recycle();
@@ -1028,7 +1121,8 @@ public class PageImaveView extends View {
     /** @return false when the page's share of the part could not be drawn */
     private static boolean drawSpreadPage(final org.ebookdroid.core.codec.CodecDocument doc, final Canvas canvas,
                                           final int page, final boolean blank, final RectF crop, final RectF place,
-                                          final RectF region, final float kx, final float ky, final boolean invert) {
+                                          final RectF region, final float kx, final float ky, final boolean invert,
+                                          final int rotate) {
         final RectF part = new RectF(place);
         if (!part.intersect(region)) {
             return true;
@@ -1046,20 +1140,8 @@ public class PageImaveView extends View {
         }
         final RectF slice = new RectF((part.left - place.left) / place.width(), (part.top - place.top) / place.height(),
                                       (part.right - place.left) / place.width(), (part.bottom - place.top) / place.height());
-        if (crop != null) {
-            slice.set(crop.left + slice.left * crop.width(), crop.top + slice.top * crop.height(),
-                      crop.left + slice.right * crop.width(), crop.top + slice.bottom * crop.height());
-        }
-        Bitmap bitmap;
-        final org.ebookdroid.core.codec.CodecPage codecPage = doc.getPage(page);
-        try {
-            final BitmapRef ref = codecPage.renderBitmap(dest.width(), dest.height(), slice, false);
-            bitmap = ref == null ? null : ref.getBitmap();
-        } finally {
-            if (!codecPage.isRecycled()) {
-                codecPage.recycle();
-            }
-        }
+        uncrop(slice, crop);
+        Bitmap bitmap = drawTurned(doc, page, unturn(slice, rotate), dest.width(), dest.height(), rotate);
         if (bitmap == null) {
             return false;
         }
@@ -1150,11 +1232,12 @@ public class PageImaveView extends View {
     // -1 for one page alone
     private int spreadPage = -1;
     private int spreadWidth;
-    // Half a page: which half (1 left, 2 right; 0 a whole page), the book's page, the width the
-    // whole page is made at before it is cut
+    // Which half of a page is shown (1 left, 2 right; 0 a whole page), the book's page, the
+    // width the page is made at before it is turned and cut, how far it is turned
     private int cutHalf;
-    private int cutPage;
-    private int cutWidth;
+    private int bookPage = -1;
+    private int urlWidth;
+    private int pageRotate;
 
     public void setPageUrl(final String pageUrl) {
         this.pageUrl = pageUrl;
@@ -1166,13 +1249,10 @@ public class PageImaveView extends View {
             spreadPage = -1;
             spreadWidth = 0;
         }
-        if (url != null && AppSP.get().isCut && (url.getNumber() == 1 || url.getNumber() == 2)) {
-            cutHalf = url.getNumber();
-            cutPage = url.getPage();
-            cutWidth = url.getWidth();
-        } else {
-            cutHalf = 0;
-        }
+        cutHalf = url != null && AppSP.get().isCut && (url.getNumber() == 1 || url.getNumber() == 2) ? url.getNumber() : 0;
+        bookPage = url != null ? url.getPage() : -1;
+        urlWidth = url != null ? url.getWidth() : 0;
+        pageRotate = url != null ? url.getRotate() : 0;
     }
 
     public void addBitmap(Bitmap bitmap) {
