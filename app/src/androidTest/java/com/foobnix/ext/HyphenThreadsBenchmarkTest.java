@@ -1,6 +1,7 @@
 package com.foobnix.ext;
 
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.os.Build;
@@ -103,7 +104,11 @@ public class HyphenThreadsBenchmarkTest {
             }
         }
         java.util.Collections.sort(names);
-        assertTrue("no books in " + dir, !names.isEmpty());
+        if (!InstrumentationRegistry.getArguments().containsKey("dir")) {
+            assumeTrue("no benchmark corpus in " + dir, !names.isEmpty());
+        } else {
+            assertTrue("no books in " + dir, !names.isEmpty());
+        }
 
         final File csv = new File(context.getExternalFilesDir(null), "threads-bench.csv");
         final FileWriter out = new FileWriter(csv);
