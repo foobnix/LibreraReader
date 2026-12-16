@@ -782,4 +782,5 @@
    <string name="system_default">Προεπιλογή συστήματος</string>
    <string name="system_tts_settings">Ρυθμίσεις συστήματος μετατροπής κειμένου σε ομιλία</string>
    <string name="tts_voice_online">διαδικτυακά</string>
+   <string name="enable_replacements">Ενεργοποίηση αντικαταστάσεων</string>
 </resources>

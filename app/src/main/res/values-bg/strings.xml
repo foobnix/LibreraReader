@@ -782,4 +782,5 @@
    <string name="system_default">По подразбиране от системата</string>
    <string name="system_tts_settings">Системни настройки за синтез на реч</string>
    <string name="tts_voice_online">онлайн</string>
+   <string name="enable_replacements">Включване на замените</string>
 </resources>

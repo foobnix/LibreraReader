@@ -782,4 +782,5 @@
    <string name="system_default">افتراضي النظام</string>
    <string name="system_tts_settings">إعدادات تحويل النص إلى كلام في النظام</string>
    <string name="tts_voice_online">عبر الإنترنت</string>
+   <string name="enable_replacements">تفعيل الاستبدالات</string>
 </resources>

@@ -782,4 +782,5 @@
    <string name="system_default">கணினி இயல்புநிலை</string>
    <string name="system_tts_settings">கணினி உரையிலிருந்து பேச்சு அமைப்புகள்</string>
    <string name="tts_voice_online">ஆன்லைன்</string>
+   <string name="enable_replacements">மாற்றீடுகளை இயக்கு</string>
 </resources>

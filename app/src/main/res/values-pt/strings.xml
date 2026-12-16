@@ -782,4 +782,5 @@
    <string name="system_default">Padrão do sistema</string>
    <string name="system_tts_settings">Configurações de conversão de texto em voz do sistema</string>
    <string name="tts_voice_online">online</string>
+   <string name="enable_replacements">Ativar substituições</string>
 </resources>

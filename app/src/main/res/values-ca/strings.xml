@@ -782,4 +782,5 @@
    <string name="system_default">Per defecte del sistema</string>
    <string name="system_tts_settings">Configuració del sistema de text a veu</string>
    <string name="tts_voice_online">en línia</string>
+   <string name="enable_replacements">Activa els reemplaçaments</string>
 </resources>

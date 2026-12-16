@@ -782,4 +782,5 @@
    <string name="system_default">സിസ്റ്റം ഡിഫോൾട്ട്</string>
    <string name="system_tts_settings">സിസ്റ്റം ടെക്സ്റ്റ്-ടു-സ്പീച്ച് ക്രമീകരണങ്ങൾ</string>
    <string name="tts_voice_online">ഓൺലൈൻ</string>
+   <string name="enable_replacements">മാറ്റിസ്ഥാപിക്കലുകൾ പ്രവർത്തനക്ഷമമാക്കുക</string>
 </resources>

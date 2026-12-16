@@ -782,4 +782,5 @@
    <string name="system_default">Chaguo-msingi la mfumo</string>
    <string name="system_tts_settings">Mipangilio ya mfumo ya maandishi hadi sauti</string>
    <string name="tts_voice_online">mtandaoni</string>
+   <string name="enable_replacements">Washa vibadala</string>
 </resources>

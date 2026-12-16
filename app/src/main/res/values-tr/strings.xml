@@ -782,4 +782,5 @@
    <string name="system_default">Sistem varsayılanı</string>
    <string name="system_tts_settings">Sistem metin okuma ayarları</string>
    <string name="tts_voice_online">çevrimiçi</string>
+   <string name="enable_replacements">Değiştirmeleri etkinleştir</string>
 </resources>

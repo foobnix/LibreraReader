@@ -782,4 +782,5 @@
    <string name="system_default">پیش‌فرض سیستم</string>
    <string name="system_tts_settings">تنظیمات تبدیل متن به گفتار سیستم</string>
    <string name="tts_voice_online">آنلاین</string>
+   <string name="enable_replacements">فعال‌سازی جایگزینی‌ها</string>
 </resources>

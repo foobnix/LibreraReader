@@ -47,9 +47,11 @@ public class AppsConfig {
     public static final boolean
             IS_FDROID =
             LibreraBuildConfig.FLAVOR.startsWith("fdroid") || LibreraBuildConfig.FLAVOR.equals("huawei");
+    // MD5 of ANDROID_ID, which differs per signing key: a debug and a release build of one phone
+    // have different IDs. The app logs its own as "DEVICE_ID".
     public static final List<String> testDevices = Arrays.asList(
-            "0E97B0A7D10574E204947584CD0F713C"
-
+            "0E97B0A7D10574E204947584CD0F713C", // Galaxy S23 (SM-S911B), debug
+            "66AEF02485298BAD2DCF9C68C8404EB2"  // Galaxy A13 (SM-A137F), debug
             );
     //setTestDeviceIds
     public static final boolean IS_WRITE_LOGS = IS_FDROID;

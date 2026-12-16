@@ -1,5 +1,9 @@
 package com.foobnix.ui2;
 
+import android.app.UiModeManager;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
@@ -31,7 +35,9 @@ import java.util.ArrayList;
  * the blue bars, the dark and the light themes alike. Small buttons (circles, pills) also get a light
  * fill, so a focused round button differs from its own outline.
  * <p>
- * The ring is there only out of touch mode, so nothing changes on a phone that is being touched.
+ * It is installed on a TV only. Out of touch mode is not enough to tell a remote: a keyboard, a
+ * page-turner or the volume keys also leave it, and on a phone or a tablet the page then sat in a
+ * frame it was never meant to have. Even on a TV the ring is there only out of touch mode.
  * A view tagged {@link #NO_RING} is never ringed.
  * <p>
  * Out of touch mode it also takes focus away from tap-catchers: panels made clickable only so that a
@@ -54,10 +60,22 @@ public final class FocusRing implements ViewTreeObserver.OnGlobalFocusChangeList
     }
 
     public static void install(@Nullable Window window) {
-        if (window == null) {
+        if (window == null || !isTv(window.getContext())) {
             return;
         }
         install(window.getDecorView());
+    }
+
+    private static Boolean tv;
+
+    /** Whether this is a TV: the UI mode says so, or the device has the leanback feature. */
+    public static boolean isTv(@Nullable Context context) {
+        if (tv == null && context != null) {
+            UiModeManager ui = (UiModeManager) context.getSystemService(Context.UI_MODE_SERVICE);
+            tv = (ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION)
+                    || context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+        }
+        return tv != null && tv;
     }
 
     public static void install(@Nullable View root) {

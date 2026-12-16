@@ -782,4 +782,5 @@
    <string name="system_default">Rendszer alapértelmezése</string>
    <string name="system_tts_settings">Rendszer szövegfelolvasási beállításai</string>
    <string name="tts_voice_online">online</string>
+   <string name="enable_replacements">Cserék bekapcsolása</string>
 </resources>

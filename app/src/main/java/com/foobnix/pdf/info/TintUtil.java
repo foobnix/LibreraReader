@@ -378,6 +378,10 @@ public class TintUtil {
         if (row.getOrientation() != LinearLayout.HORIZONTAL || row.getChildCount() != 2) {
             return;
         }
+        // A row that sizes its word and its value itself (the TTS dialog's voice rows)
+        if ("keep_widths".equals(row.getTag())) {
+            return;
+        }
         View label = row.getChildAt(0) == button ? row.getChildAt(1) : row.getChildAt(0);
         if (!(label instanceof TextView) || "textLink".equals(label.getTag())) {
             return;

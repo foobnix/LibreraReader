@@ -782,4 +782,5 @@
    <string name="system_default">Výchozí systémové</string>
    <string name="system_tts_settings">Systémová nastavení převodu textu na řeč</string>
    <string name="tts_voice_online">online</string>
+   <string name="enable_replacements">Zapnout nahrazování</string>
 </resources>

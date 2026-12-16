@@ -782,4 +782,5 @@
    <string name="system_default">Predefinidu de su sistema</string>
    <string name="system_tts_settings">Cunfiguratziones de sistema de testu a boghe</string>
    <string name="tts_voice_online">in lìnia</string>
+   <string name="enable_replacements">Ativa sas sostitutziones</string>
 </resources>

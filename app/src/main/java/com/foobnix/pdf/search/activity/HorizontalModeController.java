@@ -12,7 +12,7 @@ import com.foobnix.android.utils.Apps;
 import com.foobnix.android.utils.Dips;
 import com.foobnix.android.utils.Intents;
 import com.foobnix.android.utils.LOG;
-import com.foobnix.android.utils.Safe;
+import com.foobnix.android.utils.Views;
 import com.foobnix.android.utils.TxtUtils;
 import com.foobnix.dao2.FileMeta;
 import com.foobnix.ext.CacheZipUtils;
@@ -509,7 +509,7 @@ public abstract class HorizontalModeController extends DocumentController {
                  .stop();
         TTSNotification.hideNotification();
 
-        Safe.run(new Runnable() {
+        Views.handler.post(new Runnable() {
 
             @Override public void run() {
                 isClosed = true;

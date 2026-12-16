@@ -782,4 +782,5 @@
    <string name="system_default">System default</string>
    <string name="system_tts_settings">System TTS settings</string>
    <string name="tts_voice_online">online</string>
+   <string name="enable_replacements">Enable replacements</string>
 </resources>

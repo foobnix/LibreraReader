@@ -782,4 +782,5 @@
    <string name="system_default">Systemstandard</string>
    <string name="system_tts_settings">Systeminställningar för text till tal</string>
    <string name="tts_voice_online">online</string>
+   <string name="enable_replacements">Aktivera ersättningar</string>
 </resources>

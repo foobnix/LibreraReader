@@ -51,7 +51,7 @@ import com.foobnix.android.utils.Keyboards;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.android.utils.MyMath;
 import com.foobnix.android.utils.ResultResponse;
-import com.foobnix.android.utils.Safe;
+import com.foobnix.android.utils.Views;
 import android.graphics.RectF;
 import android.util.Pair;
 import com.foobnix.android.utils.TxtUtils;
@@ -1794,7 +1794,7 @@ public abstract class DocumentController {
         saveAppState();
         TTSEngine.get().stop();
 
-        Safe.run(new Runnable() {
+        Views.handler.post(new Runnable() {
 
             @Override
             public void run() {

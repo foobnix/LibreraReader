@@ -782,4 +782,5 @@
    <string name="system_default">Praedefinitum systematis</string>
    <string name="system_tts_settings">Optiones systematis vocis ex textu</string>
    <string name="tts_voice_online">in linea</string>
+   <string name="enable_replacements">Substitutiones activare</string>
 </resources>

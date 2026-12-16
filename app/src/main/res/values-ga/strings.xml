@@ -782,4 +782,5 @@
    <string name="system_default">Réamhshocrú an chórais</string>
    <string name="system_tts_settings">Socruithe téacs go caint an chórais</string>
    <string name="tts_voice_online">ar líne</string>
+   <string name="enable_replacements">Cumasaigh athsholáthairtí</string>
 </resources>

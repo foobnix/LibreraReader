@@ -782,4 +782,5 @@
    <string name="system_default">Domyślne systemowe</string>
    <string name="system_tts_settings">Systemowe ustawienia zamiany tekstu na mowę</string>
    <string name="tts_voice_online">online</string>
+   <string name="enable_replacements">Włącz zamiany</string>
 </resources>

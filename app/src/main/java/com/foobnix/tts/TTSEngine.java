@@ -185,7 +185,17 @@ public class TTSEngine {
 
     }
 
+    public static final String GOOGLE_TTS = "com.google.android.tts";
+
+    /**
+     * @return the engine's name as it is shown. Google's engine calls itself "Speech Recognition
+     *         and Synthesis from Google" in the phone's language, too long for its row: it is
+     *         known by its package and shown by the name it goes by.
+     */
     public static String engineToString(EngineInfo info) {
+        if (GOOGLE_TTS.equals(info.name)) {
+            return "Google TTS";
+        }
         return info.label;
     }
 
@@ -332,7 +342,7 @@ public class TTSEngine {
                 if (first == null) {
                     first = pkg;
                 }
-                if ("com.google.android.tts".equals(pkg)) {
+                if (GOOGLE_TTS.equals(pkg)) {
                     google = pkg;
                 }
                 if (pkg.equals(defaultEngine)) {

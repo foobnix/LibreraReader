@@ -782,4 +782,5 @@
    <string name="system_default">Сістэмны па змаўчанні</string>
    <string name="system_tts_settings">Сістэмныя налады сінтэзу маўлення</string>
    <string name="tts_voice_online">анлайн</string>
+   <string name="enable_replacements">Уключыць замены</string>
 </resources>

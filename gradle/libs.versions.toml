@@ -36,12 +36,18 @@ xmlutil = "1.0.2.1"
 
 okhttp="5.5.1"
 okhttpDigest="3.1.1"
+glide="5.0.10"
 
 targetSdk="36"
 compileSdk="37"
 compileSdkMinor="2"
 
 minSdk="24"
+# WebView flavours (fdroidW, proW) have no MuPDF: EPUBs need foliate, which needs WebView 85+
+# (FoliateContext.MIN_WEBVIEW), and PDFs need PDFium, whose native library needs API 26.
+# Stock system-image WebView: API 26 = 58, 27 = 61, 28 = 66, 29 = 91 - so 29 is the first
+# Android whose own WebView runs foliate.
+minSdkWebView="29"
 jvmTarget = "21"
 
 composeHotReload = "1.3.0"
@@ -89,8 +95,8 @@ eventbus = { module = "org.greenrobot:eventbus", version.ref = "eventbus" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 
-glide-compiler = { module = "com.github.bumptech.glide:compiler", version = "4.16.0" }#not update
-glide = { module = "com.github.bumptech.glide:glide", version = "4.16.0" } #not update
+glide-compiler = { module = "com.github.bumptech.glide:compiler", version.ref = "glide" }
+glide = { module = "com.github.bumptech.glide:glide", version.ref = "glide" }
 
 google-api-client-android = { module = "com.google.api-client:google-api-client-android", version = "2.9.4" }
 google-api-services-drive = { module = "com.google.apis:google-api-services-drive", version = "v3-rev20261206-2.9.4" }

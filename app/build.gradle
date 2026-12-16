@@ -8,7 +8,7 @@ def taskName = getGradle().getStartParameter().getTaskRequests().toString()
 
 ext {
     FDroidCodeNumber = 7907
-    FDroidVersionNumber = "10.2.51"
+    FDroidVersionNumber = "10.3.0"
 }
 
 
@@ -152,7 +152,7 @@ android {
          * beside it.
          */
         fdroidW {
-            minSdk = libs.versions.minSdk.get().toInteger()
+            minSdk = libs.versions.minSdkWebView.get().toInteger()
             dimension = "version"
             applicationId = "com.foobnix.pro.pdf.reader"
             manifestPlaceholders = [
@@ -170,6 +170,7 @@ android {
             versionNameSuffix = '-fdroid-webview'
         }
         proW {
+            minSdk = libs.versions.minSdkWebView.get().toInteger()
             dimension = "version"
             applicationId = "com.foobnix.pro.pdf.reader"
             manifestPlaceholders = [

@@ -11,7 +11,7 @@ import android.util.Pair;
 
 import com.foobnix.android.utils.LOG;
 import com.foobnix.android.utils.ResultResponse;
-import com.foobnix.android.utils.Safe;
+import com.foobnix.android.utils.Views;
 import com.foobnix.android.utils.TxtUtils;
 import com.foobnix.pdf.info.AnnotationsFinder;
 import com.foobnix.pdf.info.AppsConfig;
@@ -974,7 +974,7 @@ public class DecodeServiceBase implements DecodeService {
 
 
         public void shutdown() {
-            Safe.run(new Runnable() {
+            Views.handler.post(new Runnable() {
 
                 @Override
                 public void run() {

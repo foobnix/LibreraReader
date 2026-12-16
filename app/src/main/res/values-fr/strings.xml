@@ -782,4 +782,5 @@
    <string name="system_default">Par défaut du système</string>
    <string name="system_tts_settings">Paramètres de synthèse vocale du système</string>
    <string name="tts_voice_online">en ligne</string>
+   <string name="enable_replacements">Activer les remplacements</string>
 </resources>

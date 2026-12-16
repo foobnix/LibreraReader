@@ -782,4 +782,5 @@
    <string name="system_default">Järjestelmän oletus</string>
    <string name="system_tts_settings">Järjestelmän tekstistä puheeksi -asetukset</string>
    <string name="tts_voice_online">verkossa</string>
+   <string name="enable_replacements">Ota korvaukset käyttöön</string>
 </resources>

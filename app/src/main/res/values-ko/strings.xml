@@ -782,4 +782,5 @@
    <string name="system_default">시스템 기본값</string>
    <string name="system_tts_settings">시스템 TTS 설정</string>
    <string name="tts_voice_online">온라인</string>
+   <string name="enable_replacements">바꾸기 사용</string>
 </resources>

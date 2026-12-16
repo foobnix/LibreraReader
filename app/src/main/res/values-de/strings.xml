@@ -782,4 +782,5 @@
    <string name="system_default">Systemstandard</string>
    <string name="system_tts_settings">System-Einstellungen für Sprachausgabe</string>
    <string name="tts_voice_online">online</string>
+   <string name="enable_replacements">Ersetzungen aktivieren</string>
 </resources>

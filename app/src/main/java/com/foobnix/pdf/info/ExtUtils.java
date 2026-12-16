@@ -52,7 +52,6 @@ import com.foobnix.android.utils.Intents;
 import com.foobnix.android.utils.Keyboards;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.android.utils.ResultResponse2;
-import com.foobnix.android.utils.Safe;
 import com.foobnix.android.utils.TxtUtils;
 import com.foobnix.android.utils.Views;
 import com.foobnix.dao2.FileMeta;
@@ -1175,11 +1174,11 @@ public class ExtUtils {
     // bookmarkText and bookmarkPageText find the page near the percent, see DocumentController.getBookmarkPage
     public static void showDocumentWithoutDialog2(final Context c, final Uri uri, final float percent, final String playList,
                                                   final String bookmarkText, final String bookmarkPageText) {
-        Safe.run(new Runnable() {
+        Views.handler.post(new Runnable() {
             @Override public void run() {
                 showDocumentInner(c, uri, percent, playList, bookmarkText, bookmarkPageText);
             }
-        }, true);
+        });
     }
 
     public static void showDocumentInner(final Context c, final Uri uri, final float percent, String playlist) {
@@ -1777,7 +1776,7 @@ public class ExtUtils {
                     if (dc != null) {
                         dc.closeWithAnnotationsSaved(run);
                     } else {
-                        Safe.run(run);
+                        Views.handler.post(run);
                     }
                 }
             }

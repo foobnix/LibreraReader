@@ -782,4 +782,5 @@
    <string name="system_default">Implicit sistem</string>
    <string name="system_tts_settings">Setări de sistem pentru citirea textului cu voce</string>
    <string name="tts_voice_online">online</string>
+   <string name="enable_replacements">Activează înlocuirile</string>
 </resources>

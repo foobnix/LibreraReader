@@ -342,7 +342,6 @@ public class AppState {
     public static final int BOOKMARK_SORT_DATE_ASC = 2;
     public static final int BOOKMARK_SORT_DATE_DESC = 3;
     public static Map<String, String[]> CONVERTERS = new LinkedHashMap<>();
-    public static Map<String, String> TTS_ENGINES = new LinkedHashMap<>();
     public static int COLOR_WHITE = Color.WHITE;
     public static int COLOR_WHITE_2 = Color.parseColor("#c8c8c8");
     // public static int COLOR_BLACK = Color.parseColor("#030303");
@@ -412,18 +411,6 @@ public class AppState {
         CONVERTERS.put("FB2",
                 "https://cloudconvert.com/anything-to-fb2, https://ebook.online-convert.com/convert-to-fb2" .split(
                         ", "));
-    }
-
-    static {
-        TTS_ENGINES.put("Google Text-to-Speech",
-                "https://play.google.com/store/apps/details?id=com.google.android.tts");
-        TTS_ENGINES.put("Acapela TTS Voices",
-                "https://play.google.com/store/apps/details?id=com.acapelagroup.android.tts");
-        TTS_ENGINES.put("Vocalizer TTS Voice",
-                "https://play.google.com/store/apps/details?id=es.codefactory.vocalizertts");
-        TTS_ENGINES.put("RHVoice",
-                "https://play.google.com/store/apps/details?id=com.github.olga_yakovleva.rhvoice.android");
-        TTS_ENGINES.put("SherpaTTS (F-Droid)", "https://f-droid.org/packages/org.woheller69.ttsengine");
     }
 
     /** Reading aloud and the MP3 and radio player play along with other apps instead of taking the sound from them. */

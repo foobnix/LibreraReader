@@ -782,4 +782,5 @@
    <string name="system_default">Sistemos numatytasis</string>
    <string name="system_tts_settings">Sistemos teksto vertimo į kalbą nustatymai</string>
    <string name="tts_voice_online">internetu</string>
+   <string name="enable_replacements">Įjungti pakeitimus</string>
 </resources>

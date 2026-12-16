@@ -25,7 +25,6 @@ import com.BaseExtractor;
 import com.foobnix.LibreraApp;
 import com.foobnix.android.utils.Dips;
 import com.foobnix.android.utils.LOG;
-import com.foobnix.android.utils.Safe;
 import com.foobnix.dao2.FileMeta;
 import com.foobnix.ext.CacheZipUtils;
 import com.foobnix.ext.CacheZipUtils.CacheDir;
@@ -884,7 +883,7 @@ public class ImageExtractor {
     }
 
     private boolean isCrashGuarded(String imageUri) {
-        if (imageUri.startsWith(Safe.TXT_SAFE_RUN) || imageUri.startsWith("data:") || imageUri.startsWith("assets:")) {
+        if (imageUri.startsWith("data:") || imageUri.startsWith("assets:")) {
             return false;
         }
         try {
@@ -902,12 +901,6 @@ public class ImageExtractor {
     public InputStream getStreamInner(final String imageUri, String hash) throws IOException {
         LOG.d("TEST", "url: " + imageUri);
 
-        if (imageUri.startsWith(Safe.TXT_SAFE_RUN)) {
-            LOG.d("MUPDF!", Safe.TXT_SAFE_RUN, "begin", imageUri);
-            //return LibreraApp.context.getResources().getAssets().open("opds/web.png");
-            return messageFile("safe run", "stub");
-
-        }
         // Pictures off the network never come here: Glide fetches and decodes those itself, at
         // the size they are shown at (see OkHttpUrlLoader).
         if (imageUri.startsWith("data:")) {

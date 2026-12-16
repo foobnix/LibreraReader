@@ -782,4 +782,5 @@
    <string name="system_default">Bawaan sistem</string>
    <string name="system_tts_settings">Pengaturan teks ke ucapan sistem</string>
    <string name="tts_voice_online">daring</string>
+   <string name="enable_replacements">Aktifkan penggantian</string>
 </resources>

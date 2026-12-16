@@ -48,7 +48,7 @@ import com.foobnix.android.utils.Apps;
 import com.foobnix.android.utils.Dips;
 import com.foobnix.android.utils.JsonDB;
 import com.foobnix.android.utils.LOG;
-import com.foobnix.android.utils.Safe;
+import com.foobnix.android.utils.Views;
 import com.foobnix.android.utils.StringDB;
 import com.foobnix.android.utils.TxtUtils;
 import com.foobnix.drive.GFile;
@@ -1034,7 +1034,7 @@ public class MainTabs2 extends AdsFragmentActivity {
             }
 
             boolean isEasyMode = AppSP.get().readingMode == AppState.READING_MODE_BOOK;
-            Safe.run(() -> {
+            Views.handler.post(() -> {
 
                 Intent
                         intent =

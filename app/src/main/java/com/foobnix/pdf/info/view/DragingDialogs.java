@@ -940,28 +940,6 @@ public class DragingDialogs {
                 final TextView ttsPlayMusicFile = view.findViewById(R.id.ttsPlayMusicFile);
                 final TextView ttsPlayStream = view.findViewById(R.id.ttsPlayStream);
 
-                view.findViewById(R.id.onHelp).setOnClickListener(new OnClickListener() {
-                    @Override public void onClick(final View v) {
-                        MyPopupMenu menu = new MyPopupMenu(v);
-                        for (final String key : AppState.TTS_ENGINES.keySet()) {
-                            menu.getMenu().add(key).setOnMenuItemClickListener(new OnMenuItemClickListener() {
-                                @Override public boolean onMenuItemClick(MenuItem item) {
-                                    String value = AppState.TTS_ENGINES.get(key);
-                                    String play = value.replace("https://play.google.com/store/apps/details?",
-                                                                "market://details?");
-                                    try {
-                                        Urls.open(v.getContext(), play);
-                                    } catch (Exception e) {
-                                        Urls.open(v.getContext(), value);
-                                    }
-                                    return false;
-                                }
-                            });
-                        }
-                        menu.show();
-                    }
-                });
-
                 final TTSControlsView tts = view.findViewById(R.id.ttsActive);
                 tts.setBackgroundColor(Color.TRANSPARENT);
                 tts.setDC(controller);
@@ -1076,7 +1054,7 @@ public class DragingDialogs {
                 timerStart.setVisibility(View.GONE);
 
                 // Engine, language and voice, each the system default until another is picked;
-                // the system's own TTS settings are at the foot of the engine's list
+                // the system's own TTS settings are in the title's menu
                 voicePicker.bind();
 
                 final CustomSeek seekBarSpeed = view.findViewById(R.id.seekBarSpeed);
@@ -1137,6 +1115,16 @@ public class DragingDialogs {
                 // than from a button standing among the settings it puts back.
                 setTitlePopupIcon(R.drawable.glyphicons_498_more_vertical);
                 titlePopupMenu = new MyPopupMenu(controller.getActivity(), null);
+                // The system's own settings for its engines and voices
+                titlePopupMenu.getMenu().add(R.string.system_tts_settings).setOnMenuItemClickListener(item -> {
+                    try {
+                        TTSService.openSettingsIntent(activity);
+                    } catch (Exception e) {
+                        Toast.makeText(activity, R.string.msg_unexpected_error, Toast.LENGTH_LONG).show();
+                        LOG.e(e);
+                    }
+                    return false;
+                });
                 titlePopupMenu.getMenu()
                               .add(controller.getString(R.string.restore_defaults_short))
                               .setOnMenuItemClickListener(item -> {

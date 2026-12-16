@@ -782,4 +782,5 @@
    <string name="system_default">系统默认</string>
    <string name="system_tts_settings">系统文字转语音设置</string>
    <string name="tts_voice_online">在线</string>
+   <string name="enable_replacements">启用替换</string>
 </resources>

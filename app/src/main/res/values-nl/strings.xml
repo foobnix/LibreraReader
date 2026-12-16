@@ -782,4 +782,5 @@
    <string name="system_default">Systeemstandaard</string>
    <string name="system_tts_settings">Systeeminstellingen voor tekst-naar-spraak</string>
    <string name="tts_voice_online">online</string>
+   <string name="enable_replacements">Vervangingen inschakelen</string>
 </resources>

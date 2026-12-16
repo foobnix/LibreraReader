@@ -782,4 +782,5 @@
    <string name="system_default">ค่าเริ่มต้นของระบบ</string>
    <string name="system_tts_settings">การตั้งค่าอ่านออกเสียงข้อความของระบบ</string>
    <string name="tts_voice_online">ออนไลน์</string>
+   <string name="enable_replacements">เปิดใช้การแทนที่</string>
 </resources>

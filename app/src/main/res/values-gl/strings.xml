@@ -782,4 +782,5 @@
    <string name="system_default">Predeterminado do sistema</string>
    <string name="system_tts_settings">Axustes de texto a voz do sistema</string>
    <string name="tts_voice_online">en liña</string>
+   <string name="enable_replacements">Activar substitucións</string>
 </resources>

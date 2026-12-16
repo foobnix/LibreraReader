@@ -782,4 +782,5 @@
    <string name="system_default">Системний за замовчуванням</string>
    <string name="system_tts_settings">Системні налаштування синтезу мовлення</string>
    <string name="tts_voice_online">онлайн</string>
+   <string name="enable_replacements">Увімкнути заміни</string>
 </resources>

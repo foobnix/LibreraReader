@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.speech.tts.TextToSpeech.EngineInfo;
 import android.speech.tts.Voice;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import com.foobnix.android.utils.LOG;
 import com.foobnix.android.utils.TxtUtils;
@@ -100,29 +99,16 @@ public class TtsVoicePicker {
         } catch (Exception e) {
             LOG.e(e);
         }
-        MyPopupMenu.Menu last = mark(menu.getMenu().add(systemDefault), TxtUtils.isEmpty(chosen));
-        last.setOnMenuItemClickListener(item -> {
+        mark(menu.getMenu().add(systemDefault), TxtUtils.isEmpty(chosen)).setOnMenuItemClickListener(item -> {
             pickEngine("");
             return false;
         }).lineBelow();
         for (final EngineInfo info : engines) {
-            last = mark(menu.getMenu().add(TTSEngine.engineToString(info)), info.name.equals(chosen));
-            last.setOnMenuItemClickListener(item -> {
+            mark(menu.getMenu().add(TTSEngine.engineToString(info)), info.name.equals(chosen)).setOnMenuItemClickListener(item -> {
                 pickEngine(info.name);
                 return false;
             });
         }
-        // A line between the engines and the system's settings for them
-        last.lineBelow();
-        menu.getMenu().add(R.string.system_tts_settings).setOnMenuItemClickListener(item -> {
-            try {
-                TTSService.openSettingsIntent(activity);
-            } catch (Exception e) {
-                Toast.makeText(activity, R.string.msg_unexpected_error, Toast.LENGTH_LONG).show();
-                LOG.e(e);
-            }
-            return false;
-        });
         menu.show();
     }
 

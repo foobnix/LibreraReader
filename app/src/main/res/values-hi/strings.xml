@@ -782,4 +782,5 @@
    <string name="system_default">सिस्टम डिफ़ॉल्ट</string>
    <string name="system_tts_settings">सिस्टम टेक्स्ट-टू-स्पीच सेटिंग्स</string>
    <string name="tts_voice_online">ऑनलाइन</string>
+   <string name="enable_replacements">प्रतिस्थापन सक्षम करें</string>
 </resources>
