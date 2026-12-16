@@ -632,7 +632,7 @@ public class AppDB {
             + PATH + "=? AND " + PROGRESS + " IS ?";
     /** The position and its time, unless the row holds a newer one - the reader saved since. */
     private static final String WRITE_PROGRESS_TIME = "UPDATE " + FileMetaDao.TABLENAME + " SET " + PROGRESS + "=?, "
-            + TIME + "=? WHERE " + PATH + "=? AND (" + TIME + " IS NULL OR " + TIME + "<=?)";
+            + TIME + "=? WHERE " + PATH + "=? AND " + PROGRESS + " IS ? AND (" + TIME + " IS NULL OR " + TIME + "<=?)";
 
     /**
      * Writes the reading positions into the books' rows, and nothing else (PR 1705). The lists
@@ -668,14 +668,15 @@ public class AppDB {
                     if (withTime) {
                         st.bindLong(2, p.time);
                         st.bindString(3, p.meta.getPath());
-                        st.bindLong(4, p.time);
+                        st.bindLong(5, p.time);
                     } else {
                         st.bindString(2, p.meta.getPath());
-                        if (p.was == null) {
-                            st.bindNull(3);
-                        } else {
-                            st.bindDouble(3, p.was);
-                        }
+                    }
+                    int previousProgress = withTime ? 4 : 3;
+                    if (p.was == null) {
+                        st.bindNull(previousProgress);
+                    } else {
+                        st.bindDouble(previousProgress, p.was);
                     }
                     (st.executeUpdateDelete() > 0 ? written : refused).add(p);
                 }

@@ -28,15 +28,28 @@ import java.util.concurrent.Executors;
 public class SharedBooks {
 
 
+    private static final Object saveLock = new Object();
+    private static volatile long saveCount;
+
     public static void updateProgress(List<FileMeta> list1, boolean updateTime, int limit) {
         // The limit is kept in the signature for callers that still pass one, but every book
         // is refreshed now: the files behind it are read once for the whole list rather than
         // once per book, so the cut that used to pay for itself no longer buys anything - and
         // a book below it was left showing whatever the database happened to hold.
-        final List<FileMeta> list = list1;
-
-        long a = System.currentTimeMillis();
         preloadAll();
+        long before = saveCount;
+        refreshProgress(list1, updateTime);
+        if (saveCount != before) {
+            // A save crossed the refresh. Recheck the shelf against the latest positions.
+            // Only this retry serializes the batch with publication of a reader save.
+            synchronized (saveLock) {
+                refreshProgress(list1, updateTime);
+            }
+        }
+    }
+
+    private static void refreshProgress(List<FileMeta> list, boolean updateTime) {
+        long a = System.currentTimeMillis();
 
         // Only the books whose bar has actually moved are written back: the whole shelf was
         // being rewritten row by row on every refresh, for a handful of changes at most.
@@ -176,11 +189,8 @@ public class SharedBooks {
             // the files can still be reading the page before it. What is already in hand wins
             // if it is the newer of the two, or the reader would watch the page they just left
             // turn back into the one before it.
-            final AppBook held = cache.get(entry.getKey());
-            if (held != null && held.t > merged.t) {
-                continue;
-            }
-            cache.put(entry.getKey(), merged);
+            cache.compute(entry.getKey(), (key, held) ->
+                    held != null && held.t >= merged.t ? held : merged);
         }
         keysOnDisk = keys;
         LOG.d("SharedBooks-preloadAll", cache.size());
@@ -301,8 +311,8 @@ public class SharedBooks {
         // every device's progress file.
         if (!keysOnDisk.contains(key) && !lastRead.isEmpty()
                 && !hasChangedOnDisk(AppProfile.getAllFiles(AppProfile.APP_PROGRESS_JSON))) {
-            cache.put(key, res);
-            return res;
+            AppBook saved = cache.putIfAbsent(key, res);
+            return saved != null ? saved : res;
         }
         AppBook original = null;
 
@@ -327,13 +337,13 @@ public class SharedBooks {
             original.cfi = res.cfi;
             original.t = Math.max(res.t, original.t);
             LOG.d("SharedBooks-load1 original", fileName, res.p);
-            cache.put(key, original);
-            return original;
+            AppBook saved = cache.putIfAbsent(key, original);
+            return saved != null ? saved : original;
         }
 
         LOG.d("SharedBooks-load1 general", fileName, res.p);
-        cache.put(key, res);
-        return res;
+        AppBook saved = cache.putIfAbsent(key, res);
+        return saved != null ? saved : res;
 
     }
 
@@ -412,7 +422,10 @@ public class SharedBooks {
             // Taken now, on the thread that changed it: the write may run later, and must write
             // the record as it is at this save, not as it is by then.
             final LinkedJSONObject value = Objects.toJSONObject(bs);
-            cache.put(fileName, bs);
+            synchronized (saveLock) {
+                cache.put(fileName, bs);
+                saveCount++;
+            }
             synchronized (pending) {
                 pending.put(fileName, value);
             }
