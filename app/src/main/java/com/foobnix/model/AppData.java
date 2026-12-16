@@ -79,13 +79,10 @@ public class AppData {
             return;
         }
 
-        String in = IO.readString(file);
-        if (TxtUtils.isEmpty(in)) {
-            return;
-        }
-
         try {
-            JSONArray array = new JSONArray(in);
+            // A list cut short keeps its whole items, and a copy of itself: read as empty, the
+            // next change wrote the list back with only that change in it.
+            JSONArray array = IO.readJsonArray(file);
             for (int i = 0; i < array.length(); i++) {
                 final LinkedJSONObject it = array.getJSONObject(i);
                 SimpleMeta meta = new SimpleMeta();
