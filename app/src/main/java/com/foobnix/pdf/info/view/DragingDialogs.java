@@ -4550,8 +4550,7 @@ public class DragingDialogs {
                     }
                 });
 
-                isIgnoreAnnotatations.setVisibility(!(AppSP.get().readingMode == AppState.READING_MODE_BOOK) &&
-                                                    BookType.PDF.is(controller.getCurrentBook().getPath()) ?
+                isIgnoreAnnotatations.setVisibility(BookType.PDF.is(controller.getCurrentBook().getPath()) ?
                                                     View.VISIBLE :
                                                     View.GONE);
 

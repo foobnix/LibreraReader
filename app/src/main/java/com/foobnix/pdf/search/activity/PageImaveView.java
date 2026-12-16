@@ -1415,6 +1415,14 @@ public class PageImaveView extends View {
     }
 
     /**
+     * Whether a tap may pick out a drawing, note or mark: not with "Ignore touching annotations"
+     * on, unless the eraser is in hand - as in scroll mode.
+     */
+    private static boolean annotationsTouchable() {
+        return !AppState.get().isIgnoreAnnotatations || AppState.get().editWith == AppState.EDIT_DELETE;
+    }
+
+    /**
      * An annotation of the PDF under a tap with the eraser, as scroll mode erases one: the reader
      * erases it.
      *
@@ -2177,7 +2185,7 @@ public class PageImaveView extends View {
                     // isIgronerClick: the lift came as a tap and showed the panels (or turned the
                     // page, as a swipe or an edge tap).
                     isMoveNextPrev = 0;
-                } else if (!isIgronerClick && onMarkTap(event.getX(), event.getY())) {
+                } else if (!isIgronerClick && annotationsTouchable() && onMarkTap(event.getX(), event.getY())) {
                     // The tap was on a mark, and that is all it meant
                     isIgronerClick = false;
                 } else if (!isIgronerClick && onEraseTap(event.getX(), event.getY())) {
@@ -2195,7 +2203,9 @@ public class PageImaveView extends View {
                         TempHolder.get().linkPage = target;
                         LOG.d("Go to targetPage", target);
                     }
-                    final Annotation drawing = drawingAt(event.getX(), event.getY());
+                    // "Ignore touching annotations": the tap goes through drawings and notes,
+                    // as in scroll mode; links still work
+                    final Annotation drawing = annotationsTouchable() ? drawingAt(event.getX(), event.getY()) : null;
                     if (drawing != null) {
                         // A drawing - ahead of a link under it: picked out, with the drawing panel
                         // to move, restyle or erase it
@@ -2204,7 +2214,7 @@ public class PageImaveView extends View {
                         isIgronerClick = false;
                         return true;
                     }
-                    if (pair.second != null && TxtUtils.isNotEmpty(pair.second.text)) {
+                    if (annotationsTouchable() && pair.second != null && TxtUtils.isNotEmpty(pair.second.text)) {
                         Dialogs.showTextDialog(getContext(), pair.second.text);
                     }
 
