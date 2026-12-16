@@ -7,8 +7,8 @@ def taskName = getGradle().getStartParameter().getTaskRequests().toString()
 
 
 ext {
-    FDroidCodeNumber = 7903
-    FDroidVersionNumber = "10.2.50"
+    FDroidCodeNumber = 7907
+    FDroidVersionNumber = "10.2.51"
 }
 
 
@@ -394,7 +394,6 @@ dependencies {
 
     implementation(libs.okhttp3)
     implementation(libs.okhttp.digest)
-    implementation(libs.okio.parent)
 
 
 
