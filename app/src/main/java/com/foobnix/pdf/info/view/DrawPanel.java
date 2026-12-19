@@ -24,6 +24,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.PopupWindow;
+import android.widget.ScrollView;
 
 import androidx.core.graphics.ColorUtils;
 
@@ -469,12 +470,16 @@ public class DrawPanel {
         final GradientDrawable sheet = new GradientDrawable();
         sheet.setColor(light ? Color.WHITE : Color.parseColor("#263238"));
         sheet.setCornerRadius(Dips.dpToPx(16));
-        list.setBackground(sheet);
-        // The row of the width in use is shaded to the sheet's round, not past it
-        list.setClipToOutline(true);
+        // The widths scroll where they do not all fit; the sheet's round clips the rows
+        final ScrollView scroll = new ScrollView(context);
+        scroll.setBackground(sheet);
+        scroll.setClipToOutline(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(list, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                        ViewGroup.LayoutParams.WRAP_CONTENT));
 
         final int sheetWidth = Dips.dpToPx(150);
-        final PopupWindow popup = new PopupWindow(list, sheetWidth, LinearLayout.LayoutParams.WRAP_CONTENT, true);
+        final PopupWindow popup = new PopupWindow(scroll, sheetWidth, LinearLayout.LayoutParams.WRAP_CONTENT, true);
         popup.setElevation(Dips.DP_8);
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
 
@@ -497,7 +502,7 @@ public class DrawPanel {
             label.setTextSize(14);
             label.setTextColor(light ? Color.parseColor("#DE000000") : Color.WHITE);
             label.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-            row.addView(label, new LinearLayout.LayoutParams(Dips.dpToPx(24), LinearLayout.LayoutParams.WRAP_CONTENT));
+            row.addView(label, new LinearLayout.LayoutParams(Dips.dpToPx(36), LinearLayout.LayoutParams.WRAP_CONTENT));
             row.addView(line, new LinearLayout.LayoutParams(0, drawWidthPx(width), 1));
             row.setContentDescription(number);
             pressable(row, 0);
@@ -510,15 +515,23 @@ public class DrawPanel {
             list.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Dips.dpToPx(44)));
         }
         // Its right edge on the button's, as the button stands at the panel's end; under the
-        // button, or over it where the button stands low - the docked panel is at the foot
+        // button, or over it where the button stands low - the docked panel is at the foot.
+        // Where neither side has room for all the widths, the sheet takes the larger side and
+        // scrolls, so the thin ones stay reachable on a short screen.
         list.measure(View.MeasureSpec.makeMeasureSpec(sheetWidth, View.MeasureSpec.EXACTLY),
                      View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        final int fullHeight = list.getMeasuredHeight();
         final int[] at = new int[2];
         button.getLocationOnScreen(at);
         final int screenHeight = button.getRootView().getHeight();
-        final boolean above = at[1] + button.getHeight() + list.getMeasuredHeight() > screenHeight;
+        final int below = Math.max(0, screenHeight - (at[1] + button.getHeight()));
+        final int above = Math.max(0, at[1]);
+        final boolean up = below < fullHeight && above > below;
+        final int room = up ? above : below;
+        final int height = fullHeight <= room ? fullHeight : Math.max(Dips.dpToPx(44), room - Dips.DP_6);
+        popup.setHeight(height);
         popup.showAsDropDown(button, button.getWidth() - sheetWidth,
-                             above ? -(button.getHeight() + list.getMeasuredHeight()) : 0);
+                             up ? -(button.getHeight() + height) : 0);
     }
 
     /**
@@ -555,9 +568,9 @@ public class DrawPanel {
         };
     }
 
-    /** A width as the pen draws it on screen. */
+    /** A width as the pen draws it on screen, thin enough to tell the half and three-quarter steps. */
     private static int drawWidthPx(float width) {
-        return Math.max(Dips.dpToPx(2), Dips.dpToPx((int) width * 2));
+        return Math.max(1, Math.round(Dips.dpToPx(2) * width));
     }
 
     /** The width of the panel nearest a width chosen before the panel had only these. */

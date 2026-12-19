@@ -114,7 +114,7 @@ public class DrawView extends View {
     public void setColor(int color, float width) {
 		paint.setColor(color);
 		// Only until the finger is down: then the width the page keeps the line at, on screen
-		baseWidth = Dips.dpToPx((int) width * 2);
+		baseWidth = Math.max(1, Math.round(Dips.dpToPx(2) * width));
         paint.setStrokeWidth(baseWidth);
 	}
 

@@ -72,8 +72,9 @@ public class AppState {
     // The pen's colours for drawing on a PDF: few, and each one reads on a white page
     public static final List<String> DRAW_COLORS = Arrays.asList("#E53935", "#FB8C00", "#FDD835", "#43A047", "#1E88E5", "#8E24AA",
             "#D81B60", "#000000");
-    // The pen's widths, thinnest first; each solid or dotted (editLineDashed)
-    public static final List<Float> DRAW_WIDTHS = Arrays.asList(1f, 2f, 3f);
+    // The pen's widths, thinnest first; each solid or dotted (editLineDashed). The half and
+    // three-quarter steps are the thin ones the old spinner had, for marking up sheet music.
+    public static final List<Float> DRAW_WIDTHS = Arrays.asList(0.5f, 0.75f, 1f, 2f, 3f);
 
     public static final List<String> COLORS = Arrays.asList(//
             "#000001", //
