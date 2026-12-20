@@ -1014,16 +1014,21 @@ public abstract class HorizontalModeController extends DocumentController {
             }
         }
 
-        final ArrayList<OutlineLinkWrapper> cached =
-                (ArrayList<OutlineLinkWrapper>) CacheZipUtils.loadJavaCache(getCurrentBook(), getPageCount());
-        // An empty list is what a read that failed or timed out left behind, not the book's
-        // contents, so it is read again rather than kept
-        if (cached != null && !cached.isEmpty()) {
-            publishOutline(cached);
-            return;
-        }
-
         AppsConfig.executorServiceSingle.execute(() -> {
+            // The saved contents are read here too, not on the main thread: their key is made from
+            // the whole stylesheet, which checks files, and the read froze the book's opening (ANR)
+            try {
+                final ArrayList<OutlineLinkWrapper> cached =
+                        (ArrayList<OutlineLinkWrapper>) CacheZipUtils.loadJavaCache(getCurrentBook(), getPageCount());
+                // An empty list is what a read that failed or timed out left behind, not the book's
+                // contents, so it is read again rather than kept
+                if (cached != null && !cached.isEmpty()) {
+                    getActivity().runOnUiThread(() -> publishOutline(cached));
+                    return;
+                }
+            } catch (Exception e) {
+                LOG.e(e);
+            }
             final ArrayList<OutlineLinkWrapper> result = new ArrayList<>();
             try {
                 for (OutlineLink ol : codeDocument.getOutline()) {

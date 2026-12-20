@@ -51,6 +51,28 @@ public abstract class AdsFragmentActivity extends FragmentActivity {
 
     long timeActivityCreated = 0;
 
+    /**
+     * The system keeps a saved state across an app update, and it names each Parcelable by class.
+     * A build that renamed one (R8 made FragmentManagerState pl0 in 10.2.51) cannot read the
+     * other's state: BadParcelableException in onCreate. Read every value now, and start fresh if
+     * one fails, instead of crashing on launch.
+     */
+    @SuppressWarnings("deprecation")
+    static boolean isReadable(Bundle bundle, int depth) {
+        try {
+            for (String key : bundle.keySet()) {
+                Object value = bundle.get(key);
+                if (value instanceof Bundle && depth < 8 && !isReadable((Bundle) value, depth + 1)) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (RuntimeException e) {
+            LOG.e(e);
+            return false;
+        }
+    }
+
     @Override
     protected void onCreate(Bundle arg0) {
         if (AppState.get().isSystemThemeColor) {
@@ -63,6 +85,9 @@ public abstract class AdsFragmentActivity extends FragmentActivity {
             setTheme(R.style.StyledIndicatorsBlack);
         }
         TintUtil.applyInkTheme(this);
+        if (arg0 != null && !isReadable(arg0, 0)) {
+            arg0.clear();
+        }
         super.onCreate(arg0);
 
         handler = new Handler(Looper.getMainLooper());
@@ -209,6 +234,13 @@ public abstract class AdsFragmentActivity extends FragmentActivity {
     public void onBackPressedAction() {
 
         LOG.d("onBackPressed", "doubleBackToExitPressedOnce", doubleBackToExitPressedOnce);
+        // A reader takes each Back on its own: a dialog closed, a link gone back from, the book
+        // closed. The flag below was set there too and never cleared, so from the second Back on
+        // the book closed, whatever the first had done - over open dialogs and link history
+        if (!(this instanceof MainTabs2)) {
+            onBackPressedImpl();
+            return;
+        }
         if (doubleBackToExitPressedOnce) {
             handler.removeCallbacksAndMessages(null);
             onBackPressedFinishImpl();
@@ -216,17 +248,12 @@ public abstract class AdsFragmentActivity extends FragmentActivity {
         }
         this.doubleBackToExitPressedOnce = true;
 
-        if (this instanceof MainTabs2) {
-            if (handler != null) {
-                handler.postDelayed(() -> {
-                    doubleBackToExitPressedOnce = false;
-                    LOG.d("onBackPressed", "timer", doubleBackToExitPressedOnce);
-                    onBackPressedImpl();
-                }, 500);
-
-            }
-        } else {
-            onBackPressedImpl();
+        if (handler != null) {
+            handler.postDelayed(() -> {
+                doubleBackToExitPressedOnce = false;
+                LOG.d("onBackPressed", "timer", doubleBackToExitPressedOnce);
+                onBackPressedImpl();
+            }, 500);
         }
     }
 

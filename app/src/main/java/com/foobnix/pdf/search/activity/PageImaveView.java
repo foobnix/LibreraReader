@@ -42,6 +42,7 @@ import com.foobnix.pdf.info.R;
 import com.foobnix.pdf.info.model.BookCSS;
 import com.foobnix.pdf.info.view.BrightnessHelper;
 import com.foobnix.pdf.info.view.Dialogs;
+import com.foobnix.pdf.info.PageUrl;
 import com.foobnix.pdf.info.wrapper.MagicHelper;
 import com.foobnix.pdf.search.view.PageCurlView;
 import com.foobnix.pdf.search.activity.msg.InvalidateMessage;
@@ -88,6 +89,8 @@ public class PageImaveView extends View {
     Scroller scroller;
     ImageSimpleGestureListener imageGestureListener;
     Paint paintWrods = new Paint();
+    private final RectF inkPageRect = new RectF();
+    private final Rect inkViewRect = new Rect();
     float x, y, xInit, yInit, cx, cy, distance = 0;
     ClickUtils clickUtils;
     BrightnessHelper brightnessHelper;
@@ -534,8 +537,7 @@ public class PageImaveView extends View {
 
             if (!AppSP.get().isCut && isCropMappable(0)) {
 
-                paintWrods.setColor(AppState.get().isDayNotInvert ? Color.BLUE : Color.YELLOW);
-                paintWrods.setAlpha(60);
+                MagicHelper.setLinkPaint(paintWrods);
 
                 if (!BookCSS.get().isTextFormat()) {
                     if (AppSP.get().isDouble) {
@@ -555,6 +557,13 @@ public class PageImaveView extends View {
             }
 
             canvas.restoreToCount(saveCount);
+
+            if (imageDrawable != null) {
+                inkPageRect.set(0, 0, drawableWidth, drawableHeight);
+                imageMatrix().mapRect(inkPageRect);
+                inkViewRect.set(0, 0, getWidth(), getHeight());
+                MagicHelper.drawInkPageEdges(canvas, inkPageRect, inkViewRect);
+            }
 
         } catch (Exception e) {
             LOG.e(e);
@@ -2198,7 +2207,9 @@ public class PageImaveView extends View {
                     if (pageLink != null) {
                         target = pageLink.targetPage;
                         if (AppSP.get().isDouble && target != -1) {
-                            target = pageLink.targetPage / 2;
+                            // The spread the page is on: with the cover alone, the odd pages
+                            // open a spread, and half the page went one spread back
+                            target = PageUrl.realToFake(pageLink.targetPage + 1) - 1;
                         }
                         TempHolder.get().linkPage = target;
                         LOG.d("Go to targetPage", target);

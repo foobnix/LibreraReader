@@ -71,6 +71,27 @@ public class LibreraAppGlideModule extends AppGlideModule {
 
     private static volatile Last last;
 
+    /**
+     * Below what a view may draw: Android throws "Canvas: trying to draw too large bitmap" from
+     * RecordingCanvas past 100 MB, and nothing here scales the picture down on its way to the view -
+     * a picture file is decoded whole, and Glide passes a Bitmap on at the size it is handed.
+     */
+    private static final int MAX_DRAWABLE_BYTES = 90 * 1024 * 1024;
+
+    /** The bitmap, or a scaled copy of it that a view can draw (crash in the library, 10.2.51). */
+    static Bitmap drawable(final Bitmap bitmap) {
+        final long bytes = bitmap.getAllocationByteCount();
+        if (bytes <= MAX_DRAWABLE_BYTES) {
+            return bitmap;
+        }
+        final double scale = Math.sqrt((double) MAX_DRAWABLE_BYTES / bytes) * 0.95;
+        final int width = Math.max(1, (int) (bitmap.getWidth() * scale));
+        final int height = Math.max(1, (int) (bitmap.getHeight() * scale));
+        LOG.d("Bitmap-too-large", bitmap.getWidth(), bitmap.getHeight(), "->", width, height);
+        // The original is not recycled: an extractor may still hold it
+        return Bitmap.createScaledBitmap(bitmap, width, height, true);
+    }
+
     /** The last page decoded is a whole page, and it outlives everything that shows it. */
     public static void clearCache() {
         last = null;
@@ -156,12 +177,14 @@ public class LibreraAppGlideModule extends AppGlideModule {
                                 return;
                             }
 
+                            bitmap = drawable(bitmap);
                             LOG.d("Bitmap-test-1", bitmap, bitmap.getWidth(), bitmap.getHeight(), bitmap.getConfig());
                             callback.onDataReady(bitmap);
 
                             last = new Last(s, bitmap, generation);
                         } else {
-                            callback.onDataReady(BitmapFactory.decodeStream(stream));
+                            final Bitmap decoded = BitmapFactory.decodeStream(stream);
+                            callback.onDataReady(decoded == null ? null : drawable(decoded));
                             stream.close();
                         }
                         LOG.d("LibreraAppGlideModule onDataReady", stream);

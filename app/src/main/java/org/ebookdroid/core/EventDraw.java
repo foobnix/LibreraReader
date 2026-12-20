@@ -146,6 +146,8 @@ public class EventDraw implements IEvent {
         }
 
 
+        MagicHelper.drawInkPageEdges(canvas, fixedPageBounds, canvas.getClipBounds());
+
         // TODO Draw there
         // drawLine(page);
         if (!(BookCSS.get().isTextFormat() || AppSP.get().readingMode == AppState.READING_MODE_MUSICIAN)) {
@@ -230,8 +232,7 @@ public class EventDraw implements IEvent {
             return;
         }
 
-        paintWrods.setColor(AppState.get().isDayNotInvert ? Color.BLUE : Color.YELLOW);
-        paintWrods.setAlpha(60);
+        MagicHelper.setLinkPaint(paintWrods);
 
         for (final PageLink link : page.links) {
             final RectF rect = page.getLinkSourceRect(pageBounds, link);

@@ -1002,7 +1002,7 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
                         }
                         // A turn the book asks for: up to 5 seconds for the screen to turn
                         int count = 0;
-                        if (AppState.get().orientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE || AppState.get().orientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+                        if (AppState.get().orientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE || AppState.get().orientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE || AppState.get().orientation == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE) {
                             while (viewPager.getHeight() > viewPager.getWidth() && count < 500) {
                                 Thread.sleep(10);
                                 count++;

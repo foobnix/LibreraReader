@@ -24,6 +24,7 @@ import org.emdev.utils.LengthUtils;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 
 public class DjvuPage extends AbstractCodecPage {
@@ -90,7 +91,7 @@ public class DjvuPage extends AbstractCodecPage {
 
     private static native void free(long pageHandle);
 
-    private native static ArrayList<PageLink> getPageLinks(long docHandle, int pageNo);
+    private native static ArrayList<PageLink> getPageLinks(long docHandle, int pageNo, long contextHandle);
 
     native static List<PageTextBox> getPageText(long docHandle, int pageNo, long contextHandle, String pattern);
 
@@ -252,30 +253,39 @@ public class DjvuPage extends AbstractCodecPage {
 
     @Override
     public List<PageLink> getPageLinks() {
-        if (!AppState.get().isAllowTextSelection) {
-            return Collections.emptyList();
-        }
+        // Links work with text selection off, as a PDF's do
         TempHolder.lock.lock();
         try {
-            final List<PageLink> links = getPageLinks(docHandle, pageNo);
+            final List<PageLink> links = getPageLinks(docHandle, pageNo, contextHandle);
             if (links != null) {
                 final float width = getWidth();
                 final float height = getHeight();
-                for (final PageLink link : links) {
+                final Iterator<PageLink> it = links.iterator();
+                while (it.hasNext()) {
+                    final PageLink link = it.next();
                     normalize(link.sourceRect, width, height);
 
+                    // A page of the book: the library gives it as "#<page from 1>", whatever
+                    // name the book had for it
                     if (link.url != null && link.url.startsWith("#")) {
                         try {
                             link.targetPage = Integer.parseInt(link.url.substring(1)) - 1;
                             link.url = null;
                         } catch (final NumberFormatException ex) {
-                            ex.printStackTrace();
+                            LOG.d("DjVu link to no page", link.url);
+                        }
+                        // A page the book does not have: no link, not a web address
+                        if (link.url != null || link.targetPage < 0) {
+                            it.remove();
                         }
                     }
                 }
+                LOG.d("DjVu links", pageNo, links);
 
                 return links;
             }
+        } catch (final Throwable e) {
+            LOG.e(e);
         } finally {
             TempHolder.lock.unlock();
         }

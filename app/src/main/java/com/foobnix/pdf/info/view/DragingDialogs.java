@@ -202,6 +202,19 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 
 public class DragingDialogs {
+
+    /**
+     * Some systems (MIUI, ColorOS) cap the windows an app may have, and a menu over the selection
+     * dialog, its web view and the reader can go past it: IllegalStateException "window count is
+     * over max". The menu is not shown then, rather than the app closing.
+     */
+    static void showPopup(android.widget.PopupMenu popupMenu) {
+        try {
+            popupMenu.show();
+        } catch (RuntimeException e) {
+            LOG.e(e);
+        }
+    }
     public final static int PREF_WIDTH = 330;
     public final static int PREF_HEIGHT = 560;
     public static final String EDIT_COLORS_PANEL = "editColorsPanel";
@@ -1877,7 +1890,7 @@ public class DragingDialogs {
                             return false;
                         });
                     }
-                    popupMenu.show();
+                    showPopup(popupMenu);
                 });
 
                 view.findViewById(R.id.onGoogle).setOnClickListener(v -> {
@@ -1897,7 +1910,7 @@ public class DragingDialogs {
                             return false;
                         });
                     }
-                    popupMenu.show();
+                    showPopup(popupMenu);
                 });
 
                 view.findViewById(R.id.onAddToBookmark).setOnClickListener(new OnClickListener() {

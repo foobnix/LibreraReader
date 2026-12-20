@@ -307,7 +307,9 @@ public final class TTSRecordDialog {
             field.setEnabled(!recording);
             field.setAlpha(recording ? 0.5f : 1f);
         }
-        if (dialog != null && dialog.getWindow() != null) {
+        // A recording that ends after the dialog was closed must leave its window alone: changing
+        // a closed window's flags throws IllegalArgumentException "not attached to window manager"
+        if (dialog != null && dialog.isShowing() && dialog.getWindow() != null) {
             // the WebView book stops answering with the screen off, and the recording with it
             if (recording) {
                 dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

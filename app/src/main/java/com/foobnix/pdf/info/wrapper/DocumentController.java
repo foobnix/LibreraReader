@@ -131,7 +131,9 @@ public abstract class DocumentController {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR, //
             ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, //onCrop
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, //
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, //
+            // Upside down, like the portrait below. Sensor landscape, which this used to be, turns
+            // with the device and only looked flipped when the device was held that way
+            ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE, //
             // Upside down. Sensor portrait, which this used to be, stays upright unless the
             // device is turned over, so it never looked flipped
             ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT//
@@ -206,8 +208,14 @@ public abstract class DocumentController {
         final int index = orientationIds.indexOf(AppState.get().orientation);
         if (index < 0) {
             // Sensor portrait, saved before it was replaced, still applies and is a portrait
-            return AppState.get().orientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                    ? R.string.portrait : R.string.automatic;
+            // and so does sensor landscape, a landscape
+            if (AppState.get().orientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT) {
+                return R.string.portrait;
+            }
+            if (AppState.get().orientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+                return R.string.landscape;
+            }
+            return R.string.automatic;
         }
         return orientationTexts.get(index);
     }

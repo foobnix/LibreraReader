@@ -20,6 +20,7 @@ import com.foobnix.android.utils.LOG;
 import com.foobnix.android.utils.Views;
 import com.foobnix.ext.CacheZipUtils;
 import com.foobnix.mobi.parser.IOUtils;
+import com.foobnix.pdf.info.AppsConfig;
 import com.foobnix.pdf.info.ExtUtils;
 import com.foobnix.pdf.info.R;
 import com.foobnix.pdf.search.view.AsyncProgressTask;
@@ -34,16 +35,41 @@ import java.util.List;
 public class ZipDialog {
     static AlertDialog create;
 
+    /**
+     * The archive is read on a thread of its own: its listing reads the whole central directory,
+     * and on the main thread a large or slow archive froze the app (ANR from the file list).
+     */
     public static void show(Activity a, File file, final Runnable onDismiss) {
         if(Apps.isDestroyedActivity(a)){
             return;
         }
+        AppsConfig.executorService.execute(() -> {
+            Pair<Boolean, String> res = null;
+            List<String> items = null;
+            try {
+                res = CacheZipUtils.isSingleAndSupportEntry(file.getPath());
+                if (!res.first) {
+                    items = entries(file);
+                }
+            } catch (Exception e) {
+                LOG.e(e);
+            }
+            final Pair<Boolean, String> single = res;
+            final List<String> names = items != null ? items : new ArrayList<>();
+            a.runOnUiThread(() -> {
+                if (Apps.isDestroyedActivity(a)) {
+                    return;
+                }
+                if (single != null && single.first) {
+                    extractAsyncProccess(a, single.second, file, onDismiss, true);
+                    return;
+                }
+                showList(a, file, names, onDismiss);
+            });
+        });
+    }
 
-        Pair<Boolean, String> res = CacheZipUtils.isSingleAndSupportEntry(file.getPath());
-        if (res.first) {
-            extractAsyncProccess(a, res.second, file, onDismiss, true);
-            return;
-        }
+    private static void showList(Activity a, File file, List<String> items, final Runnable onDismiss) {
 
         AlertDialog.Builder dialog = new AlertDialog.Builder(a);
         dialog.setPositiveButton(R.string.close, new OnClickListener() {
@@ -57,7 +83,7 @@ public class ZipDialog {
         });
 
         try {
-            dialog.setView(getDialogContent(a, file, new Runnable() {
+            dialog.setView(getDialogContent(a, file, items, new Runnable() {
 
                 @Override
                 public void run() {
@@ -84,9 +110,30 @@ public class ZipDialog {
         create.show();
     }
 
-    public static View getDialogContent(final Activity a, final File file, final Runnable onDismiss) {
+    /** The names of the archive's files, pictures left out. Reads the archive: not on the main thread. */
+    private static List<String> entries(File file) {
+        final List<String> items = new ArrayList<>();
+        try {
+            ZipArchiveInputStream zipInputStream = new ZipArchiveInputStream(file.getPath());
+            ArchiveEntry nextEntry = null;
+            while ((nextEntry = zipInputStream.getNextEntry()) != null) {
+                String nameFull = nextEntry.getName();
+                LOG.d(nameFull);
+                if (!nextEntry.isDirectory()) {
+                    if (!ExtUtils.isImagePath(nameFull)) {
+                        items.add(nameFull);
+                    }
+                }
+            }
+            zipInputStream.close();
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return items;
+    }
 
-        final List<String> items = new ArrayList<String>();
+    private static View getDialogContent(final Activity a, final File file, final List<String> items,
+                                         final Runnable onDismiss) {
 
         BaseItemLayoutAdapter<String> adapter = new BaseItemLayoutAdapter<String>(a, R.layout.zip_item, items) {
 
@@ -100,27 +147,6 @@ public class ZipDialog {
         };
 
         ListView list = new ListView(a);
-        try {
-
-
-            ZipArchiveInputStream zipInputStream = new ZipArchiveInputStream(file.getPath());
-
-
-            ArchiveEntry nextEntry = null;
-            while ((nextEntry = zipInputStream.getNextEntry()) != null) {
-                String nameFull = nextEntry.getName();
-                LOG.d(nameFull);
-                if (!nextEntry.isDirectory()) {
-                    if (!ExtUtils.isImagePath(nameFull)) {
-                        items.add(nameFull);
-                    }
-                }
-            }
-            zipInputStream.close();
-
-        } catch (Exception e) {
-            LOG.e(e);
-        }
         list.setAdapter(adapter);
 
         list.setOnItemClickListener(new OnItemClickListener() {

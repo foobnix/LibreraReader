@@ -568,20 +568,32 @@ import java.util.concurrent.Executors;
                 // started once it is ready: started at once, it went to its error state instead
                 mp.setOnPreparedListener(MediaPlayer::start);
                 mp.prepareAsync();
-                mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
-                    @Override public void onCompletion(MediaPlayer mp) {
-                        try {
-                            afd.close();
-                        } catch (IOException e) {
-                            LOG.e(e);
-                        }
+                // Released when done: left to the garbage collector, its finalizer releases it,
+                // and that can take over 10 s and kill the app (TimeoutException in
+                // MediaPlayer.finalize)
+                mp.setOnCompletionListener(player -> {
+                    try {
+                        afd.close();
+                    } catch (IOException e) {
+                        LOG.e(e);
                     }
+                    player.release();
+                });
+                mp.setOnErrorListener((player, what, extra) -> {
+                    try {
+                        afd.close();
+                    } catch (IOException e) {
+                        LOG.e(e);
+                    }
+                    player.release();
+                    return true;
                 });
 
                 LOG.d("silence");
             } catch (IOException e) {
                 LOG.d("silence error");
                 LOG.e(e);
+                mp.release();
             }
         }
 
@@ -746,15 +758,24 @@ import java.util.concurrent.Executors;
         return false;
     }
 
+    /**
+     * The start the service has seen last. It stops with that one, never with a plain stopSelf():
+     * that also drops a play pressed a moment ago whose start is still on its way, and Android
+     * then kills the app for a foreground service that never came to the foreground
+     * (ForegroundServiceDidNotStartInTimeException from TTSService.playBookPage).
+     */
+    private volatile int lastStartId;
+
     @TargetApi(Build.VERSION_CODES.ICE_CREAM_SANDWICH_MR1) @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        lastStartId = startId;
 
         // No intent: the system starting the service again after its process was gone. There is
         // nothing to read then, and from Android 12 a service may not come to the foreground from
         // the background - trying crashed the app - so it stops instead, not to be started again.
         if (intent == null && !TTSEngine.get().isPlaying()) {
             LOG.d(TAG, "onStartCommand", "restarted without an intent: stop");
-            stopSelf();
+            stopSelf(lastStartId);
             return START_NOT_STICKY;
         }
 
@@ -813,7 +834,7 @@ import java.util.concurrent.Executors;
             TTSNotification.hideNotification();
             stopForeground(true);
             isStartForeground = false;
-            stopSelf();
+            stopSelf(lastStartId);
 
             return START_STICKY;
         }
@@ -1177,7 +1198,10 @@ import java.util.concurrent.Executors;
                     // out of it now, while it still does
                     ((FoliateDocument) dc).readAhead(number);
                 }
-                final String html = pageHTML;
+                // The page's text made speakable here, not on the main thread: its many regular
+                // expressions over a long page took long enough there to freeze the app (ANR)
+                final String html = pageHTML == null ? null : TxtUtils.replaceHTMLforTTS(pageHTML,
+                        AppState.get().ttsPauseAfterParagraph && ExtUtils.isTextFomat(AppSP.get().lastBookPath));
                 final TextWord[][] pageWords = words;
                 mainHandler.post(() -> {
                     if (request == playRequest) {
@@ -1265,7 +1289,7 @@ import java.util.concurrent.Executors;
                     .post(new TtsStatus());
 
             stopMediaSesstionAndReleaweWakeLock();
-            stopSelf();
+            stopSelf(lastStartId);
             return;
         }
 
@@ -1274,12 +1298,9 @@ import java.util.concurrent.Executors;
                     .post(new TtsStatus());
 
             stopMediaSesstionAndReleaweWakeLock();
-            stopSelf();
+            stopSelf(lastStartId);
             return;
         }
-        pageHTML = TxtUtils.replaceHTMLforTTS(pageHTML, AppState.get().ttsPauseAfterParagraph
-                && ExtUtils.isTextFomat(AppSP.get().lastBookPath));
-
         boolean cut = false;
         if (TxtUtils.isNotEmpty(anchor)) {
             final int occurrence = anchorOccurrence;
@@ -1384,7 +1405,7 @@ import java.util.concurrent.Executors;
                              if (System.currentTimeMillis() > TempHolder.get().timerFinishTime) {
                                  LOG.d(TAG, "Update-timer-Stop1");
                                  stopMediaSesstionAndReleaweWakeLock();
-                                 stopSelf();
+                                 stopSelf(lastStartId);
                                  return;
                              }
 
@@ -1423,7 +1444,7 @@ import java.util.concurrent.Executors;
                              if (System.currentTimeMillis() > TempHolder.get().timerFinishTime) {
                                  LOG.d(TAG, "Update-timer-Stop2");
                                  stopMediaSesstionAndReleaweWakeLock();
-                                 stopSelf();
+                                 stopSelf(lastStartId);
                                  return;
                              }
 

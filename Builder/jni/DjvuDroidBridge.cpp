@@ -12,6 +12,7 @@
 #include <ddjvuapi.h>
 #include <miniexp.h>
 #include <string.h>
+#include <unistd.h>
 
 /*JNI BITMAP API */
 
@@ -168,8 +169,43 @@ jint* get_djvu_hyperlink_area(ddjvu_pageinfo_t *page_info, miniexp_t sexp, int &
     return array;
 }
 
+/*
+ * A link within the book, "#..." - to a page by its id, file name or title, as the contents
+ * resolve theirs ("#p0012.djvu", "#chapter2", "#xii"), by its number ("#12"), or by pages
+ * ahead or back ("#+1", "#-2") - as "#<page from 1>". Left as it is when no page is found.
+ */
+static void djvu_resolve_internal_link(ddjvu_document_t* djvu_document, int page, const char* url,
+                                       char* out, size_t outSize)
+{
+    snprintf(out, outSize, "%s", url);
+    if (!url || url[0] != '#' || !url[1])
+    {
+        return;
+    }
+    const char* name = url + 1;
+    int target = -1;
+    if (name[0] == '+' || name[0] == '-')
+    {
+        char* end = 0;
+        long delta = strtol(name, &end, 10);
+        if (end != name && !*end)
+        {
+            target = page + (int) delta;
+        }
+    }
+    else
+    {
+        target = ddjvu_document_search_pageno(djvu_document, name);
+    }
+    int count = ddjvu_document_get_pagenum(djvu_document);
+    if (target >= 0 && (count <= 0 || target < count))
+    {
+        snprintf(out, outSize, "#%d", target + 1);
+    }
+}
+
 jobject get_djvu_hyperlink_mapping(JNIEnv *jenv, ddjvu_document_t* djvu_document, ddjvu_pageinfo_t *page_info,
-                                   miniexp_t sexp)
+                                   miniexp_t sexp, int page)
 {
     miniexp_t iter;
     const char *url, *url_target;
@@ -252,7 +288,9 @@ jobject get_djvu_hyperlink_mapping(JNIEnv *jenv, ddjvu_document_t* djvu_document
     jintArray points = jenv->NewIntArray(len);
     jenv->SetIntArrayRegion(points, 0, len, data);
 
-    jstring jstr = jenv->NewStringUTF(url);
+    char resolved[4128];
+    djvu_resolve_internal_link(djvu_document, page, url, resolved, sizeof(resolved));
+    jstring jstr = jenv->NewStringUTF(resolved);
 
     DEBUG_PRINT("DjvuLibre: Hyperlink url: %s len: %d", url, len);
 
@@ -273,7 +311,7 @@ jobject get_djvu_hyperlink_mapping(JNIEnv *jenv, ddjvu_document_t* djvu_document
 
 }
 
-jobject djvu_links_get_links(JNIEnv *jenv, ddjvu_document_t* djvu_document, jint page)
+jobject djvu_links_get_links(JNIEnv *jenv, ddjvu_document_t* djvu_document, jint page, jlong contextHandle)
 {
 
     DEBUG_PRINT("djvu_links_get_links %d", page);
@@ -284,9 +322,32 @@ jobject djvu_links_get_links(JNIEnv *jenv, ddjvu_document_t* djvu_document, jint
 
     jobject arrayList = NULL;
 
-    page_annotations = ddjvu_document_get_pageanno(djvu_document, page);
+    // Not read yet, the annotations are a placeholder with no links in it: an indirect book
+    // reads them from the page's own file, and its links were lost. Up to 2 s for them - not
+    // the wait for a message the other reads do, which a file that never comes would never end
+    for (int i = 0; (page_annotations = ddjvu_document_get_pageanno(djvu_document, page)) == miniexp_dummy; i++)
+    {
+        if (i >= 200)
+        {
+            return NULL;
+        }
+        // The messages are left to the reads that wait for them
+        usleep(10000);
+    }
 
-    ddjvu_document_get_pageinfo(djvu_document, page, &page_info);
+    ddjvu_status_t info_status;
+    for (int i = 0; (info_status = ddjvu_document_get_pageinfo(djvu_document, page, &page_info)) < DDJVU_JOB_OK && i < 200; i++)
+    {
+        usleep(10000);
+    }
+    if (info_status != DDJVU_JOB_OK)
+    {
+        if (page_annotations)
+        {
+            ddjvu_miniexp_release(djvu_document, page_annotations);
+        }
+        return NULL;
+    }
 
     if (page_annotations)
     {
@@ -312,7 +373,7 @@ jobject djvu_links_get_links(JNIEnv *jenv, ddjvu_document_t* djvu_document, jint
 
             for (iter = hyperlinks; *iter; ++iter)
             {
-                jobject hl = get_djvu_hyperlink_mapping(jenv, djvu_document, &page_info, *iter);
+                jobject hl = get_djvu_hyperlink_mapping(jenv, djvu_document, &page_info, *iter, page);
                 if (hl)
                     jenv->CallBooleanMethod(arrayList, alAddMethodId, hl);
                 //jenv->DeleteLocalRef(hl);
@@ -355,10 +416,11 @@ extern "C" jlong Java_org_ebookdroid_droids_djvu_codec_DjvuDocument_getPage(JNIE
 }
 
 extern "C" jobject Java_org_ebookdroid_droids_djvu_codec_DjvuPage_getPageLinks(JNIEnv *env, jclass cls,
-                                                                                 jlong docHandle, jint pageNumber)
+                                                                                 jlong docHandle, jint pageNumber,
+                                                                                 jlong contextHandle)
 {
     DEBUG_PRINT("getPageLinks num: %d", pageNumber);
-    return djvu_links_get_links(env, (ddjvu_document_t*) docHandle, pageNumber);
+    return djvu_links_get_links(env, (ddjvu_document_t*) docHandle, pageNumber, contextHandle);
 }
 
 class SearchHelper

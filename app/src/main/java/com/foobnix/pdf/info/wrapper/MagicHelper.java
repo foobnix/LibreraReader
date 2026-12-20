@@ -444,6 +444,60 @@ public class MagicHelper {
         return AppState.get().isDayNotInvert ? AppState.get().colorDayBg : AppState.get().colorNigthBg;
     }
 
+    /**
+     * The paint for the line under a link of a PDF or DjVu page. Elsewhere a faint blue (yellow
+     * at night) line; on Ink a solid dark one: e-paper shows the faint line as white.
+     */
+    public static void setLinkPaint(final Paint paint) {
+        if (AppState.get().appTheme == AppState.THEME_INK) {
+            paint.setColor(AppState.get().isDayNotInvert ? Color.DKGRAY : Color.LTGRAY);
+            paint.setAlpha(255);
+        } else {
+            paint.setColor(AppState.get().isDayNotInvert ? Color.BLUE : Color.YELLOW);
+            paint.setAlpha(60);
+        }
+    }
+
+    private static final Paint inkPageEdge = new Paint();
+
+    static {
+        inkPageEdge.setStyle(Paint.Style.STROKE);
+        inkPageEdge.setStrokeWidth(Math.max(1, Dips.dpToPx(1)));
+    }
+
+    /**
+     * On Ink, a page's outline where it ends inside the screen: the surround around the page is
+     * near white, and e-paper shows it as white, so a page and the next ran into each other.
+     * Edges at the screen's edge or past it are left out.
+     *
+     * @param page the page, in the canvas's own (screen) coordinates
+     * @param view the part of the canvas on screen
+     */
+    public static void drawInkPageEdges(final Canvas canvas, final RectF page, final Rect view) {
+        if (AppState.get().appTheme != AppState.THEME_INK || canvas == null || page == null || view == null) {
+            return;
+        }
+        inkPageEdge.setColor(AppState.get().isDayNotInvert ? Color.GRAY : Color.DKGRAY);
+        final float half = inkPageEdge.getStrokeWidth() / 2;
+        final float left = Math.max(page.left, view.left), right = Math.min(page.right, view.right);
+        final float top = Math.max(page.top, view.top), bottom = Math.min(page.bottom, view.bottom);
+        if (right <= left || bottom <= top) {
+            return;
+        }
+        if (page.left - half > view.left) {
+            canvas.drawLine(page.left - half, top, page.left - half, bottom, inkPageEdge);
+        }
+        if (page.right + half < view.right) {
+            canvas.drawLine(page.right + half, top, page.right + half, bottom, inkPageEdge);
+        }
+        if (page.top - half > view.top) {
+            canvas.drawLine(left, page.top - half, right, page.top - half, inkPageEdge);
+        }
+        if (page.bottom + half < view.bottom) {
+            canvas.drawLine(left, page.bottom + half, right, page.bottom + half, inkPageEdge);
+        }
+    }
+
     public static int getForegroundColor() {
         return AppState.get().isDayNotInvert ? AppState.get().colorDayForeground : AppState.get().colorNigthForeground;
     }

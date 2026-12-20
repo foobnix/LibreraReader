@@ -243,7 +243,8 @@ public abstract class AbstractViewController extends AbstractComponentController
      */
     private void goToPlaceLater(final CodecDocument doc, final boolean findPage, final String cfi, final String pt,
                                 final float x, final int opened) {
-        if (TxtUtils.isEmpty(cfi) && TxtUtils.isEmpty(pt)) {
+        // null while the decode service is not up yet: nothing to look in (NPE in 10.2.51)
+        if (doc == null || TxtUtils.isEmpty(cfi) && TxtUtils.isEmpty(pt)) {
             return;
         }
         new Thread(() -> {
