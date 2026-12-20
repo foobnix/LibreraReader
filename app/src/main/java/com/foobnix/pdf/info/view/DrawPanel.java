@@ -2,6 +2,7 @@ package com.foobnix.pdf.info.view;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -497,7 +498,7 @@ public class DrawPanel {
             label.setTextSize(14);
             label.setTextColor(light ? Color.parseColor("#DE000000") : Color.WHITE);
             label.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-            row.addView(label, new LinearLayout.LayoutParams(Dips.dpToPx(24), LinearLayout.LayoutParams.WRAP_CONTENT));
+            row.addView(label, new LinearLayout.LayoutParams(Dips.dpToPx(40), LinearLayout.LayoutParams.WRAP_CONTENT));
             row.addView(line, new LinearLayout.LayoutParams(0, drawWidthPx(width), 1));
             row.setContentDescription(number);
             pressable(row, 0);
@@ -507,7 +508,7 @@ public class DrawPanel {
                 updatePen.run();
                 popup.dismiss();
             });
-            list.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Dips.dpToPx(44)));
+            list.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Dips.dpToPx(40)));
         }
         // Its right edge on the button's, as the button stands at the panel's end; under the
         // button, or over it where the button stands low - the docked panel is at the foot
@@ -557,7 +558,7 @@ public class DrawPanel {
 
     /** A width as the pen draws it on screen. */
     private static int drawWidthPx(float width) {
-        return Math.max(Dips.dpToPx(2), Dips.dpToPx((int) width * 2));
+        return Math.max(1, Math.round(width * 2 * Resources.getSystem().getDisplayMetrics().density));
     }
 
     /** The width of the panel nearest a width chosen before the panel had only these. */
