@@ -38,6 +38,7 @@ import com.foobnix.android.utils.LOG;
 import com.foobnix.LibreraApp;
 import com.foobnix.model.AppState;
 import com.foobnix.pdf.info.AppsConfig;
+import com.foobnix.pdf.search.activity.PageImageState;
 
 import java.io.File;
 import java.io.InputStream;
@@ -50,14 +51,21 @@ import static com.foobnix.pdf.info.AppsConfig.CURRENT_BITMAP_ARGB;
 @GlideModule
 public class LibreraAppGlideModule extends AppGlideModule {
 
-    /** The last page decoded and its url, as one pair: two threads decode. */
+    /**
+     * The last page decoded and its url, as one pair: two threads decode. Handed back only under
+     * the same {@link PageImageState#pagesGeneration}: the page's text, links and crop are read
+     * while it is decoded, so a page handed back after they were thrown away (the book closed and
+     * opened again, the reader recreated) would show with no links to tap and no text to select.
+     */
     private static final class Last {
         final String path;
         final Bitmap bitmap;
+        final int generation;
 
-        Last(final String path, final Bitmap bitmap) {
+        Last(final String path, final Bitmap bitmap, final int generation) {
             this.path = path;
             this.bitmap = bitmap;
+            this.generation = generation;
         }
     }
 
@@ -120,7 +128,9 @@ public class LibreraAppGlideModule extends AppGlideModule {
                             return;
                         }
                         final Last before = last;
-                        if (before != null && s.equals(before.path) && !before.bitmap.isRecycled()) {
+                        final int generation = PageImageState.get().pagesGeneration;
+                        if (before != null && s.equals(before.path) && before.generation == generation
+                                && !before.bitmap.isRecycled()) {
                             callback.onDataReady(before.bitmap);
                             return;
                         }
@@ -149,7 +159,7 @@ public class LibreraAppGlideModule extends AppGlideModule {
                             LOG.d("Bitmap-test-1", bitmap, bitmap.getWidth(), bitmap.getHeight(), bitmap.getConfig());
                             callback.onDataReady(bitmap);
 
-                            last = new Last(s, bitmap);
+                            last = new Last(s, bitmap, generation);
                         } else {
                             callback.onDataReady(BitmapFactory.decodeStream(stream));
                             stream.close();

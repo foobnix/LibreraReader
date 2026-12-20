@@ -692,8 +692,18 @@ public class ImageExtractor {
             if (pageCodec.isRecycled() || doc.isRecycled()) {
                 return;
             }
-            final TextWord[][] text = pageCodec.getText();
-            final List<PageLink> links = pageCodec.getPageLinks();
+            TextWord[][] readText = pageCodec.getText();
+            List<PageLink> readLinks = pageCodec.getPageLinks();
+            if (readLinks == null && !doc.isRecycled()) {
+                // Closed while it was read, by the same race: kept empty, its links would never
+                // be underlined nor tapped (a table of contents dead until the book is reopened),
+                // and the text read may be the empty one of a closed page too
+                pageCodec = doc.getPage(page);
+                readText = pageCodec.getText();
+                readLinks = pageCodec.getPageLinks();
+            }
+            final TextWord[][] text = readText;
+            final List<PageLink> links = readLinks;
             // The reader's own marks, resolved here for the same reason the text is: finding one
             // in a reflowable book means searching
             final List<AnnotationsFinder.Drawn> marks =

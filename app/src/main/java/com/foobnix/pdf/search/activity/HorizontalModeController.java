@@ -116,9 +116,10 @@ public abstract class HorizontalModeController extends DocumentController {
 
         PageImageState.get()
                       .cleanSelectedWords();
-        PageImageState.get().pagesText.clear();
-        // Keep crop rectangles in lockstep with the text they are used to map.
-        PageImageState.get().clearPagesCrop();
+        // Text, links and crop rectangles are read only while a page is drawn: thrown away, the
+        // pages Glide still holds must be drawn again (a new generation), or they come back
+        // with no links to tap and, cropped, none of their text mapped
+        PageImageState.get().clearResouces();
 
         if (isTextFormat) {
             AppSP.get().isCrop = false;
@@ -429,8 +430,9 @@ public abstract class HorizontalModeController extends DocumentController {
 
     @Override public List<PageLink> getLinksForPage(int page) {
         try {
-            return codeDocument.getPage(page)
-                               .getPageLinks();
+            final List<PageLink> links = codeDocument.getPage(page)
+                                                     .getPageLinks();
+            return links != null ? links : Collections.emptyList();
         } catch (Exception e) {
             LOG.e(e);
             return Collections.emptyList();

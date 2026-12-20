@@ -26,6 +26,7 @@ public interface CodecPage {
 
 	Bitmap renderThumbnail(int width, int originW, int originH);
 
+	/** @return null when the page was closed before they could be read: ask again of a page opened anew */
 	List<PageLink> getPageLinks();
 
 	List<Annotation> getAnnotations();

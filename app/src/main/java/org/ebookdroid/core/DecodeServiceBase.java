@@ -416,9 +416,18 @@ public class DecodeServiceBase implements DecodeService {
                 }
             }
             if (task.node.page.links == null) {
-                task.node.page.links = vuPage.getPageLinks();
-                if (LengthUtils.isNotEmpty(task.node.page.links)) {
+                List<PageLink> links = vuPage.getPageLinks();
+                if (links == null) {
+                    // The page was closed meanwhile (the document hands one page object to every
+                    // thread, a search closes it): opened anew, or its links would never be read.
+                    // The holder is locked once more by it, and let go of once here: it stays
+                    // locked, as it was, until this decode is done
+                    vuPage = holder.getPage(task.id);
+                    holder.unlock();
+                    links = vuPage.getPageLinks();
                 }
+                // still null: read on the page's next decode
+                task.node.page.links = links;
             }
 
 

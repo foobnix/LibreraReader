@@ -314,7 +314,10 @@ public class PdfiumPage extends AbstractCodecPage {
         TempHolder.lock.lock();
         try {
             if (isRecycled()) {
-                return new ArrayList<PageLink>();
+                // Not "no links": the page was closed, by another thread handed the same page
+                // object, before they were read. The caller reads them again from a page opened
+                // anew - an empty list would be kept, and the page would never have links.
+                return null;
             }
             final List<PageLink> links = PdfiumLinks.get(page, textPage(), transform());
             PageLink.resolveByPrintedPage(links, this::getTextImpl, document::getPageCount);
