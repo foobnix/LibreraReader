@@ -644,14 +644,14 @@ public class ShareDialog {
                 }.execute());
     }
 
-    private static boolean unsync(final File synced) {
+    static boolean unsync(final File synced) throws java.io.IOException {
         if (!synced.isFile()) {
             return false;
         }
         File local = findUnsyncedCopy(synced);
         if (local == null) {
             local = new File(AppProfile.DOWNLOADS_DIR, synced.getName());
-            if (local.exists() && local.length() != synced.length()) {
+            if (local.exists() && !IO.sameContent(local, synced)) {
                 // Another file of that name is there already: the book goes beside it
                 final String name = synced.getName();
                 final int dot = name.lastIndexOf('.');
@@ -702,7 +702,8 @@ public class ShareDialog {
 
     /**
      * The file a synced book was copied from, if it is still there: Sync hid it from the Library,
-     * so it is a hidden book of the same name and size outside the sync folder.
+     * so it is a hidden book of the same name outside the sync folder - and with the same content:
+     * another book of that name and size was taken for it, and the only copy of this one deleted.
      */
     private static File findUnsyncedCopy(final File synced) {
         try {
@@ -717,7 +718,7 @@ public class ShareDialog {
                     continue;
                 }
                 final File f = new File(path);
-                if (f.isFile() && f.length() == synced.length()) {
+                if (f.isFile() && IO.sameContent(f, synced)) {
                     return f;
                 }
             }

@@ -9,10 +9,14 @@ import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -51,6 +55,9 @@ public final class EpubBook {
             + ".notes p { margin: 0 0 0.5em 0; }\n";
 
     private static final String NOTES = "notes.xhtml";
+
+    /** How the ids of the document's own places start. */
+    static final String PLACE = "place-";
 
     private static final class Chapter {
         final String file;
@@ -191,8 +198,84 @@ public final class EpubBook {
         return "<sup><a id=\"ref" + n + "\" href=\"" + NOTES + "#note" + n + "\">[" + n + "]</a></sup>";
     }
 
+    private static final Pattern ANCHOR = Pattern.compile("<a id=\"(" + PLACE + "\\d+)\"></a>");
+    private static final Pattern PLACE_LINK = Pattern.compile("<a href=\"#(" + PLACE + "\\d+)\">(.*?)</a>", Pattern.DOTALL);
+
+    /**
+     * Points the links to places in the document - "#" and an id that starts with {@link #PLACE} -
+     * at the file the place ended up in, known only now. A link to nowhere becomes plain text, and
+     * a place no link leads to is left out: a document can have hundreds of bookmarks.
+     */
+    private void resolveLinks() {
+        final Set<String> linked = new HashSet<String>();
+        for (Chapter chapter : chapters) {
+            findLinks(chapter.body, linked);
+        }
+        findLinks(notes, linked);
+        final Map<String, String> files = new HashMap<String, String>();
+        for (Chapter chapter : chapters) {
+            findPlaces(chapter.body, chapter.file, linked, files);
+        }
+        findPlaces(notes, NOTES, linked, files);
+        for (Chapter chapter : chapters) {
+            resolveLinks(chapter.body, chapter.file, files);
+        }
+        resolveLinks(notes, NOTES, files);
+    }
+
+    private static void findLinks(StringBuilder body, Set<String> linked) {
+        final Matcher m = PLACE_LINK.matcher(body);
+        while (m.find()) {
+            linked.add(m.group(1));
+        }
+    }
+
+    private static void findPlaces(StringBuilder body, String file, Set<String> linked, Map<String, String> files) {
+        final Matcher m = ANCHOR.matcher(body);
+        final StringBuilder out = new StringBuilder(body.length());
+        int copied = 0;
+        while (m.find()) {
+            // the first one of a name counts, as in a browser: a repeated table row has it again
+            if (linked.contains(m.group(1)) && !files.containsKey(m.group(1))) {
+                files.put(m.group(1), file);
+            } else {
+                out.append(body, copied, m.start());
+                copied = m.end();
+            }
+        }
+        if (copied > 0) {
+            out.append(body, copied, body.length());
+            body.setLength(0);
+            body.append(out);
+        }
+    }
+
+    private static void resolveLinks(StringBuilder body, String file, Map<String, String> files) {
+        if (body.indexOf("<a href=\"#" + PLACE) < 0) {
+            return;
+        }
+        final Matcher m = PLACE_LINK.matcher(body);
+        final StringBuilder out = new StringBuilder(body.length() + 256);
+        int copied = 0;
+        while (m.find()) {
+            final String target = files.get(m.group(1));
+            out.append(body, copied, m.start());
+            if (target == null) {
+                out.append(m.group(2));
+            } else {
+                out.append("<a href=\"").append(target.equals(file) ? "" : target).append('#').append(m.group(1))
+                   .append("\">").append(m.group(2)).append("</a>");
+            }
+            copied = m.end();
+        }
+        out.append(body, copied, body.length());
+        body.setLength(0);
+        body.append(out);
+    }
+
     /** Writes the book. */
     public void write(File file) throws IOException {
+        resolveLinks();
         final OutputStream out = new BufferedOutputStream(new FileOutputStream(file));
         final ZipOutputStream zip = new ZipOutputStream(out);
         try {

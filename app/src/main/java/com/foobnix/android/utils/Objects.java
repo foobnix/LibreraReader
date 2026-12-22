@@ -7,6 +7,7 @@ import com.foobnix.model.AppSP;
 import com.foobnix.model.AppState;
 import com.foobnix.pdf.info.model.BookCSS;
 
+import org.librera.JSONArray;
 import org.librera.JSONException;
 import org.librera.LinkedJSONObject;
 
@@ -14,7 +15,9 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public class Objects {
@@ -83,6 +86,17 @@ public class Objects {
                         f.setLong(obj, sp.optLong(f.getName(), f.getLong(obj)));
                     } else if (f.getType().equals(boolean.class)) {
                         f.setBoolean(obj, sp.optBoolean(f.getName(), f.getBoolean(obj)));
+                    } else if (f.getType().equals(List.class)) {
+                        // The page-turn keys: written, but never read back, so every start
+                        // returned them to the defaults
+                        final JSONArray array = sp.optJSONArray(f.getName());
+                        if (array != null) {
+                            final List<Integer> list = new ArrayList<>();
+                            for (int i = 0; i < array.length(); i++) {
+                                list.add(array.getInt(i));
+                            }
+                            f.set(obj, list);
+                        }
                     }
 
                     LOG.d(TAG, "loadFromSp", f.getType(), f.getName(), f.get(obj));

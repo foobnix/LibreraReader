@@ -1937,8 +1937,12 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
                 }
             }
         } else if (ev.getMessage().equals(MessageEvent.MESSAGE_GOTO_PAGE_BY_LINK)) {
+            final String note = TxtUtils.isEmpty(ev.getBody()) ? dc.getTappedNote(ev.getWord()) : null;
             if (ev.getPage() == -1 && TxtUtils.isNotEmpty(ev.getBody())) {
                 AlertDialogs.openUrl(this, ev.getBody());
+            } else if (note != null) {
+                AppState.get().selectedText = note;
+                DragingDialogs.dialogFooterNotes(anchor, dc, this::showHideHistory);
             } else {
                 dc.getLinkHistory().add(dc.getCurentPage() + 1);
                 dc.onGoToPage(ev.getPage() + 1);

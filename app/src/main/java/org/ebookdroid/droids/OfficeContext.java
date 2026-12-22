@@ -35,7 +35,7 @@ import java.util.Map;
 public class OfficeContext extends PdfContext {
 
     /** Raised when the converters change, so books converted before are converted again. */
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
 
     protected File cacheFile;
 

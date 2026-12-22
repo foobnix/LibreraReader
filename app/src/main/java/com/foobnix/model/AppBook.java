@@ -160,14 +160,29 @@ public class AppBook implements CurrentPageListener {
                 && TxtUtils.nullToEmpty(cfi1).equals(TxtUtils.nullToEmpty(cfi2));
     }
 
+    /**
+     * Whether {@link #p} is a page, counted from 1, instead of a part of the book. An old backup
+     * can hold the page but not the pages of the book, which only opening it tells: until then the
+     * page is kept as it is, and the first page turned to replaces it.
+     */
+    public boolean isPageNumber() {
+        return p >= 2 && p == Math.rint(p);
+    }
+
+    /** The part of the book read, 0 while it is not known. */
+    public float getPercent() {
+        return isPageNumber() ? 0 : p;
+    }
+
     public PageIndex getCurrentPage(int pages) {
         if (pages <= 0) {
             //throw new RuntimeException("Error!!! " + pages);
             return new PageIndex(0,0);
         }
-        if (this.p > 2) {//old import support
+        if (isPageNumber()) {//old import support
             LOG.d("AppBook-getCurrentPage old", p, pages);
-
+            final int old = Math.min(Math.round(this.p), pages) - 1;
+            return new PageIndex(old, old);
         }
 
         int p = Math.round(pages * this.p);

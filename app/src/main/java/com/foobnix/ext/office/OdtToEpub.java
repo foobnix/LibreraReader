@@ -78,6 +78,12 @@ public final class OdtToEpub {
     private boolean space;
     private String defaultLanguage;
 
+    /** The places links in the document lead to - bookmarks, headings - to their ids in the book. */
+    private final Map<String, String> places = new HashMap<String, String>();
+    /** Bookmarks met between paragraphs, or in one left out as blank: put into the next. */
+    private final List<String> pendingPlaces = new ArrayList<String>();
+    private static final String HEADING = "heading|";
+
     private OdtToEpub(ZipFile zip) {
         this.zip = zip;
     }
@@ -178,8 +184,68 @@ public final class OdtToEpub {
         } finally {
             in.close();
         }
+        if (!pendingPlaces.isEmpty()) {
+            // Nothing followed them: the place is the end of the document
+            final Paragraph last = new Paragraph();
+            putPendingPlaces(last);
+            builder.block(last.toXhtml());
+        }
         builder.finish();
         return true;
+    }
+
+    private String place(String name) {
+        String id = places.get(name);
+        if (id == null) {
+            id = EpubBook.PLACE + (places.size() + 1);
+            places.put(name, id);
+        }
+        return id;
+    }
+
+    /** Whether the element marks a place a link can lead to; the whole of it is its name. */
+    private static String bookmark(XmlNode node) {
+        final String name = node.name;
+        return "text:bookmark".equals(name) || "text:bookmark-start".equals(name)
+                || "text:reference-mark".equals(name) || "text:reference-mark-start".equals(name)
+                ? node.attr("text:name") : null;
+    }
+
+    private void putPendingPlaces(Paragraph paragraph) {
+        for (String id : pendingPlaces) {
+            paragraph.anchor(id);
+        }
+        pendingPlaces.clear();
+    }
+
+    /**
+     * Where a link's address leads: another document or page as it is, a place in this one - "#name"
+     * of a bookmark, "#1.Text|outline" of a heading - as the id that place has in the book.
+     */
+    private String linkTarget(String href) {
+        if (href == null) {
+            return null;
+        }
+        if (!href.startsWith("#")) {
+            return href.contains(":") ? href : null;
+        }
+        String name = href.substring(1);
+        if (name.contains("%")) {
+            try {
+                name = URLDecoder.decode(name.replace("+", "%2B"), "UTF-8");
+            } catch (Exception e) {
+                LOG.e(e, href);
+            }
+        }
+        if (name.endsWith("|outline")) {
+            name = headingKey(name.substring(0, name.length() - "|outline".length()));
+        }
+        return name.length() == 0 ? null : "#" + place(name);
+    }
+
+    /** Headings are found by their text, without the number Writer puts before it in a link. */
+    private static String headingKey(String text) {
+        return HEADING + text.replaceAll("\\s+", " ").trim().replaceFirst("^(\\d+\\.)+ ?", "");
     }
 
     // ---- the document ------------------------------------------------------------------------
@@ -189,6 +255,8 @@ public final class OdtToEpub {
         if ("text:p".equals(name) || "text:h".equals(name)) {
             builder.paragraph(toParagraph(node));
             flushTextBoxes();
+        } else if (bookmark(node) != null) {
+            pendingPlaces.add(place(bookmark(node)));
         } else if ("text:list".equals(name)) {
             list(node, 1, null);
         } else if ("text:numbered-paragraph".equals(name)) {
@@ -212,7 +280,7 @@ public final class OdtToEpub {
             builder.paragraph(paragraph);
             flushTextBoxes();
         }
-        // soft page breaks, bookmarks between paragraphs and the like show nothing
+        // soft page breaks and the like show nothing
     }
 
     private void list(XmlNode list, int level, String styleName) {
@@ -281,7 +349,14 @@ public final class OdtToEpub {
             return paragraph; // hidden: shows nothing
         }
         space = true; // leading spaces are not shown
+        putPendingPlaces(paragraph);
         content(p, paragraph, base);
+        if (paragraph.heading > 0 && !paragraph.isBlank()) {
+            paragraph.anchor(place(headingKey(paragraph.plainText())));
+        }
+        if (paragraph.isBlank()) {
+            pendingPlaces.addAll(paragraph.anchors);
+        }
         return paragraph;
     }
 
@@ -301,11 +376,11 @@ public final class OdtToEpub {
                 content(node, paragraph, span);
             } else if ("text:a".equals(name)) {
                 final Paragraph.Style link = style.copy();
-                final String href = node.attr("xlink:href");
-                if (href != null && href.contains(":") && !href.startsWith("#")) {
-                    link.href = href;
-                }
+                link.href = linkTarget(node.attr("xlink:href"));
                 content(node, paragraph, link);
+            } else if (bookmark(node) != null) {
+                paragraph.anchor(place(bookmark(node)));
+                content(node, paragraph, style); // a reference mark can hold text
             } else if ("text:s".equals(name)) {
                 final int count = Math.max(1, Math.min(100, toInt(node.attr("text:c"), 1)));
                 final StringBuilder spaces = new StringBuilder();
@@ -498,7 +573,9 @@ public final class OdtToEpub {
     private void blocksXhtml(XmlNode parent, StringBuilder out, int listLevel) {
         for (XmlNode child : parent.children()) {
             final String name = child.name;
-            if ("text:p".equals(name) || "text:h".equals(name)) {
+            if (bookmark(child) != null) {
+                pendingPlaces.add(place(bookmark(child)));
+            } else if ("text:p".equals(name) || "text:h".equals(name)) {
                 final Paragraph p = toParagraph(child);
                 if (!p.isBlank()) {
                     out.append(p.toXhtml());

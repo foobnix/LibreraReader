@@ -1381,6 +1381,10 @@ public class TxtUtils {
 
                 LOG.d("getFooterNote", id);
                 String string = footNotes.get(id);
+                if (TxtUtils.isEmpty(string)) {
+                    // A reference the book writes without brackets, see getNoteLabel
+                    string = footNotes.get(id.substring(1, id.indexOf('#') - 1) + "#" + chapter);
+                }
                 if (TxtUtils.isNotEmpty(string)) {
                     LOG.d("Find note for id", string);
                     string = string.trim()
@@ -1394,6 +1398,20 @@ public class TxtUtils {
         }
 
         return "";
+    }
+
+    private static final Pattern NOTE_LABEL = Pattern.compile("(?:^|[^0-9])([0-9]{1,4})[^\\p{L}0-9]*$");
+
+    /**
+     * The number at the end of a word a link was tapped on, as "[1]", else null: a reference to a
+     * footnote written without brackets stands right after a word, and comes as "word1".
+     */
+    public static String getNoteLabel(String word) {
+        if (word == null) {
+            return null;
+        }
+        final Matcher m = NOTE_LABEL.matcher(word.trim());
+        return m.find() ? "[" + m.group(1) + "]" : null;
     }
 
     public static String getFooterNoteNumber(String input) {

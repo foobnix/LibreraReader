@@ -34,8 +34,9 @@ public class HypenUtils {
      * book, so a book hyphenated with the old patterns is converted again.
      * 2: the hyph-utf8 patterns of 2026, Russian breaks off "не".
      * 3: words keep their combining marks, so Indic scripts are hyphenated.
+     * 4: attribute values with a '>' in them, comments and CDATA are left as they are.
      */
-    public static final int PATTERNS_VERSION = 3;
+    public static final int PATTERNS_VERSION = 4;
     /** Every word hyphenated so far, shared by the threads a book is converted on. */
     public static final Map<String, String> cache = new ConcurrentHashMap<>();
     private static volatile DefaultHyphenator instance = new DefaultHyphenator(HyphenPattern.error);
@@ -53,6 +54,91 @@ public class HypenUtils {
         String rawOpening;
         /** The stylesheet or script being read: a soft hyphen in `text-anchor` breaks the rule. */
         String rawElement;
+        /** The quote that closes the attribute value being read, 0 outside one: a '>' is allowed in it. */
+        char quote;
+        /** What ends the comment or CDATA section being read, null outside one. */
+        String section;
+
+        /** Whether the char just passed by {@link #next} is markup, a stylesheet or an entity, not text. */
+        boolean isMarkup() {
+            return ignore || ignore1 || rawElement != null || section != null;
+        }
+
+        /** Moves past the char at {@code i}. */
+        void next(final String in, final int i, final char ch) {
+            if (section != null) {
+                if (ch == '>' && i >= 2 && in.startsWith(section, i - 2)) {
+                    section = null;
+                }
+                return;
+            }
+            if (rawElement != null) {
+                if (ch == '<' && isTagAt(in, i, "</" + rawElement)) {
+                    rawElement = null;
+                    ignore1 = true;
+                }
+                return;
+            }
+            if (quote != 0) {
+                if (ch != '<') {
+                    if (ch == quote) {
+                        quote = 0;
+                    }
+                    return;
+                }
+                // Not allowed in a value: its closing quote is missing, and here is the next tag
+                quote = 0;
+            }
+            switch (ch) {
+                case '<':
+                    ignore = false; // an entity does not go on into a tag
+                    if (in.startsWith("<!--", i)) {
+                        section = "-->";
+                    } else if (in.startsWith("<![CDATA[", i)) {
+                        section = "]]>";
+                    } else {
+                        ignore1 = true;
+                        if (isTagAt(in, i, "<style")) {
+                            rawOpening = "style";
+                        } else if (isTagAt(in, i, "<script")) {
+                            rawOpening = "script";
+                        }
+                    }
+                    break;
+                case '>':
+                    ignore1 = false;
+                    if (rawOpening != null) {
+                        final boolean selfClosed = i > 0 && in.charAt(i - 1) == '/';
+                        rawElement = selfClosed ? null : rawOpening;
+                        rawOpening = null;
+                    }
+                    break;
+                case '"':
+                case '\'':
+                    if (ignore1 && isAfterEquals(in, i)) {
+                        quote = ch;
+                    }
+                    break;
+                case '&':
+                    if (!ignore1) {
+                        ignore = true;
+                    }
+                    break;
+                case ';':
+                case '_':
+                    ignore = false;
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        private static boolean isAfterEquals(final String in, int i) {
+            do {
+                i--;
+            } while (i >= 0 && Character.isWhitespace(in.charAt(i)));
+            return i >= 0 && in.charAt(i) == '=';
+        }
 
         public TokenizerState copy() {
             final TokenizerState copy = new TokenizerState();
@@ -60,6 +146,8 @@ public class HypenUtils {
             copy.ignore1 = ignore1;
             copy.rawOpening = rawOpening;
             copy.rawElement = rawElement;
+            copy.quote = quote;
+            copy.section = section;
             return copy;
         }
 
@@ -70,7 +158,7 @@ public class HypenUtils {
             }
             final TokenizerState t = (TokenizerState) o;
             return ignore == t.ignore && ignore1 == t.ignore1 && eq(rawOpening, t.rawOpening)
-                    && eq(rawElement, t.rawElement);
+                    && eq(rawElement, t.rawElement) && quote == t.quote && eq(section, t.section);
         }
 
         @Override
@@ -81,7 +169,7 @@ public class HypenUtils {
         @Override
         public String toString() {
             return "ignore=" + ignore + " ignore1=" + ignore1 + " rawOpening=" + rawOpening
-                    + " rawElement=" + rawElement;
+                    + " rawElement=" + rawElement + " quote=" + (int) quote + " section=" + section;
         }
 
         private static boolean eq(String a, String b) {
@@ -101,50 +189,20 @@ public class HypenUtils {
         mine.ignore1 = state.ignore1;
         mine.rawOpening = state.rawOpening;
         mine.rawElement = state.rawElement;
+        mine.quote = state.quote;
+        mine.section = state.section;
     }
 
     /**
      * Moves {@code state} past {@code in} exactly as {@link #tokenize} moves its own, without
      * finding the words: so a long text can be cut in pieces and each piece hyphenated on a
-     * thread of its own, starting from the place the one before it ended. Every change of state
-     * in tokenize has to be here too; HypenUtilsScanTest checks the two agree.
+     * thread of its own, starting from the place the one before it ended.
      */
     public static void scan(final TokenizerState state, final String in) {
-        boolean ignore = state.ignore;
-        boolean ignore1 = state.ignore1;
-        String rawOpening = state.rawOpening;
-        String rawElement = state.rawElement;
         final int length = in.length();
         for (int i = 0; i < length; i++) {
-            final char ch = in.charAt(i);
-            if (ch == '<') {
-                ignore1 = true;
-                if (rawElement != null) {
-                    if (isTagAt(in, i, "</" + rawElement)) {
-                        rawElement = null;
-                    }
-                } else if (isTagAt(in, i, "<style")) {
-                    rawOpening = "style";
-                } else if (isTagAt(in, i, "<script")) {
-                    rawOpening = "script";
-                }
-            } else if (ch == '>') {
-                ignore1 = false;
-                if (rawOpening != null) {
-                    final boolean selfClosed = i > 0 && in.charAt(i - 1) == '/';
-                    rawElement = selfClosed ? null : rawOpening;
-                    rawOpening = null;
-                }
-            } else if (ch == '&') {
-                ignore = true;
-            } else if (ch == ';' || ch == '_') {
-                ignore = false;
-            }
+            state.next(in, i, in.charAt(i));
         }
-        state.ignore = ignore;
-        state.ignore1 = ignore1;
-        state.rawOpening = rawOpening;
-        state.rawElement = rawElement;
     }
 
     private static final ThreadLocal<TokenizerState> STATE = new ThreadLocal<TokenizerState>() {
@@ -384,6 +442,8 @@ public class HypenUtils {
         state.ignore1 = false;
         state.rawOpening = null;
         state.rawElement = null;
+        state.quote = 0;
+        state.section = null;
     }
 
     private static boolean isTagAt(String in, int at, String tag) {
@@ -410,50 +470,14 @@ public class HypenUtils {
     }
 
     public static void tokenize(String in, TokensListener listener) {
-        // Kept in locals while the line is read and stored back at its end: a ThreadLocal per
-        // char would cost more than the tokenizing
         final TokenizerState state = STATE.get();
-        boolean ignore = state.ignore;
-        boolean ignore1 = state.ignore1;
-        String rawOpening = state.rawOpening;
-        String rawElement = state.rawElement;
         StringBuilder res = new StringBuilder();
         final int length = in.length();
         for (int i = 0; i < length; i++) {
             char ch = in.charAt(i);
+            state.next(in, i, ch);
 
-            if (ch == '<') {
-                ignore1 = true;
-                if (rawElement != null) {
-                    if (isTagAt(in, i, "</" + rawElement)) {
-                        rawElement = null;
-                    }
-                } else if (isTagAt(in, i, "<style")) {
-                    rawOpening = "style";
-                } else if (isTagAt(in, i, "<script")) {
-                    rawOpening = "script";
-                }
-            }
-            if (ch == '>') {
-                ignore1 = false;
-                if (rawOpening != null) {
-                    final boolean selfClosed = i > 0 && in.charAt(i - 1) == '/';
-                    rawElement = selfClosed ? null : rawOpening;
-                    rawOpening = null;
-                }
-            }
-            if (ch == '&') {
-                ignore = true;
-            }
-            if (ch == ';') {
-                ignore = false;
-            }
-
-            if (ch == '_') {
-                ignore = false;
-            }
-
-            if (ignore || ignore1 || rawElement != null) {
+            if (state.isMarkup()) {
                 if (res.length() > 0) {
                     listener.findText(res.toString());
                     res.setLength(0);
@@ -474,10 +498,6 @@ public class HypenUtils {
             }
 
         }
-        state.ignore = ignore;
-        state.ignore1 = ignore1;
-        state.rawOpening = rawOpening;
-        state.rawElement = rawElement;
         if (res.length() > 0) {
             listener.findText(res.toString());
             res.setLength(0);

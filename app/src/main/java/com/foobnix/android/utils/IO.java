@@ -153,6 +153,17 @@ public class IO {
         return TxtUtils.isEmpty(s) && s.indexOf('\u0000') < 0;
     }
 
+    /**
+     * Whether the value that comes next ends in a mark of its own: an object, a list or a quoted
+     * text that could be read is whole, even with nothing after it. A number or a word cut short
+     * reads as one too, so it is whole only once what follows it is read.
+     */
+    private static boolean hasClosingMark(JSONTokener x) throws JSONException {
+        final char c = x.nextClean();
+        x.back();
+        return c == '{' || c == '[' || c == '"' || c == '\'';
+    }
+
     /** Each key and value read in turn, up to the first that is not whole. */
     static LinkedJSONObject wholeEntries(String s) {
         final LinkedJSONObject res = new LinkedJSONObject();
@@ -170,17 +181,17 @@ public class IO {
                 if (x.nextClean() != ':') {
                     return res;
                 }
+                final boolean closed = hasClosingMark(x);
                 final Object value = x.nextValue();
-                // A value is whole only once what follows it is read: a number or a word cut
-                // short reads as one too.
                 c = x.nextClean();
-                if (c != ',' && c != '}') {
+                final boolean last = c != ',';
+                if (last && c != '}' && !closed) {
                     return res;
                 }
                 if (value != null && !res.has(key)) {
                     res.put(key, value);
                 }
-                if (c == '}') {
+                if (last) {
                     return res;
                 }
             }
@@ -202,13 +213,15 @@ public class IO {
             }
             x.back();
             for (; ; ) {
+                final boolean closed = hasClosingMark(x);
                 final Object value = x.nextValue();
                 final char c = x.nextClean();
-                if (c != ',' && c != ']') {
+                final boolean last = c != ',';
+                if (last && c != ']' && !closed) {
                     return res;
                 }
                 res.put(value);
-                if (c == ']') {
+                if (last) {
                     return res;
                 }
             }
@@ -369,6 +382,22 @@ public class IO {
                 return false;
             }
             return true;
+        }
+    }
+
+    /** Whether two files hold the same bytes. */
+    public static boolean sameContent(File a, File b) throws IOException {
+        if (a.length() != b.length()) {
+            return false;
+        }
+        try (InputStream in1 = new BufferedInputStream(new FileInputStream(a), 64 * 1024);
+             InputStream in2 = new BufferedInputStream(new FileInputStream(b), 64 * 1024)) {
+            for (int c = in1.read(); c >= 0; c = in1.read()) {
+                if (c != in2.read()) {
+                    return false;
+                }
+            }
+            return in2.read() < 0;
         }
     }
 

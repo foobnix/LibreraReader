@@ -104,12 +104,12 @@ public class OfficeConvertersTest {
         final String text = chapters(epub);
         // the Title style is a heading, and its centring is the heading's
         assertTrue(text, text.contains("<h1>The Book Title</h1>"));
-        assertTrue(text, text.contains("<h1>First Chapter</h1>"));
+        assertTrue(text, text.contains("<h1>First Chapter<a id=\"place-2\"></a></h1>"));
         // spaces and new lines in the XML collapse; text:s keeps its spaces
         assertTrue(text, text.contains("Words with spaces \u00A0\u00A0kept,"));
         // a character style's parent, a numeric weight, struck, raised by percent, underlined
         assertTrue(text, text.contains("<b><i>bold italic</i></b> <b>strong</b> <s>struck</s> E=mc<sup>2</sup> <u>under</u>."));
-        assertTrue(text, text.contains("<a href=\"https://librera.mobi/\">the site</a> or the start.<br/>Second line."));
+        assertTrue(text, text.contains("<a href=\"https://librera.mobi/\">the site</a> or <a href=\"#place-2\">the start</a>.<br/>Second line."));
         assertTrue(text, text.contains("<p class=\"justify\"><i>A quotation, justified.</i></p>"));
         assertTrue(text, text.contains("<p class=\"right\">Right aligned.</p>"));
         assertTrue(text, text.contains("<ul><li>Bullet A<ol><li>Sub one</li><li>Sub two</li></ol></li><li>Bullet B</li></ul>"));
@@ -138,6 +138,38 @@ public class OfficeConvertersTest {
         assertTrue(opf, opf.contains("<dc:language>uk-UA</dc:language>"));
         final String nav = new String(epub.get("OEBPS/nav.xhtml"), "UTF-8");
         assertTrue(nav, nav.contains(">First Chapter<") && nav.contains(">Second Chapter<"));
+    }
+
+    /** LQA: internal links became plain text. */
+    @Test
+    public void odtInternalLinks() throws Exception {
+        final String body = "<text:p><text:a xlink:href=\"#Dest\">to range</text:a> <text:a xlink:href=\"#My%20Point\">to point</text:a>"
+                + " <text:a xlink:href=\"#1.Far away|outline\">to heading</text:a> <text:a xlink:href=\"#Gone\">to nowhere</text:a>"
+                + " <text:a xlink:href=\"https://example.invalid/\">outside</text:a></text:p>"
+                + "<text:h text:outline-level=\"1\">Far <text:span>away</text:span></text:h>"
+                + "<text:p><text:bookmark-start text:name=\"Dest\"/>DESTINATION<text:bookmark-end text:name=\"Dest\"/><text:bookmark text:name=\"Unused\"/></text:p>"
+                + "<text:p><text:bookmark text:name=\"My Point\"/></text:p><text:p>POINT</text:p>"
+                + "<text:p><text:a xlink:href=\"#Dest\">back</text:a></text:p>";
+        final File odt = folder.newFile("links.odt");
+        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(odt))) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("content.xml"));
+            zip.write(("<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-content xmlns:office=\"o\" xmlns:text=\"t\" xmlns:xlink=\"x\">"
+                    + "<office:body><office:text>" + body + "</office:text></office:body></office:document-content>").getBytes("UTF-8"));
+        }
+        final File epub = folder.newFile("links.epub");
+        assertTrue(OdtToEpub.convert(odt.getPath(), epub));
+        final Map<String, byte[]> files = entries(epub);
+        final String first = new String(files.get("OEBPS/chapter0001.xhtml"), "UTF-8");
+        final String second = new String(files.get("OEBPS/chapter0002.xhtml"), "UTF-8");
+        assertTrue(first, first.contains("<a href=\"chapter0002.xhtml#place-1\">to range</a>"));
+        assertTrue(first, first.contains("<a href=\"chapter0002.xhtml#place-2\">to point</a>"));
+        assertTrue(first, first.contains("<a href=\"chapter0002.xhtml#place-3\">to heading</a>"));
+        assertTrue(first, first.contains(" to nowhere "));
+        assertTrue(first, first.contains("<a href=\"https://example.invalid/\">outside</a>"));
+        assertTrue(second, second.contains("<h1>Far away<a id=\"place-3\"></a></h1>"));
+        assertTrue(second, second.contains("<p><a id=\"place-1\"></a>DESTINATION</p>"));
+        assertTrue(second, second.contains("<p><a id=\"place-2\"></a>POINT</p>"));
+        assertTrue(second, second.contains("<a href=\"#place-1\">back</a>"));
     }
 
     @Test

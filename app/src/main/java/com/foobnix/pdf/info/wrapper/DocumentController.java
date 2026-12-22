@@ -956,6 +956,23 @@ public abstract class DocumentController {
 
     public abstract String getFootNote(String text, String chapter);
 
+    /**
+     * The footnote a tapped link leads to, as "[1]", when the word it was tapped on ends in the
+     * number of one, else null: any other link just goes to its page.
+     */
+    public String getTappedNote(String word) {
+        final String label = TxtUtils.getNoteLabel(word);
+        if (label == null || !isTextFormat()) {
+            return null;
+        }
+        try {
+            return TxtUtils.isNotEmpty(getFootNote(label, getCurrentChapterFile())) ? label : null;
+        } catch (Exception e) {
+            LOG.e(e);
+            return null;
+        }
+    }
+
     public abstract List<String> getMediaAttachments();
 
     public abstract PageUrl getPageUrl(int page);

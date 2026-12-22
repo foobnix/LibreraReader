@@ -26,7 +26,7 @@ EpubContext extends PdfContext {
 
     private static final String TAG = "EpubContext";
     /** Raised whenever what EpubExtractor writes changes, so cached conversions are redone. */
-    private static final int CONVERTER_VERSION = 1;
+    private static final int CONVERTER_VERSION = 2;
 
     File cacheFile;
 

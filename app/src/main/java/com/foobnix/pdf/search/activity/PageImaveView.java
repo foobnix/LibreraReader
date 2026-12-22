@@ -2162,6 +2162,7 @@ public class PageImaveView extends View {
             } else if (action == MotionEvent.ACTION_UP) {
                 setPinching(false);
                 brightnessHelper.onActionUp();
+                String tappedWord = null;
 
                 LOG.d("TEST", "action ACTION_UP", "long: " + isLognPress);
                 distance = 0;
@@ -2177,7 +2178,7 @@ public class PageImaveView extends View {
 
                 } else if (BookCSS.get().isTextFormat()) {
                     if (!TempHolder.isSeaching) {
-                        selectText(event.getX(), event.getY(), event.getX(), event.getY());
+                        tappedWord = selectText(event.getX(), event.getY(), event.getX(), event.getY());
                         if (!TxtUtils.isFooterNote(AppState.get().selectedText)) {
                             PageImageState.get().cleanSelectedWords();
                             AppState.get().selectedText = null;
@@ -2235,7 +2236,7 @@ public class PageImaveView extends View {
                     } else if (TxtUtils.isNotEmpty(AppState.get().selectedText)) {
                         EventBus.getDefault().post(new MessageEvent(MessageEvent.MESSAGE_SELECTED_TEXT));
                     } else if (pageLink != null) {
-                        EventBus.getDefault().post(new MessageEvent(MessageEvent.MESSAGE_GOTO_PAGE_BY_LINK, target, pageLink.url));
+                        EventBus.getDefault().post(new MessageEvent(MessageEvent.MESSAGE_GOTO_PAGE_BY_LINK, target, pageLink.url).withWord(tappedWord));
                     } else {
                         LOG.d("PageImaveView MESSAGE_PERFORM_CLICK", 1);
                         EventBus.getDefault().post(new MessageEvent(MessageEvent.MESSAGE_PERFORM_CLICK, event.getX(), event.getY()));

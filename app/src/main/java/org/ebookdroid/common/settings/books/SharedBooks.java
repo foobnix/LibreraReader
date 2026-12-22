@@ -52,8 +52,8 @@ public class SharedBooks {
                 }
                 final Float was = meta.getIsRecentProgress();
                 final Long wasTime = meta.getIsRecentTime();
-                if (was == null || was != book.p || (updateTime && (wasTime == null || wasTime != book.t))) {
-                    changed.add(new AppDB.Progress(meta, was, book.p, book.t));
+                if (was == null || was != book.getPercent() || (updateTime && (wasTime == null || wasTime != book.t))) {
+                    changed.add(new AppDB.Progress(meta, was, book.getPercent(), book.t));
                 }
             } catch (Exception e) {
                 LOG.e(e);
@@ -239,7 +239,7 @@ public class SharedBooks {
         try {
             final AppBook book = load(path);
             final FileMeta meta = AppDB.get().getOrCreate(path);
-            meta.setIsRecentProgress(book.p);
+            meta.setIsRecentProgress(book.getPercent());
             AppDB.get().update(meta);
             LOG.d("SharedBooks-syncToDb", path, book.p);
         } catch (Exception e) {
@@ -397,7 +397,7 @@ public class SharedBooks {
             return;
         }
 
-        if (bs.p > 1 || bs.p < 0) {
+        if (bs.p < 0 || (bs.p > 1 && !bs.isPageNumber())) {
             bs.p = 0;
         }
 

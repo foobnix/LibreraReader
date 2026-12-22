@@ -71,7 +71,7 @@ public class LibreraXActivity extends Activity {
         String cfi = null;
         if (percent <= 0f && path != null) {
             final AppBook bs = SharedBooks.load(path);
-            percent = bs.p;
+            percent = bs.getPercent();
             pageText = bs.pt;
             cfi = bs.cfi;
         }

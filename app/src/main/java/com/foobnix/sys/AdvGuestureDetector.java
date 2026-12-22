@@ -264,6 +264,14 @@ public class AdvGuestureDetector extends SimpleOnGestureListener implements IMul
                         docCtrl.onLongPress(e);
                         return false;
                     }
+                    // A reference without brackets: only a link in the book tells it from a number
+                    final String note = avc.isInternalLinkTap(e.getX(), e.getY()) ? docCtrl.getTappedNote(text) : null;
+                    if (note != null) {
+                        avc.processLongTap(true, e, e, true);
+                        AppState.get().selectedText = note;
+                        docCtrl.onLongPress(e);
+                        return false;
+                    }
                     if (TxtUtils.isNotEmpty(text)) {
                         docCtrl.clearSelectedText();
                         // docCtrl.closeFooterNotesDialog();

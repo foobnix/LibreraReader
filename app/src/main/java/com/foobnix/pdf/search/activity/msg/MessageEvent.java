@@ -18,6 +18,8 @@ public class MessageEvent {
     private float x;
     private float y;
     private String body;
+    /** The word on the page that was tapped, null when it is not known. */
+    private String word;
 
     public MessageEvent(String msg) {
         this.msgType = msg;
@@ -79,6 +81,15 @@ public class MessageEvent {
 
     public void setY(float y) {
         this.y = y;
+    }
+
+    public String getWord() {
+        return word;
+    }
+
+    public MessageEvent withWord(String word) {
+        this.word = word;
+        return this;
     }
 
     public String getBody() {

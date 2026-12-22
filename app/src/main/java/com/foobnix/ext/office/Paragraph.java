@@ -66,6 +66,9 @@ public final class Paragraph {
     /** Markup was put in: a footnote call, which shows though it has no text. */
     private boolean markup;
 
+    /** The ids put in with {@link #anchor}: lost with the paragraph when it is blank and left out. */
+    final java.util.List<String> anchors = new java.util.ArrayList<String>();
+
     /** 1..6 for a heading, 0 for a paragraph. */
     public int heading;
     public int align = ALIGN_LEFT;
@@ -102,6 +105,13 @@ public final class Paragraph {
             markup = true;
             inline.append(xhtml);
         }
+    }
+
+    /** A place links lead to; it shows nothing. */
+    public void anchor(String id) {
+        flush();
+        anchors.add(id);
+        inline.append("<a id=\"").append(EpubBook.escape(id)).append("\"></a>");
     }
 
     public void lineBreak() {

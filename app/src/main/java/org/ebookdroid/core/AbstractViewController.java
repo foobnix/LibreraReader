@@ -840,6 +840,26 @@ public abstract class AbstractViewController extends AbstractComponentController
         return false;
     }
 
+    /** Whether a link to a page of the book is under the point. */
+    public boolean isInternalLinkTap(final float x, final float y) {
+        final float zoom = base.getZoomModel().getZoom();
+        final RectF rect = new RectF(x, y, x, y);
+        rect.offset(getScrollX(), getScrollY());
+        for (final Page page : model.getPages(firstVisiblePage, lastVisiblePage + 1)) {
+            final RectF bounds = page.getBounds(zoom);
+            if (!RectF.intersects(bounds, rect) || LengthUtils.isEmpty(page.links)) {
+                continue;
+            }
+            for (final PageLink link : page.links) {
+                final RectF linkRect = link == null || link.url != null ? null : page.getLinkSourceRect(bounds, link);
+                if (linkRect != null && RectF.intersects(linkRect, rect)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public int getLinkPage(final float x, final float y) {
         final float zoom = base.getZoomModel().getZoom();
         final RectF rect = new RectF(x, y, x, y);

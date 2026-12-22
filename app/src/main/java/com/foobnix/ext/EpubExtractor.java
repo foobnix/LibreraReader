@@ -21,6 +21,8 @@ import net.lingala.zip4j.model.FileHeader;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
+import org.jsoup.nodes.Node;
+import org.jsoup.nodes.TextNode;
 import org.jsoup.parser.Parser;
 import org.jsoup.select.Elements;
 import org.librera.JSONArray;
@@ -30,19 +32,21 @@ import org.xmlpull.v1.XmlPullParser;
 
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.io.RandomAccessFile;
+import java.io.StringReader;
 import java.net.URLDecoder;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -64,6 +68,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -176,6 +182,53 @@ public class EpubExtractor extends BaseExtractor {
                 || nameLow.endsWith("xml");
     }
 
+    /** Whether an entry is the book's package document: the one the container names, else any. */
+    private static boolean isPackage(ArchiveEntry entry, String nameLow, String opf) {
+        return opf != null ? opf.equals(entry.getHeader().getFileName()) : nameLow.endsWith(".opf");
+    }
+
+    /**
+     * The table of contents is written as it is. It is what the package says it is, or a file
+     * called just that: any name with "nav" or "toc" in it was taken for it, and a chapter in
+     * protocol.xhtml or stockholm.xhtml was left without hyphens and notes.
+     */
+    private static boolean isNavigation(String name, Set<String> navigation) {
+        if (navigation.contains(name)) {
+            return true;
+        }
+        String file = name.substring(name.lastIndexOf('/') + 1).toLowerCase(Locale.US);
+        final int dot = file.indexOf('.');
+        file = dot < 0 ? file : file.substring(0, dot);
+        return file.equals("nav") || file.equals("toc");
+    }
+
+    /** The manifest's items with the property "nav", by their names in the zip. */
+    private static Set<String> navigationDocuments(String input, String opf) {
+        final Set<String> res = new HashSet<>();
+        if (opf == null) {
+            return res;
+        }
+        try (net.lingala.zip4j.ZipFile zip = new net.lingala.zip4j.ZipFile(input);
+             InputStream in = zip.getInputStream(zip.getFileHeader(opf))) {
+            final XmlPullParser xpp = XmlParser.buildPullParser();
+            xpp.setInput(in, null);
+            for (int event = xpp.getEventType(); event != XmlPullParser.END_DOCUMENT; event = xpp.next()) {
+                if (event == XmlPullParser.START_TAG && xpp.getName().endsWith("item")) {
+                    final String properties = xpp.getAttributeValue(null, "properties");
+                    final String href = xpp.getAttributeValue(null, "href");
+                    if (properties != null && href != null && (" " + properties + " ").contains(" nav ")) {
+                        res.add(resolvePath(opf, href));
+                    }
+                } else if (event == XmlPullParser.END_TAG && xpp.getName().endsWith("manifest")) {
+                    break;
+                }
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return res;
+    }
+
     private static byte[] readEntry(InputStream in) throws IOException {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final byte[] buffer = new byte[16 * 1024];
@@ -250,10 +303,12 @@ public class EpubExtractor extends BaseExtractor {
 
         List<String> spine = new ArrayList<>();
         Map<String, String> manifest = new HashMap<>();
+        final String opf = zipInputStream.getPackagePath();
+        final Set<String> navigation = navigationDocuments(input, opf);
         if (AppState.get().isReferenceMode) {
             while ((nextEntry = zipInputStream.getNextEntry()) != null) {
                 String name = nextEntry.getName().toLowerCase(Locale.US);
-                if (name.endsWith(".opf")) {
+                if (isPackage(nextEntry, name, opf)) {
 
                     XmlPullParser xpp = XmlParser.buildPullParser();
                     xpp.setInput(zipInputStream, "utf-8");
@@ -316,8 +371,7 @@ public class EpubExtractor extends BaseExtractor {
                 final long size;
                 if (nameLow.contains("encryption.xml") || //
                         nameLow.contains("container.xml") || //
-                        nameLow.contains("nav") || //
-                        nameLow.contains("toc") || //
+                        isNavigation(header.getFileName(), navigation) || //
                         !isRewritten(nameLow)
                 ) {
                     // Written as it is
@@ -340,8 +394,7 @@ public class EpubExtractor extends BaseExtractor {
                     // A copy is read when written and holds no memory meanwhile
                     size = original != null ? 0 : nextEntry.getSize();
                 } else if (nameLow.endsWith(".css")) {
-                    InputStreamReader inputStreamReader = new InputStreamReader(zipInputStream);
-                    BufferedReader in = new BufferedReader(inputStreamReader);
+                    BufferedReader in = new BufferedReader(new StringReader(decode(readEntry(zipInputStream))));
                     ByteArrayOutputStream out = new ByteArrayOutputStream();
                     PrintWriter writer = new PrintWriter(out);
                     String line;
@@ -383,7 +436,7 @@ public class EpubExtractor extends BaseExtractor {
                     final int number = count;
                     final Callable<byte[]> convert = () -> {
                         ByteArrayOutputStream hStream = new ByteArrayOutputStream(raw.length + raw.length / 4);
-                        Fb2Extractor.generateHyphenFileEpub(new InputStreamReader(new ByteArrayInputStream(raw)),
+                        Fb2Extractor.generateHyphenFileEpub(new StringReader(pageText(raw)),
                                 notes, hStream, name, number, replacements);
                         return hStream.toByteArray();
                     };
@@ -513,10 +566,11 @@ public class EpubExtractor extends BaseExtractor {
             ZipArchiveInputStream zipInputStream = Zips.buildZipArchiveInputStream(path);
 
             ArchiveEntry nextEntry = null;
+            final String opf = zipInputStream.getPackagePath();
 
             while ((nextEntry = zipInputStream.getNextEntry()) != null) {
                 String name = nextEntry.getName().toLowerCase(Locale.US);
-                if (name.endsWith(".opf")) {
+                if (isPackage(nextEntry, name, opf)) {
 
                     XmlPullParser xpp = XmlParser.buildPullParser();
                     xpp.setInput(zipInputStream, "utf-8");
@@ -567,11 +621,12 @@ public class EpubExtractor extends BaseExtractor {
             String calibreTimestamp = null;
             String publisher = "";
             String ibsn = "";
+            final String opf = zipInputStream.getPackagePath();
 
             while ((nextEntry = zipInputStream.getNextEntry()) != null) {
                 String name = nextEntry.getName().toLowerCase(Locale.US);
 
-                if (name.endsWith(".opf") || name.endsWith("meta.xml")) {
+                if (isPackage(nextEntry, name, opf) || (opf == null && name.endsWith("meta.xml"))) {
 
                     XmlPullParser xpp = XmlParser.buildPullParser();
                     xpp.setInput(zipInputStream, "utf-8");
@@ -725,10 +780,11 @@ public class EpubExtractor extends BaseExtractor {
 
             String coverName = null;
             String coverResource = null;
+            final String opf = zipInputStream.getPackagePath();
 
             while (coverName == null && (nextEntry = zipInputStream.getNextEntry()) != null) {
                 String name = nextEntry.getName().toLowerCase(Locale.US);
-                if (name.endsWith(".opf")) {
+                if (isPackage(nextEntry, name, opf)) {
                     XmlPullParser xpp = XmlParser.buildPullParser();
                     xpp.setInput(zipInputStream, "utf-8");
 
@@ -933,6 +989,7 @@ public class EpubExtractor extends BaseExtractor {
         // pass 1: footnote links like <a href="notes.xhtml#n1">[1]</a> in OEBPS/ch1.xhtml,
         // kept as "OEBPS/notes.xhtml" -> "n1" -> ["[1]#OEBPS/ch1.xhtml"]
         Map<String, Map<String, List<String>>> links = new HashMap<String, Map<String, List<String>>>();
+        FooterLinks found = new FooterLinks(links);
         List<String> documents = new ArrayList<String>();
         for (String name : entries.names()) {
             if (TempHolder.get().loadingCancelled.get()) {
@@ -945,7 +1002,7 @@ public class EpubExtractor extends BaseExtractor {
             try {
                 InputStream in = entries.open(name);
                 try {
-                    findFooterLinks(readText(in), name, links);
+                    findFooterLinks(readText(in), name, found);
                 } finally {
                     in.close();
                 }
@@ -967,7 +1024,7 @@ public class EpubExtractor extends BaseExtractor {
             try {
                 InputStream in = entries.open(name);
                 try {
-                    collectNotes(Jsoup.parse(in, null, "", Parser.xmlParser()), ids, notes);
+                    collectNotes(Jsoup.parse(readText(in), "", Parser.xmlParser()), ids, notes, found.unsure);
                 } finally {
                     in.close();
                 }
@@ -975,12 +1032,54 @@ public class EpubExtractor extends BaseExtractor {
                 LOG.e(e, name);
             }
         }
+        notes.keySet().removeAll(found.ambiguous);
         return notes;
+    }
+
+    /** The links to footnotes found in a book's files. */
+    private static final class FooterLinks {
+        /** A file to an id in it to the keys its text is noted under. */
+        final Map<String, Map<String, List<String>>> links;
+        /** A key like "1#OEBPS/ch1.xhtml" to where the first link with that text leads. */
+        final Map<String, String> targets = new HashMap<String, String>();
+        /** Such keys that lead to more than one place: every "*" of a chapter. */
+        final Set<String> ambiguous = new HashSet<String>();
+        /** "id#key" of links nothing but their look says are footnotes: the target has to look so too. */
+        final Set<String> unsure = new HashSet<String>();
+
+        FooterLinks(Map<String, Map<String, List<String>>> links) {
+            this.links = links;
+        }
+
+        void add(String file, String id, String textKey) {
+            Map<String, List<String>> ids = links.get(file);
+            if (ids == null) {
+                ids = new HashMap<String, List<String>>();
+                links.put(file, ids);
+            }
+            List<String> textKeys = ids.get(id);
+            if (textKeys == null) {
+                textKeys = new ArrayList<String>(1);
+                ids.put(id, textKeys);
+            }
+            if (!textKeys.contains(textKey)) {
+                textKeys.add(textKey);
+            }
+        }
+    }
+
+    /**
+     * The key of the note a link leads to, for links whose text is not in brackets: by the link as
+     * it is written in the file, as more than one "*" of a chapter can lead to different notes.
+     */
+    static String linkKey(String href, String name) {
+        return "@" + href + "#" + name;
     }
 
     // an id used more than once, like a list <div id="n1"> around <a id="n1">[1]</a>, gives the element
     // whose text is the link text, else the first one
-    private static void collectNotes(Document parse, Map<String, List<String>> ids, Map<String, String> notes) {
+    private static void collectNotes(Document parse, Map<String, List<String>> ids, Map<String, String> notes,
+                                     Set<String> unsure) {
         Map<Element, String> parentText = new IdentityHashMap<Element, String>();
         Map<String, Integer> matches = new HashMap<String, Integer>();
         for (Element item : parse.select("[id]")) {
@@ -991,12 +1090,16 @@ public class EpubExtractor extends BaseExtractor {
             }
             String text = item.text();
             for (String textKey : textKeys) {
-                int match = match(text, textKey.substring(0, textKey.lastIndexOf('#')));
                 String pair = id + "#" + textKey;
+                if (unsure.contains(pair) && !isNote(item)) {
+                    continue;
+                }
+                String label = textKey.substring(0, textKey.lastIndexOf('#'));
+                int match = match(text, label);
                 Integer best = matches.get(pair);
                 if (best == null || match > best) {
                     matches.put(pair, match);
-                    notes.put(textKey, noteValue(item, text, parentText));
+                    notes.put(textKey, noteValue(item, text, label, ids, parentText));
                 }
             }
         }
@@ -1015,20 +1118,62 @@ public class EpubExtractor extends BaseExtractor {
         return nameLow.endsWith("html") || nameLow.endsWith("htm") || nameLow.endsWith("xml");
     }
 
-    // text of the linked element; a short one like "[1]" gets the text after it or of its paragraph
-    private static String noteValue(Element item, String text, Map<Element, String> parentText) {
-        int min = 20;
-        String value = text;
-        Element sibling = item.nextElementSibling();
-        if (value.trim().length() < min) {
-            value = value + " " + (sibling == null ? "" : sibling.text());
+    // whether the book says an element is a note, or names it as one
+    private static boolean isNote(Element item) {
+        String own = (item.attr("epub:type") + " " + item.attr("role") + " " + item.attr("class") + " " + item.id())
+                .toLowerCase(Locale.US);
+        if (own.contains("ref") || own.contains("back")) {
+            return false; // the place in the text the note goes back to
         }
-        if (value.trim().length() < min) {
-            Element next = sibling == null ? null : sibling.nextElementSibling();
-            value = value + " " + (next == null ? "" : next.text());
+        if (own.contains("note") || item.id().toLowerCase(Locale.US).matches("_?f(t)?n[-_]?\\d+")) {
+            return true;
         }
         Element parent = item.parent();
-        if (value.trim().length() < min && parent != null && !(parent instanceof Document)) {
+        for (int i = 0; i < 3 && parent != null; i++, parent = parent.parent()) {
+            String names = (parent.attr("epub:type") + " " + parent.attr("role") + " " + parent.attr("class") + " " + parent.id())
+                    .toLowerCase(Locale.US);
+            if (names.contains("note") && !names.contains("noteref")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // text of the linked element; one that is only a mark like "[1]" gets the text after it or of its
+    // paragraph, up to the next note
+    private static String noteValue(Element item, String text, String label, Map<String, List<String>> ids,
+                                    Map<Element, String> parentText) {
+        int min = 20;
+        String value = text;
+        if (value.trim().length() >= min || hasOwnText(value, label)) {
+            return value.trim();
+        }
+        if (!isListOfNotes(item.parent(), ids)) {
+            // Marks in running text: a link back from the notes, which shows the paragraph it goes to
+            ids = blockNotes(item, ids);
+        }
+        Element sibling = item.nextElementSibling();
+        boolean nextNote = isOtherNote(sibling, ids);
+        if (!nextNote) {
+            value = value + " " + (sibling == null ? "" : sibling.text());
+            if (value.trim().length() < min) {
+                Element next = sibling == null ? null : sibling.nextElementSibling();
+                nextNote = isOtherNote(next, ids);
+                value = value + " " + (next == null || nextNote ? "" : next.text());
+            }
+        }
+        if (value.trim().length() >= min) {
+            return value.trim();
+        }
+        if (nextNote) {
+            // The notes follow each other in one element: the text between this one and the next
+            String after = textAfter(item, ids);
+            if (!after.isEmpty()) {
+                return (text.trim() + " " + after).trim();
+            }
+        }
+        Element parent = item.parent();
+        if (parent != null && !(parent instanceof Document) && !hasOtherNote(parent, item, ids)) {
             String parentValue = parentText.get(parent);
             if (parentValue == null) {
                 parentValue = parent.text();
@@ -1039,9 +1184,92 @@ public class EpubExtractor extends BaseExtractor {
         return value.trim();
     }
 
-    // <a href="...#id">text</a> with a footnote text like [1], found without building a DOM
-    private static void findFooterLinks(String html, String name, Map<String, Map<String, List<String>>> links) {
+    // whether the element begins with a note, as one that holds nothing else does
+    private static boolean isListOfNotes(Element parent, Map<String, List<String>> ids) {
+        if (parent == null) {
+            return false;
+        }
+        for (Node node : parent.childNodes()) {
+            if (node instanceof TextNode && ((TextNode) node).isBlank()) {
+                continue;
+            }
+            return node instanceof Element && isOtherNote((Element) node, ids);
+        }
+        return false;
+    }
+
+    // the notes among the siblings of an element, without those that are only a mark in the text
+    private static Map<String, List<String>> blockNotes(Element item, Map<String, List<String>> ids) {
+        Map<String, List<String>> res = new HashMap<String, List<String>>();
+        Element sibling = item.nextElementSibling();
+        for (int i = 0; i < 2 && sibling != null; i++, sibling = sibling.nextElementSibling()) {
+            if (sibling.isBlock() || sibling.tagName().equals("aside")) {
+                for (Element e : sibling.select("[id]")) {
+                    if (ids.containsKey(e.id())) {
+                        res.put(e.id(), ids.get(e.id()));
+                    }
+                }
+            }
+        }
+        return res;
+    }
+
+    // whether there is anything but the note's own mark: "[1] See p. 4." is short and whole
+    private static boolean hasOwnText(String text, String label) {
+        String rest = text.replace(TxtUtils.NON_BREAKE_SPACE, " ").trim();
+        String mark = label.trim();
+        if (mark.length() > 2 && (mark.charAt(0) == '[' || mark.charAt(0) == '{')) {
+            mark = mark.substring(1, mark.length() - 1);
+        }
+        int at = rest.indexOf(mark);
+        if (at >= 0 && at <= 1 && !mark.isEmpty()) {
+            rest = rest.substring(at + mark.length());
+        } else {
+            rest = rest.replaceFirst("^[\\[{(]?\\d{1,4}(?!\\d)", "");
+        }
+        for (int i = 0; i < rest.length(); i++) {
+            if (Character.isLetterOrDigit(rest.charAt(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isOtherNote(Element element, Map<String, List<String>> ids) {
+        return element != null && hasOtherNote(element, null, ids);
+    }
+
+    // whether the element is, or holds, the target of a footnote link, other than the given one
+    private static boolean hasOtherNote(Element element, Element item, Map<String, List<String>> ids) {
+        for (Element e : element.select("[id]")) {
+            if (e != item && ids.containsKey(e.id()) && (item == null || !e.id().equals(item.id()))
+                    && (item == null || e != element)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String textAfter(Element item, Map<String, List<String>> ids) {
+        StringBuilder out = new StringBuilder();
+        for (Node node = item.nextSibling(); node != null; node = node.nextSibling()) {
+            if (node instanceof TextNode) {
+                out.append(((TextNode) node).text());
+            } else if (node instanceof Element) {
+                if (isOtherNote((Element) node, ids)) {
+                    break;
+                }
+                out.append(' ').append(((Element) node).text());
+            }
+        }
+        return out.toString().trim();
+    }
+
+    // <a href="...#id">text</a> with a footnote text like [1], or one that is said to be a note's
+    // reference (epub:type="noteref"), found without building a DOM
+    private static void findFooterLinks(String html, String name, FooterLinks links) {
         int length = html.length();
+        int noteref = -1;
         int comment = html.indexOf("<!--");
         int hash = -1;
         int i = 0;
@@ -1087,7 +1315,13 @@ public class EpubExtractor extends BaseExtractor {
             if (closeEnd < 0) {
                 return;
             }
-            if (!hasFooterNoteChars(html, i, close)) {
+            if (noteref < start) {
+                noteref = html.indexOf("noteref", start);
+                noteref = noteref < 0 ? length : noteref;
+            }
+            boolean isNoteref = noteref < tagEnd;
+            boolean unsure = !isNoteref && looksLikeReference(html, start, i, close);
+            if (!isNoteref && !unsure && !hasFooterNoteChars(html, i, close)) {
                 continue;
             }
 
@@ -1106,13 +1340,45 @@ public class EpubExtractor extends BaseExtractor {
                 href = a.attr("href");
             }
             i = closeEnd + 1;
-            addFooterLink(links, name, href, text);
+            addFooterLink(links, name, href, text, isNoteref, unsure);
         }
     }
 
-    private static void addFooterLink(Map<String, Map<String, List<String>>> links, String name, String href, String text) {
+    // a raised number, or a mark like "*": how references look in books that do not say what they are
+    private static boolean looksLikeReference(String html, int start, int from, int to) {
+        if (to - from > 80) {
+            return false;
+        }
+        String label = html.substring(from, to).replaceAll("<[^>]*>", "").trim();
+        if (label.isEmpty() || label.length() > 4) {
+            return false;
+        }
+        boolean marks = true;
+        boolean digits = true;
+        for (int i = 0; i < label.length(); i++) {
+            char c = label.charAt(i);
+            marks &= "*\u2020\u2021\u00a7\u00b6".indexOf(c) >= 0;
+            digits &= c >= '0' && c <= '9';
+        }
+        if (marks || !digits) {
+            return marks;
+        }
+        if (html.substring(from, to).contains("<sup")) {
+            return true;
+        }
+        int before = html.lastIndexOf('<', start - 1);
+        return before >= 0 && html.startsWith("<sup", before);
+    }
+
+    private static void addFooterLink(FooterLinks links, String name, String href, String text, boolean isNoteref,
+                                      boolean unsure) {
         int sharp = href.indexOf('#');
-        if (sharp < 0 || !TxtUtils.isFooterNote(text)) {
+        if (sharp < 0) {
+            return;
+        }
+        boolean brackets = TxtUtils.isFooterNote(text);
+        String label = text.replace(TxtUtils.NON_BREAKE_SPACE, " ").trim();
+        if (!brackets && (!isNoteref && !unsure || label.isEmpty() || label.length() > 30)) {
             return;
         }
         String file = href.substring(0, sharp);
@@ -1120,20 +1386,44 @@ public class EpubExtractor extends BaseExtractor {
         if (target == null) {
             return;
         }
-        Map<String, List<String>> ids = links.get(target);
-        if (ids == null) {
-            ids = new HashMap<String, List<String>>();
-            links.put(target, ids);
+        List<String> keys = new ArrayList<String>(2);
+        if (brackets) {
+            keys.add(text + "#" + name);
+        } else {
+            String key = label + "#" + name;
+            String first = links.targets.get(key);
+            if (first == null) {
+                links.targets.put(key, href);
+            } else if (!first.equals(href)) {
+                links.ambiguous.add(key);
+            }
+            keys.add(key);
+            keys.add(linkKey(href, name));
         }
         String id = href.substring(sharp + 1);
-        List<String> textKeys = ids.get(id);
-        if (textKeys == null) {
-            textKeys = new ArrayList<String>(1);
-            ids.put(id, textKeys);
+        for (String key : keys) {
+            links.add(target, id, key);
+            if (unsure && !brackets) {
+                links.unsure.add(id + "#" + key);
+            }
+            if (id.indexOf('%') >= 0) {
+                String decoded = decodeUrl(id);
+                links.add(target, decoded, key);
+                if (unsure && !brackets) {
+                    links.unsure.add(decoded + "#" + key);
+                }
+            }
         }
-        String textKey = text + "#" + name;
-        if (!textKeys.contains(textKey)) {
-            textKeys.add(textKey);
+    }
+
+    private static String decodeUrl(String url) {
+        if (url.indexOf('%') < 0) {
+            return url;
+        }
+        try {
+            return URLDecoder.decode(url.replace("+", "%2B"), "UTF-8");
+        } catch (Exception e) {
+            return url; // keep it as it is
         }
     }
 
@@ -1146,13 +1436,7 @@ public class EpubExtractor extends BaseExtractor {
         if (query >= 0) {
             href = href.substring(0, query);
         }
-        if (href.indexOf('%') >= 0) {
-            try {
-                href = URLDecoder.decode(href.replace("+", "%2B"), "UTF-8");
-            } catch (Exception e) {
-                // keep it as it is
-            }
-        }
+        href = decodeUrl(href);
         String path;
         if (href.startsWith("/")) {
             path = href.substring(1);
@@ -1222,7 +1506,7 @@ public class EpubExtractor extends BaseExtractor {
     }
 
     // the '>' that ends a tag, skipping quoted attribute values
-    private static int tagEnd(String html, int from) {
+    static int tagEnd(String html, int from) {
         char quote = 0;
         for (int i = from; i < html.length(); i++) {
             char c = html.charAt(i);
@@ -1274,7 +1558,7 @@ public class EpubExtractor extends BaseExtractor {
     }
 
     // quoted href value without entities, else null to let jsoup parse the tag
-    private static String plainHref(String html, int from, int to) {
+    static String plainHref(String html, int from, int to) {
         int i = from;
         while ((i = html.indexOf("href", i)) >= 0 && i < to) {
             int j = i + 4;
@@ -1315,8 +1599,42 @@ public class EpubExtractor extends BaseExtractor {
         return decode(bytes.toByteArray());
     }
 
-    // BOM, then encoding="..." of the XML declaration or charset= of a meta tag, else UTF-8
-    private static String decode(byte[] data) {
+    private static final Pattern XML_ENCODING = Pattern.compile("^(\\s*<\\?xml[^>]*?encoding\\s*=\\s*[\"'])([^\"']+)");
+    private static final Pattern META_CHARSET = Pattern.compile("(<meta[^>]*?charset\\s*=\\s*[\"']?)([\\w.:-]+)", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * The text of a page about to be written back as UTF-8. It is read in the encoding it is in -
+     * EPUB allows UTF-16, and read as UTF-8 such a chapter came out broken - and where it says
+     * which one that was, it now says UTF-8.
+     */
+    static String pageText(byte[] data) {
+        final String text = decode(data);
+        return declareUtf8(declareUtf8(text, XML_ENCODING), META_CHARSET);
+    }
+
+    private static String declareUtf8(String text, Pattern pattern) {
+        final Matcher m = pattern.matcher(text).region(0, Math.min(text.length(), 2048));
+        if (!m.find() || m.group(2).equalsIgnoreCase("utf-8")) {
+            return text;
+        }
+        return text.substring(0, m.start(2)) + "UTF-8" + text.substring(m.end(2));
+    }
+
+    /** The bytes as UTF-8, or null when they are not. */
+    private static String strictUtf8(byte[] data) {
+        try {
+            return StandardCharsets.UTF_8.newDecoder()
+                                         .onMalformedInput(CodingErrorAction.REPORT)
+                                         .onUnmappableCharacter(CodingErrorAction.REPORT)
+                                         .decode(ByteBuffer.wrap(data)).toString();
+        } catch (CharacterCodingException e) {
+            return null;
+        }
+    }
+
+    // BOM or the zeros of UTF-16, then UTF-8 if it is that, whatever it says, then encoding="..." of
+    // the XML declaration or charset= of a meta tag, else UTF-8 with what can't be read replaced
+    static String decode(byte[] data) {
         int n = data.length;
         if (n >= 2 && (data[0] & 0xFF) == 0xFE && (data[1] & 0xFF) == 0xFF) {
             return new String(data, 2, n - 2, StandardCharsets.UTF_16BE);
@@ -1327,6 +1645,13 @@ public class EpubExtractor extends BaseExtractor {
         if (n >= 3 && (data[0] & 0xFF) == 0xEF && (data[1] & 0xFF) == 0xBB && (data[2] & 0xFF) == 0xBF) {
             return new String(data, 3, n - 3, StandardCharsets.UTF_8);
         }
+        if (n >= 4 && data[0] == '<' && data[1] == 0 && data[2] != 0 && data[3] == 0) {
+            return new String(data, StandardCharsets.UTF_16LE);
+        }
+        if (n >= 4 && data[0] == 0 && data[1] == '<' && data[2] == 0 && data[3] != 0) {
+            return new String(data, StandardCharsets.UTF_16BE);
+        }
+        String utf8 = strictUtf8(data);
         String head = new String(data, 0, Math.min(n, 1024), StandardCharsets.ISO_8859_1);
         int i = head.indexOf("encoding=");
         int from = i + "encoding=".length();
@@ -1342,13 +1667,17 @@ public class EpubExtractor extends BaseExtractor {
             while (to < head.length() && (Character.isLetterOrDigit(head.charAt(to)) || "-_.:".indexOf(head.charAt(to)) >= 0)) {
                 to++;
             }
-            try {
-                return new String(data, Charset.forName(head.substring(from, to)));
-            } catch (Exception e) {
-                // unknown charset
+            String charset = head.substring(from, to);
+            // ISO-2022 is all ASCII bytes, so it passes for UTF-8
+            if (utf8 == null || charset.toLowerCase(Locale.US).startsWith("iso-2022")) {
+                try {
+                    return new String(data, Charset.forName(charset));
+                } catch (Exception e) {
+                    // unknown charset
+                }
             }
         }
-        return new String(data, StandardCharsets.UTF_8);
+        return utf8 != null ? utf8 : new String(data, StandardCharsets.UTF_8);
     }
 
 }

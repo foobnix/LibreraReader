@@ -50,6 +50,30 @@ public class TestHypenTokenizer {
     }
 
     @Test
+    public void aGreaterThanInAnAttributeDoesNotEndTheTag() {
+        HypenUtils.tokenize("<a title=\"section > introduction\" href=\"documentation.xhtml\">Continue</a> ", listener);
+        HypenUtils.tokenize("<img alt='temperature > absolute' class = \"illustration\"/> it's ", listener);
+        // a value can go on in the next line
+        HypenUtils.tokenize("<a title=\"first >", listener);
+        HypenUtils.tokenize("second > third\" href=\"documentation\">after</a>", listener);
+        assertEquals(List.of("Continue", "it", "s", "after"), words);
+    }
+
+    @Test
+    public void anUnclosedQuoteLosesNoMoreThanItsTag() {
+        HypenUtils.tokenize("<a title=\"broken>word</a> <b>after</b> ", listener);
+        assertEquals(List.of("after"), words);
+    }
+
+    @Test
+    public void commentsAndCdataAreLeftAlone() {
+        HypenUtils.tokenize("<pre><![CDATA[if (threshold > 0) return transformation;]]></pre> after ", listener);
+        HypenUtils.tokenize("<!-- a > b & c --> two <!-- first", listener);
+        HypenUtils.tokenize("second > third --> three ", listener);
+        assertEquals(List.of("after", "two", "three"), words);
+    }
+
+    @Test
     public void otherTagsAreLeftAlone() {
         HypenUtils.tokenize("<styled>one</styled> two ", listener);
         assertEquals(List.of("one", "two"), words);

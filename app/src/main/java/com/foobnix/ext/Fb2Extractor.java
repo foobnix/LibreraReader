@@ -32,6 +32,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.Reader;
 import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -177,7 +178,7 @@ public class Fb2Extractor extends BaseExtractor {
         return line;
     }
 
-    public static void generateHyphenFileEpub(InputStreamReader inputStream, Map<String, String> notes, OutputStream out, String name, int number, List<SimpleMeta> replacements) throws Exception {
+    public static void generateHyphenFileEpub(Reader inputStream, Map<String, String> notes, OutputStream out, String name, int number, List<SimpleMeta> replacements) throws Exception {
         BufferedReader input = new BufferedReader(inputStream);
 
 
@@ -327,7 +328,7 @@ public class Fb2Extractor extends BaseExtractor {
     }
 
     public static String includeFooterNotes(String line, Map<String, String> notes, String name) {
-        if (notes == null || notes.isEmpty() || line.indexOf('[') < 0 && line.indexOf('{') < 0) {
+        if (notes == null || notes.isEmpty() || line.indexOf('[') < 0 && line.indexOf('{') < 0 && !line.contains("<a")) {
             return line;
         }
         String suffix = "#" + name;
@@ -337,6 +338,9 @@ public class Fb2Extractor extends BaseExtractor {
         // notes of a run like "[1][2]</a></sup>" go after the whole run
         StringBuilder pending = null;
         int pendingAt = 0;
+        // the note of the link being read, when its text is not in brackets, and where that starts
+        String linkNote = null;
+        int linkText = 0;
 
         int i = 0;
         while (i < length) {
@@ -347,10 +351,24 @@ public class Fb2Extractor extends BaseExtractor {
                     close = line.indexOf("-->", i + 4);
                     close = close < 0 ? -1 : close + 2;
                 } else {
-                    close = line.indexOf('>', i + 1);
+                    close = EpubExtractor.tagEnd(line, i + 1);
                 }
                 if (close < 0) {
                     break; // the tag goes on in the next line, the rest is not text
+                }
+                if (line.startsWith("<a", i) && i + 2 < length && Character.isWhitespace(line.charAt(i + 2))) {
+                    final String href = EpubExtractor.plainHref(line, i + 2, close);
+                    linkNote = href == null || line.charAt(close - 1) == '/' ? null : notes.get(EpubExtractor.linkKey(href, name));
+                    linkText = close + 1;
+                } else if (linkNote != null && line.startsWith("</a", i)) {
+                    if (pending == null) {
+                        pending = new StringBuilder();
+                    }
+                    final String label = line.substring(linkText, i).replaceAll("<[^>]*>", "").trim();
+                    pending.append(" <t>[")
+                           .append(TxtUtils.escapeHtml(noteText(linkNote, label)))
+                           .append("]</t>");
+                    linkNote = null;
                 }
                 if (pending != null) {
                     if (line.startsWith("</", i)) {

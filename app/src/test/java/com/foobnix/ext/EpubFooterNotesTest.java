@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import com.foobnix.android.utils.LOG;
+import com.foobnix.android.utils.TxtUtils;
 import com.foobnix.sys.TempHolder;
 
 import org.junit.After;
@@ -125,6 +126,80 @@ public class EpubFooterNotesTest {
                 "OEBPS/ch1.xhtml", "<p>Text<a href=\"wrong/notes.xhtml#n1\">[1]</a></p>",
                 "OEBPS/Text/notes.xhtml", "<p id=\"n1\">[1] Found by its file name.</p>");
         assertEquals("[1] Found by its file name.", notes.get("[1]#OEBPS/ch1.xhtml"));
+    }
+
+    // ---- LQA: a short note shows the text of the next one
+
+    @Test
+    public void shortNoteStopsAtTheNextOne() throws Exception {
+        Map<String, String> notes = epubNotes(
+                "OEBPS/ch01.xhtml", "<p>Short citation<a href=\"notes.xhtml#n1\">[1]</a> and later<a href=\"notes.xhtml#n2\">[2]</a> tok.</p>",
+                "OEBPS/notes.xhtml", "<p id=\"n1\">[1] See p. 4.</p>\n<p id=\"n2\">[2] Unrelated second footnote about maritime navigation.</p>");
+        assertEquals("[1] See p. 4.", notes.get("[1]#OEBPS/ch01.xhtml"));
+        assertEquals("[2] Unrelated second footnote about maritime navigation.", notes.get("[2]#OEBPS/ch01.xhtml"));
+    }
+
+    @Test
+    public void marksInOneParagraphKeepTheirOwnText() throws Exception {
+        Map<String, String> notes = epubNotes(
+                "OEBPS/ch1.xhtml", "<p>A<a href=\"#n1\">[1]</a> B<a href=\"#n2\">[2]</a> C<a href=\"#n3\">[3]</a></p>"
+                        + "<div><a id=\"n1\">[1]</a> Ibid. <a id=\"n2\">[2]</a> See <i>p.</i> 5. <a id=\"n3\">[3]</a> The last.</div>");
+        assertEquals("[1] Ibid.", notes.get("[1]#OEBPS/ch1.xhtml"));
+        assertEquals("[2] See  p. 5.", notes.get("[2]#OEBPS/ch1.xhtml"));
+    }
+
+    // ---- LQA: EPUB 3 noteref and aside
+
+    @Test
+    public void epub3Noteref() throws Exception {
+        Map<String, String> notes = epubNotes(
+                "OEBPS/ch01.xhtml", "<p>Standard EPUB 3 reference<a epub:type=\"noteref\" href=\"notes.xhtml#fn1\">1</a> in prose.</p>",
+                "OEBPS/notes.xhtml", "<aside id=\"fn1\" epub:type=\"footnote\"><p>Standard EPUB 3 aside footnote explanation.</p></aside>");
+        assertEquals("Standard EPUB 3 aside footnote explanation.", notes.get("1#OEBPS/ch01.xhtml"));
+        // the popup asks with the number it finds under the finger
+        assertEquals("[1]", TxtUtils.getNoteLabel("reference1"));
+        assertEquals("Standard EPUB 3 aside footnote explanation.", TxtUtils.getFooterNote("[1]", "OEBPS/ch01.xhtml#x", notes));
+        // the in-text mode
+        String line = "<p>Standard EPUB 3 reference<a epub:type=\"noteref\" href=\"notes.xhtml#fn1\"><sup>1</sup></a> in prose.</p>";
+        assertEquals(line.replace("</a>", "</a> <t>[Standard EPUB 3 aside footnote explanation.]</t>"),
+                Fb2Extractor.includeFooterNotes(line, notes, "OEBPS/ch01.xhtml"));
+        assertEquals(line, Fb2Extractor.includeFooterNotes(line, notes, "OEBPS/ch02.xhtml"));
+    }
+
+    @Test
+    public void raisedNumbersAndMarksAndEncodedIds() throws Exception {
+        String chapter = "<p>A<sup><a href=\"#fn1\">1</a></sup> B<a href=\"#fn2\"><sup>2</sup></a>"
+                + " C<a href=\"#s1\">*</a> D<a href=\"#s2\">*</a> E<a href=\"#%D0%BD1\">[5]</a> F<a href=\"#p7\"><sup>7</sup></a></p>"
+                + "<p id=\"p7\">Verse seven, no note at all.</p>"
+                + "<div class=\"footnotes\"><p id=\"fn1\">1. Raised by the sup around.</p><p id=\"fn2\">2. Raised by the sup inside.</p>"
+                + "<p id=\"s1\">* The first star.</p><p id=\"s2\">* The second star.</p><p id=\"\u043d1\">[5] Found by its decoded id.</p></div>";
+        Map<String, String> notes = epubNotes("OEBPS/c.xhtml", chapter);
+        assertEquals("1. Raised by the sup around.", notes.get("1#OEBPS/c.xhtml"));
+        assertEquals("2. Raised by the sup inside.", notes.get("2#OEBPS/c.xhtml"));
+        assertEquals("[5] Found by its decoded id.", notes.get("[5]#OEBPS/c.xhtml"));
+        // two different notes behind one mark: never the wrong one, each by its own link
+        assertEquals(null, notes.get("*#OEBPS/c.xhtml"));
+        assertEquals("* The first star.", notes.get("@#s1#OEBPS/c.xhtml"));
+        assertEquals("* The second star.", notes.get("@#s2#OEBPS/c.xhtml"));
+        // a raised number that leads to ordinary text is no footnote
+        assertEquals(null, notes.get("7#OEBPS/c.xhtml"));
+    }
+
+    @Test
+    public void ordinaryLinksAreNotNotes() throws Exception {
+        Map<String, String> notes = epubNotes(
+                "OEBPS/c.xhtml", "<p><a href=\"#x\">12</a> <a href=\"#x\">Chapter 1</a> <a href=\"#x\">note</a></p><p id=\"x\">Some text of the book.</p>");
+        assertTrue(notes.toString(), notes.isEmpty());
+    }
+
+    @Test
+    public void labelsFromTappedWords() {
+        assertEquals("[12]", TxtUtils.getNoteLabel("word.12"));
+        assertEquals("[3]", TxtUtils.getNoteLabel(" 3, "));
+        assertEquals(null, TxtUtils.getNoteLabel("19991"));
+        assertEquals(null, TxtUtils.getNoteLabel("word"));
+        assertEquals(null, TxtUtils.getNoteLabel("1st"));
+        assertEquals(null, TxtUtils.getNoteLabel(null));
     }
 
     @Test

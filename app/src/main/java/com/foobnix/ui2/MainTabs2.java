@@ -1024,7 +1024,7 @@ public class MainTabs2 extends AdsFragmentActivity {
 
             try {
                 AppBook book = SharedBooks.load(AppSP.get().lastBookPath);
-                if (book.p > 0.9999) {
+                if (book.getPercent() > 0.9999) {
                     LOG.d("Open Last book skipped", book.p);
                     Toast.makeText(MainTabs2.this, R.string.the_book_is_complete, Toast.LENGTH_LONG).show();
                     return;

@@ -384,20 +384,20 @@ public class FontSizes {
             }
         }
         for (String page : pages) {
-            sizes.weighPage(new String(entries.get(page), UTF8));
+            sizes.weighPage(EpubExtractor.pageText(entries.get(page)));
         }
         for (String css : stylesheets) {
-            sizes.weighStylesheet(new String(entries.get(css), UTF8));
+            sizes.weighStylesheet(EpubExtractor.decode(entries.get(css)));
         }
         if (!sizes.hasSizes()) {
             return 0;
         }
         final float base = sizes.pickBase();
         for (String css : stylesheets) {
-            entries.put(css, sizes.css(new String(entries.get(css), UTF8)).getBytes(UTF8));
+            entries.put(css, sizes.css(EpubExtractor.decode(entries.get(css))).getBytes(UTF8));
         }
         for (String page : pages) {
-            entries.put(page, sizes.page(new String(entries.get(page), UTF8)).getBytes(UTF8));
+            entries.put(page, sizes.page(EpubExtractor.pageText(entries.get(page))).getBytes(UTF8));
         }
 
         final File temp = new File(epub.getPath() + ".sizes");

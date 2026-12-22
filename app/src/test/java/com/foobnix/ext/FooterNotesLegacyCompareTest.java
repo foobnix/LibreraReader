@@ -59,7 +59,7 @@ public class FooterNotesLegacyCompareTest {
                         + " <a href=\"../Text/notes.xhtml#n2\" id=\"back2\"><sup>[2]</sup></a>.</p>",
                 "OEBPS/Text/part2.xhtml", "<p>More <a href=\"../Text/notes.xhtml#n3\" id=\"back3\">[3]</a></p>",
                 "OEBPS/Text/notes.xhtml", "<p id=\"n1\"><a href=\"part1.xhtml#back1\">[1]</a> Note one text is here.</p>"
-                        + "<p id=\"n2\"><a href=\"part1.xhtml#back2\">[2]</a> Note two.</p>"
+                        + "<p id=\"n2\"><a href=\"part1.xhtml#back2\">[2]</a> Note two is long enough.</p>"
                         + "<p id=\"n3\"><a href=\"part2.xhtml#back3\">[3]</a> Note three is the last one.</p>");
     }
 

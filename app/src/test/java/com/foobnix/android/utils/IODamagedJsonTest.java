@@ -117,6 +117,59 @@ public class IODamagedJsonTest {
         assertFalse(obj.has("epsilon.epub"));
     }
 
+    /** LQA-1045: the last entry is whole, only what follows it is gone. */
+    @Test
+    public void aFileCutRightAfterAnEntryKeepsThatEntry() throws Exception {
+        final File file = write("app-Progress.json", PROGRESS.substring(0, PROGRESS.length() - 1));
+        final LinkedJSONObject obj = IO.readJsonObject(file);
+        assertEquals(5, obj.length());
+        assertEquals(250, obj.getJSONObject("epsilon.epub").getInt("pc"));
+        assertNotNull(damagedCopyOf(file));
+
+        final String first = PROGRESS.substring(0, PROGRESS.indexOf('}') + 1);
+        assertEquals(0.25, IO.wholeEntries(first).getJSONObject("alpha.epub").getDouble("p"), 0);
+        // Power lost while it was written: the rest of the file is zeros
+        assertTrue(IO.wholeEntries(first + "\u0000\u0000").has("alpha.epub"));
+    }
+
+    @Test
+    public void aLastValueIsWholeOnlyWhenItEndsInAMarkOfItsOwn() throws Exception {
+        assertEquals("b", IO.wholeEntries("{\"a\": \"b\"").getString("a"));
+        assertEquals(2, IO.wholeEntries("{\"a\": [1, 2]").getJSONArray("a").length());
+        assertFalse(IO.wholeEntries("{\"a\": \"b").has("a"));
+        assertFalse(IO.wholeEntries("{\"a\": 12").has("a"));
+        assertFalse(IO.wholeEntries("{\"a\": tru").has("a"));
+        assertFalse(IO.wholeEntries("{\"a\": [1, 2").has("a"));
+        assertEquals(1, IO.wholeItems("[{\"a\": 1}").length());
+        assertEquals(2, IO.wholeItems("[\"a\", \"b\"").length());
+        assertEquals(1, IO.wholeItems("[1, 2").length());
+    }
+
+    @Test
+    public void ownPageTurnKeysAreReadBack() throws Exception {
+        final Keys saved = new Keys();
+        saved.nextKeys = java.util.Arrays.asList(92, 62);
+        saved.prevKeys = new java.util.ArrayList<>();
+        final File file = new File(folder.getRoot(), "app-State.json");
+        assertTrue(IO.writeObjSync(file, saved));
+
+        final Keys loaded = new Keys();
+        IO.readObj(file, loaded);
+        assertEquals(java.util.Arrays.asList(92, 62), loaded.nextKeys);
+        assertEquals(java.util.Collections.emptyList(), loaded.prevKeys);
+
+        // A file without them, or with something else there, leaves the defaults
+        final Keys old = new Keys();
+        IO.readObj(write("app-State2.json", "{\"nextKeys\": \"x\", \"prevKeys\": [\"y\"]}"), old);
+        assertEquals(java.util.Arrays.asList(24, 92), old.nextKeys);
+        assertEquals(java.util.Arrays.asList(25, 93), old.prevKeys);
+    }
+
+    public static class Keys {
+        public java.util.List<Integer> nextKeys = java.util.Arrays.asList(24, 92);
+        public java.util.List<Integer> prevKeys = java.util.Arrays.asList(25, 93);
+    }
+
     @Test
     public void aFileOfNoJsonAtAllIsStillKept() throws Exception {
         final File file = write("app-Bookmarks.json", "\u0000\u0000\u0000\u0000");

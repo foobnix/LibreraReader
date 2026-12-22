@@ -17,7 +17,7 @@ public class HypenUtilsScanTest {
             "<style>", "<style type=\"text/css\">", "</style>", "<STYLE>", "</STYLE ", "<styled>", "<script>",
             "</script>", "<script src=\"x\"/>", "<br/>", "text-anchor: middle;", ".a { b: c }", "</",
             "<title>", "</title>", "<a id=\"1\"></a>", "été ", "хорошо ",
-            " ", "\n", "/", "<!-- c -->", "<image l:href=\"#i\"/>",
+            " ", "\n", "/", "<!-- c -->", "<!--", "-->", "<![CDATA[", "]]>", "<a title=\"x > y\">", "<a title='", "'", "\"", "=", "<image l:href=\"#i\"/>",
     };
 
     private static final HypenUtils.TokensListener NOTHING = new HypenUtils.TokensListener() {

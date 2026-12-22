@@ -1,5 +1,9 @@
 package com.foobnix.sys;
 
+import com.foobnix.ext.XmlParser;
+
+import org.xmlpull.v1.XmlPullParser;
+
 import com.foobnix.android.utils.LOG;
 
 import net.lingala.zip4j.ZipFile;
@@ -103,6 +107,40 @@ public class ZipArchiveInputStream extends InputStream {
                 LOG.e(e);
             }
         }
+    }
+
+    /**
+     * The package document of an EPUB, as META-INF/container.xml names it: its name in the zip, or
+     * null when there is no container or what it names is not there. A book can hold other .opf
+     * files - a backup an editor left - that say nothing about it.
+     */
+    public String getPackagePath() {
+        if (zp == null) {
+            return null;
+        }
+        try {
+            final FileHeader container = zp.getFileHeader("META-INF/container.xml");
+            if (container == null) {
+                return null;
+            }
+            try (InputStream in = zp.getInputStream(container)) {
+                final XmlPullParser xpp = XmlParser.buildPullParser();
+                xpp.setInput(in, null);
+                for (int event = xpp.getEventType(); event != XmlPullParser.END_DOCUMENT; event = xpp.next()) {
+                    if (event != XmlPullParser.START_TAG || !xpp.getName().endsWith("rootfile")) {
+                        continue;
+                    }
+                    final String path = xpp.getAttributeValue(null, "full-path");
+                    final FileHeader opf = path == null ? null : zp.getFileHeader(path.trim());
+                    if (opf != null) {
+                        return opf.getFileName();
+                    }
+                }
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return null;
     }
 
     public ArchiveEntry getNextEntry() {

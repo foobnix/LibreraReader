@@ -126,7 +126,14 @@ public class WebDavClient {
     }
 
     private Response execute(Request request) throws IOException {
-        final Response response = client.newCall(request).execute();
+        Response response = client.newCall(request).execute();
+        if (response.isRedirect() || response.code() == 308) {
+            final okhttp3.HttpUrl target = slashRedirect(request.url(), response.header("Location"));
+            if (target != null && "PROPFIND".equals(request.method())) {
+                response.close();
+                response = client.newCall(request.newBuilder().url(target).build()).execute();
+            }
+        }
         if (!response.isSuccessful()) {
             final int code = response.code();
             final String message = response.message();
@@ -134,6 +141,27 @@ public class WebDavClient {
             throw new HttpException(code, request.method() + " " + request.url().encodedPath() + " " + message);
         }
         return response;
+    }
+
+    /**
+     * Where a redirect points when it only adds or drops the folder's trailing slash, else null.
+     * Any other redirect is refused: it usually means a wrong URL, and the request carries the
+     * account, which no other server may be sent.
+     */
+    private static okhttp3.HttpUrl slashRedirect(okhttp3.HttpUrl from, String location) {
+        final okhttp3.HttpUrl to = location == null ? null : from.resolve(location);
+        if (to == null || !to.scheme().equals(from.scheme()) || !to.host().equals(from.host()) || to.port() != from.port()) {
+            return null;
+        }
+        final String a = from.encodedPath();
+        final String b = to.encodedPath();
+        return !a.equals(b) && trim(a).equals(trim(b)) ? to : null;
+    }
+
+    /** {@link #stat} of a folder, asked for with the slash servers expect a folder's address to end in. */
+    public Entry statFolder(String path) throws IOException {
+        final List<Entry> list = propfind(trim(path).isEmpty() ? root : url(trim(path)) + "/", "0");
+        return list.isEmpty() ? null : list.get(0);
     }
 
     /** Depth 0 on the root: does the folder exist and do the credentials work. */
@@ -210,6 +238,32 @@ public class WebDavClient {
         final Request request = request(url(path)).get().build();
         final Response response = execute(request);
         return response.body().byteStream();
+    }
+
+    /**
+     * A part of a file. A server that knows no ranges answers with the whole file; the stream then
+     * is skipped forward to {@code from}, so it starts at the same byte either way.
+     */
+    public InputStream getRange(String path, long from, long length) throws IOException {
+        final Request request = request(url(path))
+                .header("Range", "bytes=" + from + "-" + (from + length - 1))
+                .get().build();
+        final Response response = execute(request);
+        final InputStream is = response.body().byteStream();
+        if (response.code() != 206) {
+            for (long left = from; left > 0; ) {
+                final long skipped = is.skip(left);
+                if (skipped <= 0) {
+                    if (is.read() < 0) {
+                        break;
+                    }
+                    left--;
+                } else {
+                    left -= skipped;
+                }
+            }
+        }
+        return is;
     }
 
     /**
@@ -311,7 +365,11 @@ public class WebDavClient {
         return res;
     }
 
-    /** href (absolute path or full URL, encoded) to a path relative to the root. null if outside. */
+    /**
+     * href (absolute path or full URL, encoded) to a path relative to the root. null if outside,
+     * and for a path with "." or ".." in it: the sync makes a local file of what this returns, and
+     * a server must not be able to name one outside the synced folder.
+     */
     String relative(String href) {
         if (href == null) {
             return null;
@@ -330,7 +388,28 @@ public class WebDavClient {
             }
             return null;
         }
-        return trim(path.substring(rootPath.length()));
+        return safePath(path.substring(rootPath.length()));
+    }
+
+    /** The path without empty parts, or null when it could lead out of the folder it is in. */
+    static String safePath(String path) {
+        if (path.indexOf('\0') >= 0) {
+            return null;
+        }
+        final StringBuilder b = new StringBuilder();
+        for (String part : path.split("/")) {
+            if (part.isEmpty()) {
+                continue;
+            }
+            if (part.equals(".") || part.equals("..")) {
+                return null;
+            }
+            if (b.length() > 0) {
+                b.append('/');
+            }
+            b.append(part);
+        }
+        return b.toString();
     }
 
     static String trim(String path) {
