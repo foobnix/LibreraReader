@@ -40,6 +40,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.os.EnvironmentCompat;
+import androidx.core.util.Consumer;
 import androidx.fragment.app.FragmentActivity;
 
 import com.bumptech.glide.Glide;
@@ -318,13 +319,27 @@ public class ExtUtils {
     }
 
     public static void openFile(Activity a, FileMeta meta) {
+        withLocalFile(a, meta, file -> openLocalFile(a, file));
+    }
+
+    /** Opens a book at its bookmark; a book on added storage from its copy, as openFile does. */
+    public static void openBookmark(Activity a, String path, AppBookmark bookmark) {
+        withLocalFile(a, new FileMeta(path), file -> {
+            if (doifFileExists(a, file)) {
+                showDocumentWithoutDialog2(a, Uri.fromFile(file), bookmark.getPercent(), null,
+                                           bookmark.text, bookmark.pt);
+            }
+        });
+    }
+
+    private static void withLocalFile(Activity a, FileMeta meta, Consumer<File> onFile) {
         final File file = new File(meta.getPath());
 
         // A book from the history, known by a path the app may no longer read: through a folder
         // the user handed over it is still there to open.
         final boolean storageBook = ExtUtils.isExteralSD(meta.getPath());
         if (!storageBook && (file.canRead() || Android6.canWrite(a))) {
-            openLocalFile(a, file);
+            onFile.accept(file);
             return;
         }
 
@@ -357,7 +372,7 @@ public class ExtUtils {
                     Toast.makeText(a, R.string.incorrect_value, Toast.LENGTH_SHORT).show();
                     return;
                 }
-                openLocalFile(a, copy);
+                onFile.accept(copy);
             }
         }.execute();
     }

@@ -121,7 +121,11 @@ public class BookmarksData {
         return getBookmarksByBook(file.getPath());
     }
 
-    public synchronized List<AppBookmark> getAll(Context c) {
+    public List<AppBookmark> getAll(Context c) {
+        return getAll(c, new MovedBooks());
+    }
+
+    private synchronized List<AppBookmark> getAll(Context c, MovedBooks moved) {
         LOG.d("AppBookmark-get","getAll");
 
         final List<AppBookmark> all = getAll();
@@ -129,6 +133,7 @@ public class BookmarksData {
         String fast = c.getString(R.string.fast_bookmark);
         while (iterator.hasNext()) {
             final AppBookmark next = iterator.next();
+            moved.follow(next);
 
             if (AppState.get().isShowOnlyAvailabeBooks && !isBookAvailable(next.getPath())) {
                 iterator.remove();
@@ -173,14 +178,17 @@ public class BookmarksData {
      * shown the two together; the screen outside it now does too.
      */
     public List<AppBookmark> getAllWithMarks(Context c) {
-        final List<AppBookmark> all = getAll(c);
+        final MovedBooks moved = new MovedBooks();
+        final List<AppBookmark> all = getAll(c, moved);
         try {
             for (AppAnnotation mark : AnnotationsData.get()
                                                      .all()) {
-                if (AppState.get().isShowOnlyAvailabeBooks && !isBookAvailable(mark.getPath())) {
+                final AppBookmark item = new BookmarksAdapter.Mark(mark, mark.getPath());
+                moved.follow(item);
+                if (AppState.get().isShowOnlyAvailabeBooks && !isBookAvailable(item.getPath())) {
                     continue;
                 }
-                all.add(new BookmarksAdapter.Mark(mark, mark.getPath()));
+                all.add(item);
             }
             Collections.sort(all, BY_TIME);
         } catch (Exception e) {

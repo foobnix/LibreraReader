@@ -3,6 +3,7 @@ package com.foobnix.model;
 import com.foobnix.android.utils.LOG;
 
 import java.io.File;
+import java.util.List;
 
 public class AppBookmark implements MyPath.RelativePath {
     public String path;
@@ -14,6 +15,9 @@ public class AppBookmark implements MyPath.RelativePath {
     public boolean isF = false;
 
     transient public File file;
+
+    /** The Library books of the same name, when the book is not where the bookmark was made. */
+    transient public List<String> movedTo;
 
     public AppBookmark() {
 

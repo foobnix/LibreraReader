@@ -200,12 +200,21 @@ public class AppDB {
 
     /** Every book's path, without reading the rows. */
     public java.util.Set<String> getAllPaths() {
+        return getPaths("");
+    }
+
+    /** The path of every book of the Library: not of one known only from the history or a folder. */
+    public java.util.Set<String> getLibraryPaths() {
+        return getPaths(" WHERE " + FileMetaDao.Properties.IsSearchBook.columnName + " = 1");
+    }
+
+    private java.util.Set<String> getPaths(String where) {
         final java.util.Set<String> paths = new java.util.HashSet<>();
         if (daoSession == null) {
             return paths;
         }
         try (Cursor c = daoSession.getDatabase().rawQuery(
-                "SELECT " + FileMetaDao.Properties.Path.columnName + " FROM " + FileMetaDao.TABLENAME, null)) {
+                "SELECT " + FileMetaDao.Properties.Path.columnName + " FROM " + FileMetaDao.TABLENAME + where, null)) {
             while (c.moveToNext()) {
                 paths.add(c.getString(0));
             }
