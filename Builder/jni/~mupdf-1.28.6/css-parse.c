@@ -142,6 +142,7 @@ fz_css *fz_new_css(fz_context *ctx)
 		css->scratch = NULL;
 		css->rule = NULL;
 		css->index = NULL;
+		css->justify_as = NULL;
 	}
 	fz_catch(ctx)
 	{

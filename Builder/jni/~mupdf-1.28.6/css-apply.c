@@ -1557,6 +1557,7 @@ fz_match_css(fz_context *ctx, fz_css_match *match, fz_css_match *up, fz_css *css
 			fz_try(ctx)
 			{
 				prop = fz_parse_css_properties(ctx, css->scratch ? css->scratch : css->pool, s);
+				fz_css_justify_as(prop, css->justify_as);
 				while (prop)
 				{
 					add_property(match, prop->name, prop->value, INLINE_SPECIFICITY);
@@ -1572,6 +1573,22 @@ fz_match_css(fz_context *ctx, fz_css_match *match, fz_css_match *up, fz_css *css
 			}
 		}
 	}
+}
+
+/*
+ * Librera: the book's own justify, read as the alignment chosen in the reader.
+ *
+ * The reader's alignment is a rule on body, div, p and span, and most books justify their
+ * paragraphs by a class or a style attribute, which outweighs it: "Left" changed nothing in them.
+ * Making the rule !important would flatten the titles and verses a book centres too, so only the
+ * justify is replaced, where it is written, and every rule keeps the weight it had.
+ */
+void
+fz_css_justify_as(fz_css_property *prop, const char *align)
+{
+	for (; align && prop; prop = prop->next)
+		if (prop->name == PRO_TEXT_ALIGN && prop->value && prop->value->data && !fz_strcasecmp(prop->value->data, "justify"))
+			prop->value->data = (char *)align;
 }
 
 void

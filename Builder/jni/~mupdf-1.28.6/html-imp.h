@@ -121,6 +121,9 @@ struct fz_css_s
 	/* Where the style attributes of the chapter being parsed go, when the stylesheet outlives
 	 * the chapter (see the css cache in xml_to_boxes); NULL means the pool above. */
 	fz_pool *scratch;
+	/* What the book's own text-align:justify is read as, when the reader's alignment is another
+	 * one; NULL leaves it. See fz_css_justify_as. */
+	const char *justify_as;
 };
 
 struct fz_css_rule_s
@@ -628,6 +631,7 @@ const char *fz_css_property_name(int name);
 
 void fz_match_css(fz_context *ctx, fz_css_match *match, fz_css_match *up, fz_css *css, fz_xml *node, int pseudo, int publisher_css);
 void fz_match_css_at_page(fz_context *ctx, fz_css_match *match, fz_css *css);
+void fz_css_justify_as(fz_css_property *prop, const char *align);
 
 int fz_get_css_match_display(fz_css_match *node);
 const char *fz_get_css_match_content(fz_css_match *match);

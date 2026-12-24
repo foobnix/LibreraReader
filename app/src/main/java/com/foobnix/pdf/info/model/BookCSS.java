@@ -954,6 +954,17 @@ public class BookCSS {
         return "initial";
     }
 
+    /**
+     * What a book's own <code>text-align:justify</code> is to be read as, or <code>null</code> to
+     * leave it. Most books justify their paragraphs by a class or a style attribute, which
+     * outweighs the rule the alignment setting makes, so any other alignment did nothing in them.
+     * Each engine replaces just the justify; what a book centres or sets right stays as it is.
+     */
+    public String justifyAs() {
+        return documentStyle == STYLES_ONLY_DOC || textAlign == TEXT_ALIGN_JUSTIFY
+                ? null : getTextAlignConst(textAlign);
+    }
+
     public String toCssString() {
         return toCssString("");
     }
@@ -1072,6 +1083,12 @@ public class BookCSS {
         builder.append("documentStyle" + documentStyle + "{}");
         builder.append("isAutoHypens1" + isAutoHypens + AppSP.get().hypenLang + "{}");
 
+        if (justifyAs() != null) {
+            // Read by MuPDF (justify_as in html-parse.c); it matches no element. It also makes
+            // the layouts saved before for this alignment count as another stylesheet's.
+            builder.append("justify-as-" + justifyAs() + "{}");
+        }
+
         if(AppSP.get().isRTL){
             builder.append("html {direction:rtl}");
         }
@@ -1143,6 +1160,8 @@ public class BookCSS {
             }
             //always important
             builder.append(String.format("text-indent:%s !important;", em(textIndent)));
+            // Not important: that would flatten the titles and verses a book centres as well. A
+            // book's own justify, which outweighs this, is handled by justifyAs()
             builder.append(String.format("text-align:%s;", getTextAlignConst(textAlign)));
 
             if (isUrlFont(normalFont)) {

@@ -834,6 +834,40 @@ const fixSvgAttributes = doc => {
     }
 }
 
+/**
+ * Reads the book's own `text-align:justify` as the alignment chosen in the reader. That one is a
+ * rule on body, div, p and span, and most books justify their paragraphs by a class or a style
+ * attribute, which outweighs it. Only the justify is replaced, where it is written: an !important
+ * rule would flatten the titles and verses a book centres too. As fz_css_justify_as in MuPDF.
+ *
+ * Called before applyStyles, which writes the reader's own stylesheets anew: a user's custom CSS
+ * keeps what it says.
+ */
+const replaceJustify = (doc, align) => {
+    if (!doc || !align) return
+    const replace = style => {
+        if (style && style.textAlign === 'justify')
+            style.setProperty('text-align', align, style.getPropertyPriority('text-align'))
+    }
+    const walk = sheet => {
+        let rules
+        try {
+            rules = sheet.cssRules
+        } catch (e) {
+            return // a stylesheet from elsewhere, which may not be read
+        }
+        for (const rule of rules || []) {
+            replace(rule.style)
+            if (rule.styleSheet) walk(rule.styleSheet) // @import
+            else if (rule.cssRules) walk(rule) // @media, @supports
+        }
+    }
+    for (const sheet of doc.styleSheets) walk(sheet)
+    for (const el of doc.querySelectorAll('[style*="justify" i]')) replace(el.style)
+    // The old attribute, on elements the reader's rule does not name: <td align="justify">
+    for (const el of doc.querySelectorAll('[align="justify" i]')) el.setAttribute('align', align)
+}
+
 /** The styles, with the root font size the engine was configured with. */
 const applyStyles = () => {
     if (!view || !view.renderer || !config) return
@@ -911,6 +945,7 @@ const handlers = {
         view.addEventListener('load', event => {
             // Before the paginator lays the section out and sizes its images
             fixSvgAttributes(event.detail && event.detail.doc)
+            replaceJustify(event.detail && event.detail.doc, config.justifyAs)
             // Each section gets the styles as it loads; the paginator re-applies them itself on a
             // section change, but the root font size is ours to keep setting.
             applyStyles()

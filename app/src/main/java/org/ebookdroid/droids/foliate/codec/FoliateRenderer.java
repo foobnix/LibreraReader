@@ -717,6 +717,7 @@ class FoliateRenderer {
             config.put("fontDensity", FoliateCss.fontDensity());
             config.put("before", FoliateCss.before());
             config.put("after", FoliateCss.after(bookPath));
+            config.put("justifyAs", com.foobnix.pdf.info.model.BookCSS.get().justifyAs());
             final int[] paginator = FoliateCss.paginatorConfig();
             // Device pixels; the page knows its own scale, so it turns them into the percentage
             // and the CSS pixels the paginator wants

@@ -2207,6 +2207,23 @@ css_cache_key(fz_context *ctx, struct genstate *g, fz_xml *root, fz_html_flavor 
 	return key;
 }
 
+/*
+ * Librera: the alignment the reader asks for in place of the book's own justify, from the
+ * justify-as-left{} its stylesheet carries (BookCSS.generatedCss); NULL if it asks for none.
+ */
+static const char *
+justify_as(const char *user_css)
+{
+	const char *s = user_css ? strstr(user_css, "justify-as-") : NULL;
+	if (!s)
+		return NULL;
+	s += strlen("justify-as-");
+	if (!strncmp(s, "left{", 5)) return "left";
+	if (!strncmp(s, "right{", 6)) return "right";
+	if (!strncmp(s, "center{", 7)) return "center";
+	return NULL;
+}
+
 static fz_css *
 css_cache_find(fz_context *ctx, fz_html_font_set *set, fz_buffer *key)
 {
@@ -2353,10 +2370,15 @@ xml_to_boxes(fz_context *ctx,
 					html_load_css(ctx, g.set, g.zip, g.base_uri, g.css, root);
 			}
 
-			if (user_css)
+			/* Before the user's own rules, which mean what they say */
+			g.css->justify_as = justify_as(user_css);
+			if (g.css->justify_as)
 			{
-
+				fz_css_rule *rule;
+				for (rule = g.css->rule; rule; rule = rule->next)
+					fz_css_justify_as(rule->declaration, g.css->justify_as);
 			}
+
 			fz_parse_css(ctx, g.css, user_css, "<user>");
 			fz_add_css_font_faces(ctx, g.set, g.zip, ".", g.css, 0);
 
