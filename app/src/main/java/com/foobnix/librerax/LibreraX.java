@@ -343,6 +343,12 @@ public class LibreraX {
                 if (!book.isFile()) {
                     continue;
                 }
+                // The paths come from the profile, which lies on shared storage and is synced, and
+                // the provider covers the whole file system: a file of the app's own is no book
+                if (ExtUtils.isInAppDataDir(c, book)) {
+                    LOG.d("LibreraX", "zipProfile", "skip a private file", path);
+                    continue;
+                }
                 try {
                     final Uri uri = FileProvider.getUriForFile(c, authority, book);
                     books.put(new JSONObject().put("path", book.getPath()).put("uri", uri.toString()));
