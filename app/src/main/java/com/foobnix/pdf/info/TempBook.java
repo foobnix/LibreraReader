@@ -66,7 +66,11 @@ public class TempBook {
         return dir;
     }
 
-    /** Whether this is a copy of a book handed over by another app. */
+    /**
+     * Whether this is a copy of a book handed over by another app. The copies lie directly in
+     * their folder, and the path is resolved first: with ".." in it, a path can start with that
+     * folder and still be a file somewhere else, which is not ours to delete.
+     */
     public static boolean is(String path) {
         if (path == null) {
             return false;
@@ -74,7 +78,16 @@ public class TempBook {
         if (dirPath == null && LibreraApp.context != null) {
             dir(LibreraApp.context);
         }
-        return dirPath != null && path.startsWith(dirPath);
+        if (dirPath == null || !path.startsWith(dirPath)) {
+            return false;
+        }
+        try {
+            final File dir = new File(dirPath).getCanonicalFile();
+            return dir.equals(new File(path).getCanonicalFile().getParentFile());
+        } catch (Exception e) {
+            LOG.e(e);
+            return false;
+        }
     }
 
     /** A copy not saved yet: what the notice in the reader offers to keep. */
