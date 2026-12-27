@@ -1396,6 +1396,20 @@ public class ExtUtils {
         }
     }
 
+    /**
+     * Whether a file is anywhere in the app's internal data, its cache included: isAppPrivateFile
+     * lets the cache through, for the copies the app shares itself. This one is for paths that
+     * come from outside: from another app, or from the profile on shared storage.
+     */
+    public static boolean isInAppDataDir(Context a, File file) {
+        try {
+            return isAppPrivateFile(a, file)
+                    || (file.getCanonicalPath() + "/").startsWith(a.getCacheDir().getCanonicalPath() + "/");
+        } catch (IOException e) {
+            return true;
+        }
+    }
+
     public static Uri getUriProvider(Context a, File file) {
         if (isAppPrivateFile(a, file)) {
             throw new IllegalArgumentException("Private file is not shared: " + file);

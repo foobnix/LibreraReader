@@ -373,11 +373,20 @@ import java.util.concurrent.Executors;
         }
     }
 
+    /**
+     * Sent with ACTION_PLAY_CURRENT_PAGE. The service is exported, for the media buttons and the
+     * car, so any app can start it; this value is known in this process only, and shows that the
+     * path to open comes from the app itself.
+     */
+    private static final String EXTRA_TOKEN = "EXTRA_TOKEN";
+    private static final String TOKEN = java.util.UUID.randomUUID().toString();
+
     private static Intent playBookIntent(int page, String path, String anchor) {
         Intent intent = new Intent(LibreraApp.context, TTSService.class);
         intent.setAction(TTSService.ACTION_PLAY_CURRENT_PAGE);
         intent.putExtra(EXTRA_INT, page);
         intent.putExtra(EXTRA_PATH, path);
+        intent.putExtra(EXTRA_TOKEN, TOKEN);
         intent.putExtra(EXTRA_ANCHOR, anchor);
         return intent;
     }
@@ -468,6 +477,10 @@ import java.util.concurrent.Executors;
 
             @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
                 LOG.d(TAG, "onPlayFromMediaId", mediaId);
+                if (TxtUtils.isNotEmpty(mediaId) && !isKnownBook(mediaId)) {
+                    LOG.d(TAG, "onPlayFromMediaId", "not a book of the library or of recent");
+                    return;
+                }
                 if (TxtUtils.isNotEmpty(mediaId) && !mediaId.equals(AppSP.get().lastBookPath)) {
                     // Switching books: start the newly chosen one from its saved position.
                     AppSP.get().lastBookPath = mediaId;
@@ -620,7 +633,32 @@ import java.util.concurrent.Executors;
 
     @Override public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
         LOG.d(TAG, "onGetRoot", clientPackageName, clientUid);
+        if (!MediaBrowserCallers.isAllowed(this, clientPackageName, clientUid)) {
+            LOG.d(TAG, "onGetRoot", "refused");
+            return null;
+        }
         return new BrowserRoot(MEDIA_ROOT_ID, null);
+    }
+
+    /** A book of the library or of recent, by the path the browse list gives it, and no file of the app's own. */
+    private boolean isKnownBook(String path) {
+        try {
+            if (!path.startsWith("content:") && ExtUtils.isInAppDataDir(this, new java.io.File(path))) {
+                return false;
+            }
+            final FileMeta book = AppDB.get().load(path);
+            if (book != null && Boolean.TRUE.equals(book.getIsSearchBook())) {
+                return true;
+            }
+            for (FileMeta recent : AppData.get().getAllRecent(true)) {
+                if (path.equals(recent.getPath())) {
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return false;
     }
 
     @Override public void onLoadChildren(String parentId,
@@ -901,6 +939,17 @@ import java.util.concurrent.Executors;
             AppSP.get().lastBookParagraph = 0;
             //stopMediaSesstionAndReleaweWakeLock();
             playPage("", AppSP.get().lastBookPage - 1, null);
+        }
+
+        if (ACTION_PLAY_CURRENT_PAGE.equals(intent.getAction())
+                && !TOKEN.equals(intent.getStringExtra(EXTRA_TOKEN))) {
+            LOG.d(TAG, "onStartCommand", "not from the app itself: ignored");
+            if (!TTSEngine.get().isPlaying()) {
+                stopForeground(true);
+                isStartForeground = false;
+                stopSelf(lastStartId);
+            }
+            return START_NOT_STICKY;
         }
 
         if (ACTION_PLAY_CURRENT_PAGE.equals(intent.getAction())) {
