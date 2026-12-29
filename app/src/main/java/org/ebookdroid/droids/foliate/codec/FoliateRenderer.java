@@ -101,6 +101,9 @@ class FoliateRenderer {
 
     private volatile int pageHeight;
 
+    /** See {@link #isSized}. */
+    private volatile boolean sized = true;
+
     /**
      * Where the last open's time went, in ms: {@code create} the WebView, {@code ready} the shell
      * importing foliate, and the bridge's own {@code fetch}, {@code parse} and {@code first}
@@ -507,6 +510,14 @@ class FoliateRenderer {
         return out[0];
     }
 
+    /**
+     * Whether the page came out at the size {@link #resize} gave it last. When it did not, the
+     * pages can still be counted and shown, but the count is that of another size.
+     */
+    boolean isSized() {
+        return sized;
+    }
+
     /** Re-lays the WebView out, for a page size that is not the one the book was opened at. */
     boolean resize(final int width, final int height) {
         if (width == pageWidth && height == pageHeight) {
@@ -548,8 +559,23 @@ class FoliateRenderer {
         if (!await(done, CALL_TIMEOUT_MS, "resize")) {
             return false;
         }
-        // The paginator re-columnises on its own resize observer; let it settle
-        return call("settle", new JSONObject(), CALL_TIMEOUT_MS) != null;
+        // The new size reaches the page a while after the layout, and the paginator re-columnises
+        // on its own resize observer; let both settle
+        sized = false;
+        try {
+            final JSONObject args = new JSONObject();
+            args.put("width", pageWidth);
+            args.put("height", pageHeight);
+            final String answer = call("settle", args, CALL_TIMEOUT_MS);
+            if (answer == null) {
+                return false;
+            }
+            sized = new JSONObject(answer).optBoolean("sized");
+            return true;
+        } catch (Throwable e) {
+            LOG.e(e);
+            return false;
+        }
     }
 
     /** The CFI of the page the book is on, or null. */

@@ -65,6 +65,8 @@ const RELOCATE_TIMEOUT_MS = 400
 const FONTS_TIMEOUT_MS = 3000
 /** How long the images on a page may take to decode before it is drawn without them. */
 const IMAGES_TIMEOUT_MS = 3000
+/** How long the page may take to come out at a size it was given before it is used as it is. */
+const RESIZE_TIMEOUT_MS = 3000
 
 const reply = (id, value) => window.librera.reply(id, JSON.stringify(value))
 const fail = (id, error) => window.librera.fail(id, String((error && error.stack) || error))
@@ -251,6 +253,29 @@ const pageSize = () => ({
     width: document.documentElement.clientWidth,
     height: document.documentElement.clientHeight,
 })
+
+/**
+ * Resolves once the page is the size the WebView was given, in its device pixels; false when it
+ * never came to be.
+ *
+ * The WebView's new size reaches this page some time after its layout params are set, and frames
+ * go by meanwhile. A book whose pages were counted then was counted at the size before, and that
+ * count was kept in the index cache: with a page half as wide, half of its pages were never shown.
+ */
+const resized = async (width, height) => {
+    const dpr = window.devicePixelRatio || 1
+    // A page is a whole number of CSS pixels, so it can be short of the size by part of one
+    const done = () => {
+        const size = pageSize()
+        return Math.abs(size.width - width / dpr) < 1.5 && Math.abs(size.height - height / dpr) < 1.5
+    }
+    const until = performance.now() + RESIZE_TIMEOUT_MS
+    while (!done()) {
+        if (performance.now() > until) return false
+        await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    return true
+}
 
 /**
  * Where a section's iframe sits in this document. A rect from inside the section is shifted by
@@ -1110,13 +1135,18 @@ const handlers = {
         return { chars: visible ? String(visible).length : 0 }
     },
 
-    /** Waits for a re-columnisation to finish, after the page size changed. */
-    async settle() {
+    /**
+     * Waits for a re-columnisation to finish, after the page size changed - to `width` and
+     * `height`, when they are given.
+     */
+    async settle({ width, height }) {
+        const sized = !width || !height || await resized(width, height)
+        if (!sized) log('still ' + layoutKey() + ', not ' + width + 'x' + height + ' device pixels')
         // A page drawn blank is drawn again after this; a picture is the likeliest thing missing
         const images = await decodeImages()
         await painted()
         await painted()
-        return { images }
+        return { images, sized }
     },
 
     /**

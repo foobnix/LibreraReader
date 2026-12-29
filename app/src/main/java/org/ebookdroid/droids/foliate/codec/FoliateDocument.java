@@ -211,7 +211,9 @@ public class FoliateDocument extends AbstractCodecDocument {
             }
             LOG.d("FOLIATE! indexed", loaded.getSectionCount(), "sections",
                     loaded.getTotal(), "pages in", (System.currentTimeMillis() - started) + "ms");
-            loaded.save(key);
+            if (local.isSized()) {
+                loaded.save(key);
+            }
         } else if (!local.resize(pageW, pageH)) {
             return index;
         }
