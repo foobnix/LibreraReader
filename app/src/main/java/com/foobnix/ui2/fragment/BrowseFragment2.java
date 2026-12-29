@@ -1112,6 +1112,39 @@ import java.util.Map;
 
     }
 
+    /**
+     * The folder above a storage folder, {@code .../tree/<granted id>/document/<folder id>}. Some
+     * providers (CIFS) end the id of a folder with a slash, and the parent's has to end with one
+     * too. Nothing above the granted folder can be read, so the way up ends there; an id that is
+     * not a path does not tell its parent, and leads there as well.
+     *
+     * @return the parent uri, or null for the granted folder itself
+     */
+    static String safParentPath(String path) {
+        int document = path.contains("/tree/") ? path.indexOf("/document/") : -1;
+        if (document < 0) {
+            return null;
+        }
+        String granted = path.substring(0, document);
+        String grantedId = trimSafSlashes(granted.substring(granted.lastIndexOf('/') + 1));
+        String id = path.substring(document + "/document/".length());
+        String folderId = trimSafSlashes(id);
+        if (folderId.equals(grantedId)) {
+            return null;
+        }
+        int slash = folderId.lastIndexOf("%2F");
+        String parentId = slash < 0 ? "" : trimSafSlashes(folderId.substring(0, slash));
+        if (parentId.equals(grantedId)
+                || !parentId.startsWith(grantedId.endsWith("%3A") ? grantedId : grantedId + "%2F")) {
+            return granted;
+        }
+        return granted + "/document/" + parentId + (id.endsWith("%2F") ? "%2F" : "");
+    }
+
+    private static String trimSafSlashes(String id) {
+        return id.replaceAll("(%2F)+$", "");
+    }
+
     public boolean onBackAction() {
         if (AppState.get().isHideReadBook) {
             //IMG.clearMemoryCache();
@@ -1120,21 +1153,14 @@ import java.util.Map;
         if (ExtUtils.isExteralSD(BookCSS.get().dirLastPath)) {
             String path = BookCSS.get().dirLastPath;
             LOG.d("pathBack before", path);
-            if (path.contains("%2F")) {
-                path = path.substring(0, path.lastIndexOf("%2F"));
-            } else {
-                path = path.substring(0, path.lastIndexOf("%3A") + 3);
-            }
-            LOG.d("pathBack after", path);
-            focusListAfterUpdate(0);
-
-            if (path.endsWith("%3A")) {
-                displayAnyPath(path);
+            String parent = safParentPath(path);
+            LOG.d("pathBack after", parent);
+            if (parent == null) {
                 return false;
-            } else {
-                displayAnyPath(path);
-                return true;
             }
+            focusListAfterUpdate(0);
+            displayAnyPath(parent);
+            return true;
 
         } else {
             File file = new File(AppState.get().displayPath);
