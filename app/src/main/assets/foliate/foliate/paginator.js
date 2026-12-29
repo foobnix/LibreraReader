@@ -1060,14 +1060,16 @@ export class Paginator extends HTMLElement {
     async #turnPage(dir, distance) {
         if (this.#locked) return
         this.#locked = true
-        const prev = dir === -1
-        const shouldGo = await (prev ? this.#scrollPrev(distance) : this.#scrollNext(distance))
-        if (shouldGo) await this.#goTo({
-            index: this.#adjacentIndex(dir),
-            anchor: prev ? () => 1 : () => 0,
-        })
-        if (shouldGo || !this.hasAttribute('animated')) await wait(100)
-        this.#locked = false
+        try {
+            const prev = dir === -1
+            const atEdge = await (prev ? this.#scrollPrev(distance) : this.#scrollNext(distance))
+            const index = atEdge ? this.#adjacentIndex(dir) : null
+            if (index != null) await this.#goTo({ index, anchor: prev ? () => 1 : () => 0 })
+            if (index != null || !this.hasAttribute('animated')) await wait(100)
+        } finally {
+            // Past either end of the book there is no section to go to: the lock is let go all the same
+            this.#locked = false
+        }
     }
     prev(distance) {
         return this.#turnPage(-1, distance)
