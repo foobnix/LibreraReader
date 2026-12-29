@@ -138,6 +138,10 @@ public class IMG {
     }
 
     public static RequestManager with(Context a) {
+        if (a instanceof Activity && ((Activity) a).isDestroyed()) {
+            // A list laid out once more after its activity went: Glide throws for that one
+            return Glide.with(LibreraApp.context);
+        }
         if (a instanceof HorizontalViewActivity) {
             return Glide.with((HorizontalViewActivity) a);
         } else if (a instanceof VerticalViewActivity) {
@@ -308,7 +312,7 @@ public class IMG {
         // picker has its cover read that way (see ImageExtractor); it is told apart from the name
         // drawn for it while there was no such folder.
         if (AppState.get().isSafBookCovers && path != null && path.startsWith("/")
-                && !Android6.canWrite(LibreraApp.context) && !new File(path).canRead()
+                && !Android6.canWriteLately(LibreraApp.context) && !new File(path).canRead()
                 && ExtUtils.getSafUriForPath(LibreraApp.context, path) != null) {
             pdfUrl.setUnic(2);
         } else if (path != null && path.startsWith("/") && !new File(path).exists()) {

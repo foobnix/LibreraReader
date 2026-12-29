@@ -7,6 +7,8 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.widget.Toast;
 
@@ -23,6 +25,7 @@ import com.foobnix.pdf.info.Android6;
 import com.foobnix.pdf.info.ExtUtils;
 import com.foobnix.pdf.info.R;
 import com.foobnix.pdf.info.TempBook;
+import com.foobnix.pdf.info.view.MyProgressDialog;
 import com.foobnix.ui2.MyContextWrapper;
 
 import java.io.File;
@@ -216,24 +219,63 @@ public class OpenerActivity extends Activity {
         }
 
         if (!file.isFile()) {
-            LOG.d(TAG, "Create file in [Librera/Downloads]");
+            copyAndOpen(uri, file);
+            return;
+        }
+        open(libraryBook(file));
+    }
+
+    /**
+     * Copies the book handed over by another app, then opens it. Off the main thread: the other
+     * app may be downloading it as it is read, and that froze this one (ANR, 10.2.51).
+     */
+    private void copyAndOpen(final Uri uri, final File file) {
+        LOG.d(TAG, "Create file in [Librera/Downloads]");
+        final Handler main = new Handler(Looper.getMainLooper());
+        final MyProgressDialog[] progress = new MyProgressDialog[1];
+        // Most books are here before anyone would have seen it
+        final Runnable showProgress = () -> {
+            if (!isFinishing() && !isDestroyed()) {
+                progress[0] = MyProgressDialog.show(this, getString(R.string.please_wait));
+            }
+        };
+        main.postDelayed(showProgress, 300);
+        new Thread(() -> {
+            File copied = file;
             try {
                 FileOutputStream out = new FileOutputStream(file);
                 InputStream inputStream = getContentResolver().openInputStream(uri);
                 IOUtils.copyClose(inputStream, out);
+                LOG.d(TAG, "File:", file.getPath());
+                copied = libraryBook(file);
             } catch (Exception e) {
                 LOG.e(e);
             }
-            LOG.d(TAG, "File:", file.getPath());
-        }
+            final File book = copied;
+            main.post(() -> {
+                main.removeCallbacks(showProgress);
+                if (progress[0] != null) {
+                    progress[0].dismiss();
+                }
+                // Left meanwhile, the activity is finished: nothing opens over what came after
+                if (!isFinishing() && !isDestroyed()) {
+                    open(book);
+                }
+            });
+        }, "@T OpenerCopy").start();
+    }
 
-        // The copy of a book of the Library, though named otherwise: that book is read
+    /** The copy of a book of the Library, though named otherwise: that book is read. */
+    private static File libraryBook(File file) {
         File libraryBook = TempBook.findLibraryBook(file);
         if (libraryBook != null) {
             LOG.d(TAG, "In the Library", libraryBook);
-            file = libraryBook;
+            return libraryBook;
         }
+        return file;
+    }
 
+    private void open(File file) {
         if (file == null || !file.canRead() || !file.isFile()) {
             Toast.makeText(this, R.string.msg_unexpected_error, Toast.LENGTH_SHORT).show();
             finish();

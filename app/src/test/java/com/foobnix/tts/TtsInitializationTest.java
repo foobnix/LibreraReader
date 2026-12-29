@@ -22,12 +22,16 @@ import org.mockito.MockedStatic;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Locale;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Answers.CALLS_REAL_METHODS;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,6 +39,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
@@ -200,6 +205,89 @@ public class TtsInitializationTest {
         });
     }
 
+    /** TextToSpeech holds its lock while it connects: a question to it then waits (ANR, 10.2.51). */
+    @Test public void nothingIsAskedOfAnEngineStillConnecting() throws Exception {
+        withTtsEngine((tts, callbacks, engines) -> {
+            TextToSpeech engine = tts.getTTS();
+            when(engine.isSpeaking()).thenReturn(true);
+
+            assertFalse(tts.isPlaying());
+            tts.stop();
+            verify(engine, never()).isSpeaking();
+            verify(engine, never()).stop();
+
+            callbacks.get(0).onInit(TextToSpeech.SUCCESS);
+            assertTrue(tts.isPlaying());
+            tts.stop();
+            verify(engine).stop();
+        });
+    }
+
+    /**
+     * The engine reports itself on a thread of its own, holding the lock every request to it
+     * takes; the main thread meanwhile holds helpObject and makes a request (ANR, 10.2.51).
+     */
+    @Test(timeout = 20000) public void anEngineReportingItselfDoesNotWaitForTheThreadThatWaitsForIt() throws Exception {
+        withTtsEngine((tts, callbacks, engines) -> {
+            final List<Runnable> posted = Collections.synchronizedList(new ArrayList<Runnable>());
+            tts.callbacks = posted::add;
+            tts.getTTS();
+
+            final Object engineLock = new Object();
+            final CountDownLatch bothHeld = new CountDownLatch(2);
+            Thread binder = new Thread(() -> {
+                synchronized (engineLock) {
+                    meet(bothHeld);
+                    callbacks.get(0).onInit(TextToSpeech.SUCCESS);
+                }
+            });
+            Thread main = new Thread(() -> {
+                synchronized (tts.helpObject) {
+                    meet(bothHeld);
+                    synchronized (engineLock) {
+                        posted.isEmpty();
+                    }
+                }
+            });
+            for (Thread thread : new Thread[]{binder, main}) {
+                thread.setDaemon(true);
+                thread.start();
+            }
+            try {
+                binder.join(5000);
+                main.join(5000);
+            } catch (InterruptedException e) {
+                throw new AssertionError(e);
+            }
+            assertFalse("deadlock", binder.isAlive() || main.isAlive());
+
+            assertFalse(tts.isInitialized());
+            posted.get(0).run();
+            assertTrue(tts.isInitialized());
+        });
+    }
+
+    /** An engine that lets no other app bind to it is as good as none (crash, 10.2.51). */
+    @Test public void anEngineThatCannotBeBoundIsNoEngine() throws Exception {
+        withTtsEngine((tts, callbacks, engines) -> {
+            doThrow(new SecurityException("not exported")).when(tts).bind(any(), any());
+            AtomicInteger reported = new AtomicInteger(Integer.MIN_VALUE);
+            assertNull(tts.getTTS(reported::set));
+            assertEquals(TextToSpeech.ERROR, reported.get());
+            assertFalse(tts.isPlaying());
+            tts.stop();
+        });
+    }
+
+    private static void meet(CountDownLatch latch) {
+        latch.countDown();
+        try {
+            latch.await(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     @Test public void noEnginesIsKnownBeforeTheEngineIsCreated() throws Exception {
         withTtsEngine((tts, callbacks, engines) -> {
             installEngines();
@@ -261,6 +349,8 @@ public class TtsInitializationTest {
                 singleton.when(TTSEngine::get).thenReturn(tts);
                 tts.listener = status -> {
                 };
+                tts.callbacks = Runnable::run;
+                tts.releases = Runnable::run;
                 try {
                     scenario.run(tts, callbacks, engines);
                 } finally {

@@ -148,4 +148,59 @@ public class PageEstimateTest {
             System.out.println(String.format(Locale.US, "== %-5s %d books, %.1f ms", format.getName(), books.length, total / 1e6));
         }
     }
+
+    /** The directory is read without java.util.zip.ZipFile, which maps the file: the two must agree. */
+    @Test
+    public void theZipDirectoryIsReadAsZipFileReadsIt() throws Exception {
+        File plain = epub("one", repeat("two", 5000), "три");
+        assertSameAsZipFile(plain);
+
+        File commented = folder.newFile("commented.zip");
+        try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(commented))) {
+            zip.setComment(repeat("a comment ", 3000));
+            zip.putNextEntry(new ZipEntry("folder/"));
+            zip.putNextEntry(new ZipEntry("folder/розділ.html"));
+            zip.write(new byte[1234]);
+        }
+        assertSameAsZipFile(commented);
+
+        // More entries than the end record can count: zip64
+        File many = folder.newFile("many.zip");
+        try (ZipOutputStream zip = new ZipOutputStream(new java.io.BufferedOutputStream(new FileOutputStream(many)))) {
+            zip.setLevel(0);
+            for (int i = 0; i < 70000; i++) {
+                zip.putNextEntry(new ZipEntry(i + ".html"));
+                zip.write(i & 0x7F);
+            }
+        }
+        assertSameAsZipFile(many);
+    }
+
+    @Test
+    public void aZipCutShortIsAnErrorNotACrash() throws Exception {
+        byte[] whole = Files.readAllBytes(epub("one", repeat("two", 5000)).toPath());
+        for (int length : new int[]{0, 1, 21, 22, whole.length / 2, whole.length - 1}) {
+            File cut = folder.newFile("cut" + length + ".epub");
+            Files.write(cut.toPath(), Arrays.copyOf(whole, length));
+            try {
+                PageEstimate.directory(cut);
+                org.junit.Assert.fail("read " + length + " of " + whole.length);
+            } catch (java.io.IOException expected) {
+                assertEquals(0, PageEstimate.of(cut.getPath(), null, null));
+            }
+        }
+    }
+
+    private static void assertSameAsZipFile(File file) throws Exception {
+        java.util.Map<String, Long> expected = new java.util.LinkedHashMap<>();
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file)) {
+            java.util.Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                expected.put(entry.getName(), entry.getSize());
+            }
+        }
+        assertFalse(expected.isEmpty());
+        assertEquals(expected, PageEstimate.directory(file));
+    }
 }

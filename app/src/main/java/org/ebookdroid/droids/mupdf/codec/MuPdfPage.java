@@ -364,7 +364,8 @@ public class MuPdfPage extends AbstractCodecPage {
             String string = new String(pageAsHtml);
             LOG.d("getPageAsHtml", string);
             return string;
-        } catch (Exception e) {
+        } catch (Exception | OutOfMemoryError e) {
+            // A page whose text does not fit in the heap reads as empty, as one that failed to
             LOG.e(e);
             return "";
         } finally {
@@ -387,6 +388,11 @@ public class MuPdfPage extends AbstractCodecPage {
             String string = new String(pageAsHtml);
             LOG.d("getPageAsHtml WithImages", string);
             return string;
+        } catch (OutOfMemoryError e) {
+            // The pictures come inside the text, as base64, and a scan at full size does not fit
+            // in the heap: the page is taken without them (crash in PDF to text, 10.2.51)
+            LOG.e(e);
+            return getPageHTML();
         } catch (Exception e) {
             LOG.e(e);
             return "";

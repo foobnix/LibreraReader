@@ -2,6 +2,10 @@ package org.ebookdroid.common.settings.books;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.database.sqlite.SQLiteDatabase;
+import android.os.SystemClock;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -16,6 +20,8 @@ import org.junit.Test;
 
 import java.util.Collections;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * PR 1705: a progress refresh wrote back the whole row the list was loaded with, so a star set
@@ -109,6 +115,52 @@ public class SharedBooksProgressRefreshTest {
             assertEquals(0.6f, notInLibrary.getIsRecentProgress(), 0.0001f);
             assertNull(db.getDao().load(path));
         } finally {
+            cleanUp(path);
+        }
+    }
+
+    /** The reader saves on the main thread, and a scan may hold the database then (ANR, 10.2.51). */
+    @Test
+    public void theReadersSaveDoesNotWaitForABusyDatabase() throws Exception {
+        String path = newPath();
+        SQLiteDatabase raw = (SQLiteDatabase) db.getDao().getDatabase().getRawDatabase();
+        CountDownLatch held = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Thread scan = new Thread(() -> {
+            raw.beginTransaction();
+            try {
+                held.countDown();
+                release.await(20, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                raw.endTransaction();
+            }
+        });
+        try {
+            db.getOrCreate(path);
+            scan.start();
+            assertTrue(held.await(5, TimeUnit.SECONDS));
+
+            AppBook book = new AppBook(path);
+            book.p = 0.4f;
+            long[] took = new long[1];
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                long start = SystemClock.uptimeMillis();
+                SharedBooks.syncToDbInBackground(book);
+                took[0] = SystemClock.uptimeMillis() - start;
+            });
+            // Turned on since: what was asked for is what is written
+            book.p = 0.9f;
+            assertTrue("took " + took[0], took[0] < 500);
+
+            release.countDown();
+            scan.join(5000);
+            SharedBooks.awaitRows();
+            db.getDao().detachAll();
+            assertEquals(0.4f, db.load(path).getIsRecentProgress(), 0.0001f);
+        } finally {
+            release.countDown();
             cleanUp(path);
         }
     }

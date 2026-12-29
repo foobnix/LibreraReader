@@ -125,11 +125,6 @@ public class AppsConfig {
             return false;
         }
 
-        if (!isGooglePlayServicesAvailable(a)) {
-            //no ads for old android and eink
-            LOG.d("no-ads isGooglePlayServicesAvailable not available");
-            return false;
-        }
         if (Build.VERSION.SDK_INT <= 16 || Dips.isEInk()) {
             LOG.d("no-ads old device or eink");
             //no ads for old android and eink
@@ -142,12 +137,25 @@ public class AppsConfig {
             return false;
         }
 
-        boolean is_pro = isPackageExisted(a, PRO_LIBRERA_READER);
-        LOG.d("isPackageExisted", is_pro);
-        if (is_pro) {
-            return false;
+        return isAdsPossible(a);
+    }
+
+    private static volatile boolean adsPossible;
+    private static volatile long adsPossibleAt;
+
+    /**
+     * Whether Google Play services are there and the Pro version is not. Asked at every page
+     * turned, while the answer changes only as an app is installed: each asks the package manager
+     * over Binder, and on a slow phone that froze the reader (ANR, 10.2.51).
+     */
+    private static boolean isAdsPossible(Context a) {
+        final long now = android.os.SystemClock.elapsedRealtime();
+        if (adsPossibleAt == 0 || now - adsPossibleAt > 30_000) {
+            adsPossible = isGooglePlayServicesAvailable(a) && !isPackageExisted(a, PRO_LIBRERA_READER);
+            adsPossibleAt = now;
+            LOG.d("isAdsPossible", adsPossible);
         }
-        return true;
+        return adsPossible;
     }
 
     public static boolean isGooglePlayServicesAvailable(Context context) {

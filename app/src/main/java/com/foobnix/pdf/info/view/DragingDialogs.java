@@ -5006,7 +5006,9 @@ public class DragingDialogs {
                     final PopupMenu popupMenu = new PopupMenu(v.getContext(), v);
                     File rootFiles = AppProfile.SYNC_FOLDER_DEVICE_PROFILE;
 
-                    for (File file : rootFiles.listFiles()) {
+                    // null when the folder cannot be read
+                    final File[] styles = rootFiles.listFiles();
+                    for (File file : styles == null ? new File[0] : styles) {
                         String name = file.getName();
                         if (name.endsWith(".css")) {
                             popupMenu.getMenu().add(name).setOnMenuItemClickListener(item -> {

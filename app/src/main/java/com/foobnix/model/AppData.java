@@ -188,14 +188,17 @@ public class AppData {
     }
 
     public void add(SimpleMeta s, File file) {
-        recentCacheTime = 0;
-        List<SimpleMeta> current = getSimpleMeta(file);
-
         final SimpleMeta syncMeta = SimpleMeta.SyncSimpleMeta(s);
-        current.remove(syncMeta);
-        current.add(syncMeta);
+        // Read and written in one step: a book opened is added on a thread of its own
+        synchronized (this) {
+            recentCacheTime = 0;
+            List<SimpleMeta> current = getSimpleMeta(file);
+            current.remove(syncMeta);
+            current.add(syncMeta);
 
-        writeSimpleMeta(current, file);
+            writeSimpleMeta(current, file);
+            recentCacheTime = 0;
+        }
         LOG.d("Objects-save-add", "SAVE Recent", s.getPath(), file.getPath(), s.time);
         RecentUpates.updateAll();
     }
@@ -208,21 +211,23 @@ public class AppData {
     }
 
     public void removeAll(FileMeta meta, String name) {
-        recentCacheTime = 0;
-        final List<File> allFiles = AppProfile.getAllFiles(name);
-        for (File file : allFiles) {
-            List<SimpleMeta> res = getSimpleMeta(file);
-            boolean find = false;
-            final Iterator<SimpleMeta> iterator = res.iterator();
-            while (iterator.hasNext()) {
-                SimpleMeta it = iterator.next();
-                if (ExtUtils.getFileName(it.getPath()).equals(ExtUtils.getFileName(meta.getPath()))) {
-                    iterator.remove();
-                    find = true;
+        synchronized (this) {
+            recentCacheTime = 0;
+            final List<File> allFiles = AppProfile.getAllFiles(name);
+            for (File file : allFiles) {
+                List<SimpleMeta> res = getSimpleMeta(file);
+                boolean find = false;
+                final Iterator<SimpleMeta> iterator = res.iterator();
+                while (iterator.hasNext()) {
+                    SimpleMeta it = iterator.next();
+                    if (ExtUtils.getFileName(it.getPath()).equals(ExtUtils.getFileName(meta.getPath()))) {
+                        iterator.remove();
+                        find = true;
+                    }
                 }
-            }
-            if (find) {
-                writeSimpleMeta(res, file);
+                if (find) {
+                    writeSimpleMeta(res, file);
+                }
             }
         }
         RecentUpates.updateAll();

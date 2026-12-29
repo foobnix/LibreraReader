@@ -2,6 +2,10 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android">
 
     <style name="StyledIndicatorsWhite" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <!-- AppCompat draws the tooltips itself before Android 8, out of these two: a theme without
+             them crashes on a long press of a button that has one -->
+        <item name="tooltipForegroundColor">@color/foreground_material_dark</item>
+        <item name="tooltipFrameBackground">@drawable/tooltip_frame_dark</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowDisablePreview">true</item>
         <item name="android:popupMenuStyle">@style/PopupMenuRound</item>
@@ -12,6 +16,10 @@
     </style>
 
     <style name="StyledIndicatorsBlack" parent="@android:style/Theme.Material.NoActionBar">
+        <!-- AppCompat draws the tooltips itself before Android 8, out of these two: a theme without
+             them crashes on a long press of a button that has one -->
+        <item name="tooltipForegroundColor">@color/foreground_material_light</item>
+        <item name="tooltipFrameBackground">@drawable/tooltip_frame_light</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowDisablePreview">true</item>
         <item name="android:popupMenuStyle">@style/PopupMenuRound</item>

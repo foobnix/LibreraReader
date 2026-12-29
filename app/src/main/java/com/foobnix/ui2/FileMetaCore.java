@@ -2,6 +2,7 @@ package com.foobnix.ui2;
 
 import android.provider.DocumentsContract;
 import android.app.Activity;
+import android.os.Looper;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
@@ -63,6 +64,9 @@ public class FileMetaCore {
             String path = a.getIntent().getData().getPath();
 
             LOG.d("checkOrCreateMetaInfo", path);
+            if (isMetaLater(path)) {
+                return; // the vertical view reads it in the background, see ViewerActivityController
+            }
             if (new File(path).isFile()) {
                 FileMeta fileMeta = AppDB.get().getOrCreate(path);
                 if (fileMeta.getState() != FileMetaCore.STATE_FULL) {
@@ -78,6 +82,19 @@ public class FileMetaCore {
         } catch (Exception e) {
             LOG.e(e);
         }
+    }
+
+    /**
+     * Whether the book's metadata waits for the book itself to open. A PDF's or a DjVu's is read by
+     * the engine that draws the pages, under the one lock everything drawn waits for: on the main
+     * thread, as the reader opened, that froze it (ANR in VerticalViewActivity.onCreate, 10.2.51).
+     * A text book's is read out of its file, and its language is needed to lay it out.
+     */
+    public static boolean isMetaLater(String path) {
+        if (path == null || Looper.myLooper() != Looper.getMainLooper() || !(BookType.PDF.is(path) || BookType.DJVU.is(path))) {
+            return false;
+        }
+        return AppDB.get().getOrCreate(path).getState() != STATE_FULL;
     }
 
     public static void createMetaIfNeedSafe(String path, final boolean isSearhcBook) {

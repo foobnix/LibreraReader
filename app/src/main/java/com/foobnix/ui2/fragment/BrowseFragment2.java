@@ -1469,12 +1469,7 @@ import java.util.Map;
 
         }
 
-        if (AppDB.get()
-                 .isStarFolder(AppState.get().displayPath)) {
-            starIcon.setImageResource(R.drawable.glyphicons_13_heart);
-        } else {
-            starIcon.setImageResource(R.drawable.glyphicons_9_heart_empty);
-        }
+        showStar(starIcon, AppState.get().displayPath);
         TintUtil.setTintImageWithAlpha(starIcon, Color.WHITE);
 
         starIcon.setOnClickListener(new OnClickListener() {
@@ -1497,12 +1492,7 @@ import java.util.Map;
 
         final String ldir = FolderContext.genarateXML(searchAdapter.getItemsList(), AppState.get().displayPath, false)
                                          .toString();
-        if (AppDB.get()
-                 .isStarFolder(ldir)) {
-            starIconDir.setImageResource(R.drawable.glyphicons_13_heart);
-        } else {
-            starIconDir.setImageResource(R.drawable.glyphicons_9_heart_empty);
-        }
+        showStar(starIconDir, ldir);
         TintUtil.setTintImageWithAlpha(starIconDir, openAsBookInk());
 
         starIconDir.setOnClickListener(new OnClickListener() {
@@ -1526,6 +1516,25 @@ import java.util.Map;
             }
         });
 
+    }
+
+    /**
+     * The heart of a folder, filled when it is a favourite. The database is asked off the main
+     * thread: busy with a scan, it froze the folder's opening (ANR, 10.2.51).
+     */
+    private static void showStar(final ImageView icon, final String path) {
+        icon.setImageResource(R.drawable.glyphicons_9_heart_empty);
+        icon.setTag(R.id.starIcon, path);
+        AppsConfig.executorService.execute(() -> {
+            if (AppDB.get().isStarFolder(path)) {
+                icon.post(() -> {
+                    // Another folder may have been opened meanwhile
+                    if (path.equals(icon.getTag(R.id.starIcon))) {
+                        icon.setImageResource(R.drawable.glyphicons_13_heart);
+                    }
+                });
+            }
+        });
     }
 
     private void deleteFolderPopup(Activity a, String path) {

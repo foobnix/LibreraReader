@@ -1,0 +1,51 @@
+%PDF-1.7
+1 0 obj
+<</Type/Catalog/Pages 2 0 R>>
+endobj
+2 0 obj
+<</Type/Pages/Kids[3 0 R]/Count 1>>
+endobj
+3 0 obj
+<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R/Resources<</ExtGState<</G 5 0 R>>>>>>
+endobj
+4 0 obj
+<</Length 31>>stream
+/G gs 1 0 0 rg 0 0 200 200 re f
+endstream
+endobj
+5 0 obj
+<</Type/ExtGState/SMask<</Type/Mask/S/Alpha/G 6 0 R>>>>
+endobj
+6 0 obj
+<</Type/XObject/Subtype/Form/BBox[0 0 200 200]/Resources<</Shading<</S 7 0 R>>>>/Length 5>>stream
+/S sh
+endstream
+endobj
+7 0 obj
+<</ShadingType 2/ColorSpace [/DeviceN[/Spot1/Spot2]/DeviceCMYK 8 0 R]/Coords[50 0 150 0]/Function 9 0 R/Extend[false false]>>
+endobj
+8 0 obj
+<</FunctionType 4/Domain[0 1 0 1]/Range[0 1 0 1 0 1 0 1]/Length 5>>stream
+{0 0}
+endstream
+endobj
+9 0 obj
+<</FunctionType 2/Domain[0 1]/C0[0 1]/C1[1 0]/N 1>>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000054 00000 n 
+0000000105 00000 n 
+0000000221 00000 n 
+0000000299 00000 n 
+0000000370 00000 n 
+0000000499 00000 n 
+0000000640 00000 n 
+0000000745 00000 n 
+trailer
+<</Size 10/Root 1 0 R>>
+startxref
+812
+%%EOF

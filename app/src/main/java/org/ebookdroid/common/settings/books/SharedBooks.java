@@ -1,5 +1,7 @@
 package org.ebookdroid.common.settings.books;
 
+import android.os.Looper;
+
 import com.foobnix.android.utils.IO;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.android.utils.Objects;
@@ -24,6 +26,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 public class SharedBooks {
 
@@ -237,11 +240,53 @@ public class SharedBooks {
             return;
         }
         try {
-            final AppBook book = load(path);
+            writeRow(path, load(path).getPercent());
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+    }
+
+    /** The rows' own thread: in the order they were asked for, and behind nothing slower. */
+    private static final ExecutorService rows = Executors.newSingleThreadExecutor(r -> new Thread(r, "@T ProgressRows"));
+
+    /**
+     * The same, not waited for. The reader asks this on the main thread at every page turn and as
+     * it leaves the screen, and there a database busy with a library scan, or storage slow to
+     * write, froze the app (ANR in saveCurrentPageAsync, 10.2.51). The position is taken now.
+     */
+    public static void syncToDbInBackground(AppBook book) {
+        if (book == null || TxtUtils.isEmpty(book.path)) {
+            return;
+        }
+        final String path = book.path;
+        final float progress = book.getPercent();
+        rows.execute(() -> writeRow(path, progress));
+    }
+
+    /**
+     * Waits a moment for the rows still being written: a shelf read as the reader closes would
+     * show the position before. Not on the main thread, which goes on without waiting.
+     */
+    public static void awaitRows() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return;
+        }
+        try {
+            rows.submit(() -> {
+            }).get(1, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+    }
+
+    private static void writeRow(String path, float progress) {
+        try {
             final FileMeta meta = AppDB.get().getOrCreate(path);
-            meta.setIsRecentProgress(book.getPercent());
+            meta.setIsRecentProgress(progress);
             AppDB.get().update(meta);
-            LOG.d("SharedBooks-syncToDb", path, book.p);
+            LOG.d("SharedBooks-syncToDb", path, progress);
         } catch (Exception e) {
             LOG.e(e);
         }

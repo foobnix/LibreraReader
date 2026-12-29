@@ -1502,7 +1502,7 @@ public abstract class DocumentController {
             SharedBooks.save(bs);
             // The row the shelves are drawn from is brought up to the file straight away, so a
             // book closed shows where it was left without waiting for the shelf to be scanned.
-            SharedBooks.syncToDb(bs.path);
+            SharedBooks.syncToDbInBackground(bs);
 
             //AppBook bs = SettingsManager.getBookSettings(getCurrentBook().getPath());
             //bs.updateFromAppState();
@@ -1798,7 +1798,10 @@ public abstract class DocumentController {
     }
 
     public void addRecent(final String path) {
-        AppDB.get().addRecent(path);
+        // The list is a file written whole, and the widgets and shortcuts follow it: not on the
+        // main thread, where it froze the book's opening (ANR, 10.2.51). On the thread the strip
+        // of covers is read on, so it finds the book already there
+        AppsConfig.executorServiceSingle.execute(() -> AppDB.get().addRecent(path));
         // BookmarksData.get().addRecent(uri);
     }
 

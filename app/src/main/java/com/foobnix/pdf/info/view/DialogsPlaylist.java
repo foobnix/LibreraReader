@@ -373,12 +373,22 @@ public class DialogsPlaylist {
         return res;
     }
 
-    /** The lists the strip of covers can show: recent, favourites, folders, playlists and tags. */
-    private static List<String> playlistChoices() {
+    /** The lists that are always there, known without reading a file. */
+    private static List<String> fixedChoices() {
         final List<String> items = new ArrayList<>();
         items.add(L_PLAYLIST_RECENT);
         items.add(L_PLAYLIST_FAVORITES);
         items.add(L_PLAYLIST_CURRENT_FOLDER);
+        return items;
+    }
+
+    /**
+     * The lists the strip of covers can show: recent, favourites, folders, playlists and tags.
+     * Not on the main thread: it asks the storage about every favourite and the database about
+     * every folder, and as a book opened that froze the reader (ANR in showPlaylistTabs, 10.2.51).
+     */
+    private static List<String> playlistChoices() {
+        final List<String> items = fixedChoices();
         for (FileMeta folder : AppData.get().getAllFavoriteFolders()) {
             items.add(L_PLAYLIST_FOLDER + folder.getPath());
         }
@@ -454,19 +464,60 @@ public class DialogsPlaylist {
         return Playlists.getPlaylistItems(item).size();
     }
 
+    // The lists as last read: the tabs stand at once, and are made again only if they changed
+    private static volatile List<String> knownChoices;
+
     /**
      * The lists the strip can show, as tabs over it: each its mark, its name and how many books
      * it holds, the one shown filled in. A tap on one shows it.
      */
     private static void showPlaylistTabs(final Activity a, final DocumentController dc, final String current) {
         final LinearLayout tabs = a.findViewById(R.id.playListTabs);
-        final HorizontalScrollView scroll = a.findViewById(R.id.playListTabsScroll);
-        if (tabs == null || scroll == null) {
+        if (tabs == null || a.findViewById(R.id.playListTabsScroll) == null) {
             return;
         }
+        final List<String> known = knownChoices;
+        final List<String> shown = known != null ? known : fixedChoices();
+        final List<TextView> badges = drawPlaylistTabs(a, dc, current, shown);
+        // The tabs may be asked for again before these lists are read: the last asked stands
+        final Object request = new Object();
+        tabs.setTag(request);
+
+        final Handler main = new Handler(Looper.getMainLooper());
+        AppsConfig.executorServiceSingle.execute(() -> {
+            if (Apps.isDestroyedActivity(a)) {
+                return;
+            }
+            List<String> read;
+            try {
+                read = playlistChoices();
+            } catch (Exception e) {
+                LOG.e(e);
+                read = shown;
+            }
+            final List<String> items = read;
+            knownChoices = items;
+            if (items.equals(shown)) {
+                countPlaylists(a, items, badges);
+                return;
+            }
+            main.post(() -> {
+                if (Apps.isDestroyedActivity(a) || tabs.getTag() != request) {
+                    return;
+                }
+                final List<TextView> drawn = drawPlaylistTabs(a, dc, current, items);
+                AppsConfig.executorServiceSingle.execute(() -> countPlaylists(a, items, drawn));
+            });
+        });
+    }
+
+    /** @return each tab's place for its count, in the order of the lists. */
+    private static List<TextView> drawPlaylistTabs(final Activity a, final DocumentController dc,
+                                                   final String current, final List<String> items) {
+        final LinearLayout tabs = a.findViewById(R.id.playListTabs);
+        final HorizontalScrollView scroll = a.findViewById(R.id.playListTabsScroll);
         tabs.removeAllViews();
         final int accent = MagicHelper.getTextOrIconColor();
-        final List<String> items = playlistChoices();
         final List<TextView> badges = new ArrayList<>();
         View selected = null;
         for (final String item : items) {
@@ -481,7 +532,7 @@ public class DialogsPlaylist {
             pill.setCornerRadius(Dips.dpToPx(50));
             pill.setColor(chosen ? ColorUtils.setAlphaComponent(accent, 0x33) : Color.TRANSPARENT);
             tab.setBackground(pill);
-            tab.setContentDescription(Playlists.formatPlaylistName(a, item));
+            tab.setContentDescription(spokenName(a, item));
 
             final ImageView icon = new ImageView(a);
             icon.setImageResource(tabIcon(item));
@@ -552,31 +603,46 @@ public class DialogsPlaylist {
             });
         }
 
+        return badges;
+    }
+
+    /** Counts each list's books and writes it on its tab. Off the main thread. */
+    private static void countPlaylists(final Activity a, final List<String> items, final List<TextView> badges) {
         final Handler main = new Handler(Looper.getMainLooper());
-        AppsConfig.executorServiceSingle.execute(() -> {
-            for (int i = 0; i < items.size(); i++) {
-                if (Apps.isDestroyedActivity(a)) {
-                    return;
-                }
-                int count;
-                try {
-                    count = countOf(items.get(i));
-                } catch (Exception e) {
-                    LOG.e(e);
-                    continue;
-                }
-                final Integer before = TAB_COUNTS.put(items.get(i), count);
-                if (before != null && before == count) {
-                    continue;
-                }
-                final TextView badge = badges.get(i);
-                final int n = count;
-                main.post(() -> {
-                    badge.setText(String.valueOf(n));
-                    badge.setVisibility(View.VISIBLE);
-                });
+        for (int i = 0; i < items.size(); i++) {
+            if (Apps.isDestroyedActivity(a)) {
+                return;
             }
-        });
+            int count;
+            try {
+                count = countOf(items.get(i));
+            } catch (Exception e) {
+                LOG.e(e);
+                continue;
+            }
+            final Integer before = TAB_COUNTS.put(items.get(i), count);
+            if (before != null && before == count) {
+                continue;
+            }
+            final TextView badge = badges.get(i);
+            final int n = count;
+            main.post(() -> {
+                badge.setText(String.valueOf(n));
+                badge.setVisibility(View.VISIBLE);
+            });
+        }
+    }
+
+    /** A list's name in full; a playlist's without its count, which is read from its file. */
+    private static String spokenName(Activity a, String item) {
+        return isPlaylistFile(item) ? tabName(a, item) : Playlists.formatPlaylistName(a, item);
+    }
+
+    /** Whether the list is a playlist kept in a file, not one the app makes up itself. */
+    private static boolean isPlaylistFile(String item) {
+        return !item.startsWith(L_PLAYLIST_RECENT) && !item.startsWith(L_PLAYLIST_FAVORITES)
+                && !item.startsWith(L_PLAYLIST_CURRENT_FOLDER) && !item.startsWith(L_PLAYLIST_FOLDER)
+                && !item.startsWith(L_PLAYLIST_TAGS);
     }
 
     // How many books each tab's list held when last counted
@@ -1011,7 +1077,7 @@ public class DialogsPlaylist {
         // it rather than set in the text as a character.
         // Short, as its tab names it: a folder by its own name only
         playListName.setText(tabName(a, displayPath));
-        playListName.setContentDescription(Playlists.formatPlaylistName(a, displayPath));
+        playListName.setContentDescription(spokenName(a, displayPath));
         int playlistAccent = MagicHelper.getTextOrIconColor();
         playListName.setTextColor(playlistAccent);
         TintUtil.asLinkButton(playListName);
@@ -1040,42 +1106,55 @@ public class DialogsPlaylist {
                 return;
             }
 
-            final List<String> items = playlistChoices();
+            // The names too are read here: a playlist's holds its count
+            AppsConfig.executorServiceSingle.execute(() -> {
+                final List<String> items = playlistChoices();
+                final List<String> names = new ArrayList<>();
+                for (String item : items) {
+                    names.add(Playlists.formatPlaylistName(a, item));
+                }
+                mainHandler.post(() -> {
+                    if (Apps.isDestroyedActivity(a)) {
+                        return;
+                    }
 
-            MyPopupMenu menu = new MyPopupMenu(v);
-            for (final String item : items) {
-                menu.getMenu()
-                    .add(Playlists.formatPlaylistName(a, item))
-                    .setOnMenuItemClickListener(new OnMenuItemClickListener() {
+                    MyPopupMenu menu = new MyPopupMenu(v);
+                    for (int i = 0; i < items.size(); i++) {
+                        final String item = items.get(i);
+                        menu.getMenu()
+                            .add(names.get(i))
+                            .setOnMenuItemClickListener(new OnMenuItemClickListener() {
 
-                        @Override public boolean onMenuItemClick(MenuItem m) {
-                            AppState.get().playlistDefault = item;
-                            a.getIntent()
-                             .putExtra(DocumentController.EXTRA_PLAYLIST, item);
-                            dispalyPlaylist(a, dc);
-                            return false;
-                        }
-                    });
-            }
-
-            if (false) {
-                menu.getMenu()
-                    .add(R.string.playlists)
-                    .setOnMenuItemClickListener(new OnMenuItemClickListener() {
-
-                        @Override public boolean onMenuItemClick(MenuItem item) {
-                            showPlaylistsDialog(a, new Runnable() {
-
-                                @Override public void run() {
+                                @Override public boolean onMenuItemClick(MenuItem m) {
+                                    AppState.get().playlistDefault = item;
+                                    a.getIntent()
+                                     .putExtra(DocumentController.EXTRA_PLAYLIST, item);
                                     dispalyPlaylist(a, dc);
+                                    return false;
                                 }
-                            }, null);
-                            return false;
-                        }
-                    });
-            }
+                            });
+                    }
 
-            menu.show();
+                    if (false) {
+                        menu.getMenu()
+                            .add(R.string.playlists)
+                            .setOnMenuItemClickListener(new OnMenuItemClickListener() {
+
+                                @Override public boolean onMenuItemClick(MenuItem item) {
+                                    showPlaylistsDialog(a, new Runnable() {
+
+                                        @Override public void run() {
+                                            dispalyPlaylist(a, dc);
+                                        }
+                                    }, null);
+                                    return false;
+                                }
+                            });
+                    }
+
+                    menu.show();
+                });
+            });
 
         };
 

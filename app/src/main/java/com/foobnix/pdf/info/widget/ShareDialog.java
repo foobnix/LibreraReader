@@ -5,6 +5,7 @@ import com.foobnix.drive.OpenBookSync;
 import static com.foobnix.android.utils.TxtUtils.iconText;
 
 import android.app.Activity;
+import android.content.Context;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.DialogInterface.OnDismissListener;
@@ -56,6 +57,7 @@ import com.foobnix.pdf.search.activity.HorizontalViewActivity;
 import com.foobnix.pdf.search.activity.msg.NotifyAllFragments;
 import com.foobnix.pdf.search.activity.msg.UpdateAllFragments;
 import com.foobnix.pdf.search.view.AsyncProgressResultToastTask;
+import com.foobnix.pdf.search.view.ProgressTask;
 import com.foobnix.sys.TempHolder;
 import com.foobnix.ui2.AppDB;
 import com.foobnix.ui2.FileMetaCore;
@@ -534,49 +536,62 @@ public class ShareDialog {
                     DialogsPlaylist.showPlaylistsDialog(a, null, file);
                 } else if (!isSyncronized && which == i++) {
                     final File to = new File(AppProfile.SYNC_FOLDER_BOOKS, file.getName());
-                    boolean result = IO.copyFile(file, to);
-                    if (result && AppSP.get().isEnableSync) {
+                    // A book of hundreds of megabytes, or a slow card: not on the main thread (ANR, 10.2.51)
+                    new ProgressTask<Boolean>() {
+                        @Override public Context getContext() {
+                            return a;
+                        }
 
-                        AppDB.get()
-                             .setIsSearchBook(file.getPath(), false);
-                        FileMetaCore.createMetaIfNeed(to.getPath(), true);
+                        @Override protected Boolean doInBackground(Object... params) {
+                            boolean result = IO.copyFile(file, to);
+                            if (result && AppSP.get().isEnableSync) {
 
-                        //String tags = TagData.getTags(file.getPath());
-                        //TagData.saveTags(to.getPath(), tags);
+                                AppDB.get()
+                                     .setIsSearchBook(file.getPath(), false);
+                                FileMetaCore.createMetaIfNeed(to.getPath(), true);
 
-                        boolean isRecent = AppData.contains(AppData.get()
-                                                                   .getAllRecent(false), file.getPath());
-                        LOG.d("isRecent", isRecent, file.getPath());
+                                //String tags = TagData.getTags(file.getPath());
+                                //TagData.saveTags(to.getPath(), tags);
 
-                        if (isRecent) {
-                            AppData.get()
-                                   .removeRecent(new FileMeta(file.getPath()));
+                                boolean isRecent = AppData.contains(AppData.get()
+                                                                           .getAllRecent(false), file.getPath());
+                                LOG.d("isRecent", isRecent, file.getPath());
 
-                            final FileMeta load = AppDB.get()
-                                                       .load(file.getPath());
-                            if (load != null && load.getIsRecentTime() != null) {
-                                AppData.get()
-                                       .addRecent(new SimpleMeta(to.getPath(), load.getIsRecentTime()));
-                            } else {
-                                AppData.get()
-                                       .addRecent(new SimpleMeta(to.getPath()));
+                                if (isRecent) {
+                                    AppData.get()
+                                           .removeRecent(new FileMeta(file.getPath()));
+
+                                    final FileMeta load = AppDB.get()
+                                                               .load(file.getPath());
+                                    if (load != null && load.getIsRecentTime() != null) {
+                                        AppData.get()
+                                               .addRecent(new SimpleMeta(to.getPath(), load.getIsRecentTime()));
+                                    } else {
+                                        AppData.get()
+                                               .addRecent(new SimpleMeta(to.getPath()));
+                                    }
+                                }
+
+                                final List<AppBookmark> bookmarks = BookmarksData.get()
+                                                                                 .getBookmarksByBook(file.getPath());
+                                for (AppBookmark appBookmark : bookmarks) {
+                                    appBookmark.path = MyPath.toRelative(to.getPath());
+                                    BookmarksData.get()
+                                                 .add(appBookmark);
+                                }
                             }
+                            return result;
                         }
 
-                        final List<AppBookmark> bookmarks = BookmarksData.get()
-                                                                         .getBookmarksByBook(file.getPath());
-                        for (AppBookmark appBookmark : bookmarks) {
-                            appBookmark.path = MyPath.toRelative(to.getPath());
-                            BookmarksData.get()
-                                         .add(appBookmark);
+                        @Override protected void onPostExecute(Boolean result) {
+                            if (result && AppSP.get().isEnableSync) {
+                                GFile.runSyncService(a);
+                            }
+                            TempHolder.listHash++;
+                            EventBus.getDefault()
+                                    .post(new UpdateAllFragments());
                         }
-
-                        GFile.runSyncService(a);
-                    }
-
-                    TempHolder.listHash++;
-                    EventBus.getDefault()
-                            .post(new UpdateAllFragments());
+                    }.execute();
 
                 } else if (canUnsync && which == i++) {
                     removeFromCloud(a, file);

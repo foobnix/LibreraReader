@@ -570,8 +570,14 @@ import java.util.concurrent.Executors;
         // PlaybackStateCompat.Builder().setActions(PlaybackStateCompat.ACTION_PLAY_PAUSE).setState(PlaybackStateCompat.STATE_CONNECTING,
         // 0, 0f).build());
 
-        TTSEngine.get()
-                 .getTTS();
+        // Binding to an engine asks the system about every engine installed, and a phone slow to
+        // answer kept the main thread here (ANR, 10.2.51). A track's player is made at once: the
+        // key that started the service is about to use it
+        if (TTSEngine.get().isMp3()) {
+            TTSEngine.get().getTTS();
+        } else {
+            new Thread(() -> TTSEngine.get().getTTS(), "@T TTS bind").start();
+        }
 
         if (Build.VERSION.SDK_INT >= 24) {
             MediaPlayer mp = new MediaPlayer();
@@ -1192,6 +1198,12 @@ import java.util.concurrent.Executors;
 
     @TargetApi(Build.VERSION_CODES.ICE_CREAM_SANDWICH_MR1)
     private void playPage(String preText, int pageNumber, String anchor) {
+        if (bookExecutor.isShutdown()) {
+            // A headset key, or the engine's last word, that came after the service was stopped:
+            // there is nothing left to read with (RejectedExecutionException, 10.2.51)
+            LOG.d(TAG, "playPage", "the service is gone");
+            return;
+        }
         //releaseWakeLock();
         acquireWakeLock();
         mMediaSessionCompat.setActive(true);
@@ -1401,9 +1413,14 @@ import java.util.concurrent.Executors;
         ReadingHighlight.prepare(pageNumber, readingWords, firstPart);
 
         if (Build.VERSION.SDK_INT >= 15) {
-            TTSEngine.get()
-                     .getTTS()
-                     .setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            final TextToSpeech engine = TTSEngine.get().getTTS();
+            if (engine == null) {
+                LOG.d(TAG, "speakPage", "no engine to read with");
+                stopMediaSesstionAndReleaweWakeLock();
+                EventBus.getDefault().post(new TtsStatus());
+                return;
+            }
+            engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                          @Override public void onStart(String utteranceId) {
                              LOG.d(TAG, "onUtteranceCompleted onStart", utteranceId);
                              // Reading was asked for before the engine was ready, and the state

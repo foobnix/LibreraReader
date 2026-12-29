@@ -39,6 +39,23 @@ public class Android6 {
         return true;
     }
 
+    private static volatile boolean lastCanWrite;
+    private static volatile long lastCanWriteAt;
+
+    /**
+     * {@link #canWrite} as answered within the last two seconds, for what asks again and again:
+     * the system is asked over Binder, and for every cover of a list scrolled that froze the
+     * library (ANR, 10.2.51).
+     */
+    public static boolean canWriteLately(Context c) {
+        final long now = android.os.SystemClock.elapsedRealtime();
+        if (lastCanWriteAt == 0 || now - lastCanWriteAt > 2000) {
+            lastCanWrite = canWrite(c);
+            lastCanWriteAt = now;
+        }
+        return lastCanWrite;
+    }
+
     /**
      * Whether the system has a screen where the user can let the app read all files. Android TV
      * and Google TV have none (and no document picker either: a stub stands in for it), so there

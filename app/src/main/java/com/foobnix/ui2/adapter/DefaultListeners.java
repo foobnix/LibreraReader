@@ -1,6 +1,6 @@
 package com.foobnix.ui2.adapter;
 
-import android.annotation.SuppressLint;
+import com.foobnix.android.utils.Views;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -256,37 +256,48 @@ public class DefaultListeners {
 
     ;
 
-    @SuppressLint("NewApi")
-    private static void deleteFile(final Activity a, final FileMetaAdapter searchAdapter, final FileMeta result) {
-        boolean delete = false;
-        if (ExtUtils.isExteralSD(result.getPath())) {
-            DocumentFile doc = DocumentFile.fromSingleUri(a, Uri.parse(result.getPath()));
-            delete = doc.delete();
-        } else if (Clouds.isCloud(result.getPath())) {
+    /**
+     * Deletes the book's file, then its row, off the main thread: another writer - a scan saving
+     * its books - holds the database for as long as it takes, and the app froze on it (ANR,
+     * 10.2.51). The lists are told only once the row is gone, or one read meanwhile would bring
+     * the book back.
+     */
+    static void deleteFile(final Activity a, final FileMetaAdapter searchAdapter, final FileMeta result) {
+        final String path = result.getPath();
+        if (!ExtUtils.isExteralSD(path) && Clouds.isCloud(path)) {
             removeCloudFile(a, searchAdapter, result);
-        } else {
-            final File file = new File(result.getPath());
-            delete = file.delete();
+            return;
         }
-
-        LOG.d("Delete-file", result.getPath(), delete);
-
-        if (delete) {
-            TempHolder.listHash++;
-            AppDB.get()
-                 .delete(result);
-            Tags2.updateTagsDB();
-
-            searchAdapter.getItemsList()
-                         .remove(result);
-            searchAdapter.notifyDataSetChanged();
-
-        } else {
-            if (!Clouds.isCloud(result.getPath())) {
-                Toast.makeText(a, R.string.can_t_delete_file, Toast.LENGTH_LONG)
-                     .show();
+        final Context context = a.getApplicationContext();
+        new Thread(() -> {
+            boolean deleted = false;
+            try {
+                if (ExtUtils.isExteralSD(path)) {
+                    final DocumentFile doc = DocumentFile.fromSingleUri(context, Uri.parse(path));
+                    deleted = doc != null && doc.delete();
+                } else {
+                    deleted = new File(path).delete();
+                }
+                LOG.d("Delete-file", path, deleted);
+                if (deleted) {
+                    AppDB.get().delete(result);
+                    Tags2.updateTagsDB();
+                }
+            } catch (Exception e) {
+                LOG.e(e);
             }
-        }
+            final boolean gone = deleted;
+            Views.handler.post(() -> {
+                if (!gone) {
+                    Toast.makeText(context, R.string.can_t_delete_file, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                TempHolder.listHash++;
+                searchAdapter.getItemsList().remove(result);
+                searchAdapter.notifyDataSetChanged();
+                EventBus.getDefault().post(new NotifyAllFragments());
+            });
+        }, "@T DeleteFile").start();
     }
 
     private static void removeSyncFile(final Activity a, final FileMetaAdapter searchAdapter, final FileMeta result) {

@@ -5,12 +5,11 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Enumeration;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 /**
  * How many printed pages a book with no pages of its own would fill.
@@ -163,14 +162,10 @@ public class PageEstimate {
     private static long zip(File file, String entryName, double markup, double bytesPerChar) throws IOException {
         long bytes = 0;
         int documents = 0;
-        try (ZipFile zip = new ZipFile(file)) {
-            Enumeration<? extends ZipEntry> entries = zip.entries();
-            while (entries.hasMoreElements()) {
-                ZipEntry entry = entries.nextElement();
-                if (isText(entry, entryName)) {
-                    documents++;
-                    bytes += Math.max(0, entry.getSize());
-                }
+        for (Map.Entry<String, Long> entry : directory(file).entrySet()) {
+            if (isText(entry.getKey(), entryName)) {
+                documents++;
+                bytes += Math.max(0, entry.getValue());
             }
         }
         long chars = (long) (bytes / (markup + bytesPerChar));
@@ -181,11 +176,92 @@ public class PageEstimate {
         return chars;
     }
 
-    private static boolean isText(ZipEntry entry, String entryName) {
-        if (entry.isDirectory()) {
+    private static final int END = 0x06054b50, END_SIZE = 22, END64_LOCATOR = 0x07064b50, END64 = 0x06064b50,
+            ENTRY = 0x02014b50, ENTRY_SIZE = 46, MAX_DIRECTORY = 64 * 1024 * 1024;
+
+    /**
+     * The names in a zip and their uncompressed sizes, read out of its directory with plain reads.
+     * Android's ZipFile maps the file into memory, and a storage card that fails to give a page of
+     * it, or a file cut short meanwhile, is a SIGBUS there: it takes the whole app down, where a
+     * read throws IOException (crash in the scan, 10.2.51).
+     */
+    static Map<String, Long> directory(File file) throws IOException {
+        try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
+            final long length = raf.length();
+            // The end record is last but for a comment of up to 64 KB
+            final byte[] tail = new byte[(int) Math.min(length, END_SIZE + 0xFFFF)];
+            raf.seek(length - tail.length);
+            raf.readFully(tail);
+            int end = tail.length - END_SIZE;
+            while (end >= 0 && le32(tail, end) != END) {
+                end--;
+            }
+            if (end < 0) {
+                throw new IOException("not a zip");
+            }
+            long size = le32(tail, end + 12) & 0xFFFFFFFFL;
+            long at = le32(tail, end + 16) & 0xFFFFFFFFL;
+            final long endAt = length - tail.length + end;
+            if ((size == 0xFFFFFFFFL || at == 0xFFFFFFFFL || le16(tail, end + 10) == 0xFFFF) && endAt >= 20) {
+                final byte[] locator = new byte[20];
+                raf.seek(endAt - 20);
+                raf.readFully(locator);
+                if (le32(locator, 0) == END64_LOCATOR) {
+                    final byte[] end64 = new byte[56];
+                    raf.seek(le64(locator, 8));
+                    raf.readFully(end64);
+                    if (le32(end64, 0) == END64) {
+                        size = le64(end64, 40);
+                        at = le64(end64, 48);
+                    }
+                }
+            } else if (at + size != endAt) {
+                // Something put before the zip: its offsets are counted from the zip's own start
+                at = endAt - size;
+            }
+            if (size < 0 || size > MAX_DIRECTORY || at < 0 || at + size > length) {
+                throw new IOException("bad zip directory");
+            }
+            final byte[] directory = new byte[(int) size];
+            raf.seek(at);
+            raf.readFully(directory);
+
+            final Map<String, Long> entries = new LinkedHashMap<>();
+            int p = 0;
+            while (p + ENTRY_SIZE <= directory.length && le32(directory, p) == ENTRY) {
+                final int name = le16(directory, p + 28), extra = le16(directory, p + 30), comment = le16(directory, p + 32);
+                if (p + ENTRY_SIZE + name + extra > directory.length) {
+                    break;
+                }
+                long full = le32(directory, p + 24) & 0xFFFFFFFFL;
+                if (full == 0xFFFFFFFFL) {
+                    full = size64(directory, p + ENTRY_SIZE + name, extra);
+                }
+                entries.put(new String(directory, p + ENTRY_SIZE, name, "UTF-8"), full);
+                p += ENTRY_SIZE + name + extra + comment;
+            }
+            return entries;
+        }
+    }
+
+    /** The uncompressed size of an entry over 4 GB: the first number of its zip64 field. */
+    private static long size64(byte[] b, int at, int length) {
+        for (int p = at; p + 4 <= at + length; p += 4 + le16(b, p + 2)) {
+            if (le16(b, p) == 1 && p + 12 <= at + length) {
+                return le64(b, p + 4);
+            }
+        }
+        return 0;
+    }
+
+    private static long le64(byte[] b, int at) {
+        return (le32(b, at) & 0xFFFFFFFFL) | ((long) le32(b, at + 4) << 32);
+    }
+
+    private static boolean isText(String name, String entryName) {
+        if (name.endsWith("/")) {
             return false;
         }
-        String name = entry.getName();
         if (entryName != null) {
             return entryName.equals(name);
         }

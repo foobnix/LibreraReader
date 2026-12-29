@@ -81,6 +81,17 @@ public class FileInformationDialog {
 
     static AlertDialog infoDialog;
 
+    /** Closes the sheet. Its window may have gone with its activity already, and then dismiss() throws. */
+    private static void closeInfoDialog() {
+        try {
+            if (infoDialog != null) {
+                infoDialog.dismiss();
+            }
+        } catch (IllegalArgumentException e) {
+            LOG.e(e);
+        }
+    }
+
     public static void showKeys(LinearLayout sample, String line, SEARCH_IN mode) {
 
         if (TxtUtils.isEmpty(line)) {
@@ -104,7 +115,7 @@ public class FileInformationDialog {
             t.setOnClickListener(v -> {
                 EventBus.getDefault()
                         .post(new SearchMetaMsg(mode, it));
-                infoDialog.dismiss();
+                closeInfoDialog();
 
             });
 
@@ -241,7 +252,7 @@ public class FileInformationDialog {
             EventBus.getDefault()
                     .post(new SearchMetaMsg(SEARCH_IN.YEAR, year.getText()
                                                                 .toString()));
-            infoDialog.dismiss();
+            closeInfoDialog();
         });
 
         TextView pathView = (TextView) dialog.findViewById(R.id.path);
@@ -259,7 +270,7 @@ public class FileInformationDialog {
             EventBus.getDefault()
                     .post(new SearchMetaMsg(SEARCH_IN.PUBLISHER, publisher.getText()
                                                                           .toString()));
-            infoDialog.dismiss();
+            closeInfoDialog();
         });
 
         ((TextView) dialog.findViewById(R.id.isbn)).setText(showKeys(fileMeta.getIsbn()));
@@ -319,8 +330,12 @@ public class FileInformationDialog {
         });
 
         final TextView infoView = (TextView) dialog.findViewById(R.id.metaInfo);
-        String bookOverview = FileMetaCore.getBookOverview(file.getPath());
-        infoView.setText(TxtUtils.nullToEmpty(bookOverview));
+        // Opens the book itself, a PDF by the engine that may be drawing another: not on the main
+        // thread, or the sheet froze the app before it showed (ANR, 10.2.51)
+        new Thread(() -> {
+            final String bookOverview = TxtUtils.nullToEmpty(FileMetaCore.getBookOverview(file.getPath()));
+            Views.handler.post(() -> infoView.setText(bookOverview));
+        }, "@T BookOverview").start();
 
         // The annotation is read in full, at the end of the sheet, rather than cut to a few
         // lines behind a More: it is what the book is about.
@@ -505,7 +520,7 @@ public class FileInformationDialog {
 
                     @Override public void onClick(View v) {
                         if (infoDialog != null) {
-                            infoDialog.dismiss();
+                            closeInfoDialog();
                             infoDialog = null;
                         }
                         ExtUtils.openWith(a, file);
@@ -518,7 +533,7 @@ public class FileInformationDialog {
 
                     @Override public void onClick(View v) {
                         if (infoDialog != null) {
-                            infoDialog.dismiss();
+                            closeInfoDialog();
                             infoDialog = null;
                         }
                         ExtUtils.sendFileTo(a, file);
@@ -534,7 +549,7 @@ public class FileInformationDialog {
 
             @Override public void onClick(View v) {
                 if (infoDialog != null) {
-                    infoDialog.dismiss();
+                    closeInfoDialog();
                     infoDialog = null;
                 }
 
@@ -545,7 +560,7 @@ public class FileInformationDialog {
         TextView onUpdateMeta = TxtUtils.underlineTextView(dialog.findViewById(R.id.onUpdateMeta));
         onUpdateMeta.setOnClickListener(v -> {
             update(fileMeta);
-            infoDialog.dismiss();
+            closeInfoDialog();
         });
 
         View openFile = dialog.findViewById(R.id.openFile);
@@ -553,7 +568,7 @@ public class FileInformationDialog {
         // View.VISIBLE);
         openFile.setOnClickListener(v -> {
             if (infoDialog != null) {
-                infoDialog.dismiss();
+                closeInfoDialog();
                 infoDialog = null;
             }
             ExtUtils.showDocumentWithoutDialog2(a, file);
@@ -611,9 +626,7 @@ public class FileInformationDialog {
         TintUtil.setTintImageNoAlpha(closeInfo, TintUtil.getColorInDayNighth());
         TintUtil.setRingColor(closeInfo, TintUtil.getColorInDayNighth());
         closeInfo.setOnClickListener(v -> {
-            if (infoDialog != null) {
-                infoDialog.dismiss();
-            }
+            closeInfoDialog();
         });
 
         TextView editTitle = (TextView) dialog.findViewById(R.id.editTitle);

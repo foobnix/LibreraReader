@@ -10,14 +10,13 @@ public class DjvuContext extends AbstractCodecContext {
         super(createT());
     }
 
+    /**
+     * Not under TempHolder.lock: a new context shares nothing with the documents being drawn, and
+     * the reader makes one on the main thread as it opens, where it waited for whatever page was
+     * being drawn then (ANR, 10.2.51).
+     */
     public static long createT() {
-        TempHolder.lock.lock();
-        try {
-            return create();
-        } finally {
-            TempHolder.lock.unlock();
-        }
-
+        return create();
     }
 
 

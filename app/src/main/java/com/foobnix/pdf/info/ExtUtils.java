@@ -1769,7 +1769,7 @@ public class ExtUtils {
             @Override protected Object doInBackground(Object... params) {
                 try {
                     return openPDFInTextReflowAsync(a, file, handler);
-                } catch (RuntimeException e) {
+                } catch (RuntimeException | OutOfMemoryError e) {
                     LOG.e(e);
                     return null;
                 }

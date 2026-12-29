@@ -69,9 +69,11 @@ import com.foobnix.ui2.MainTabs2;
 import com.foobnix.ui2.adapter.AuthorsAdapter2;
 import com.foobnix.ui2.adapter.DefaultListeners;
 import com.foobnix.ui2.adapter.FileMetaAdapter;
+import com.foobnix.ui2.adapter.SafeGridLayoutManager;
 import com.foobnix.ui2.fast.FastScrollRecyclerView;
 import com.foobnix.ui2.fast.FastScrollStateChangeListener;
 
+import org.ebookdroid.common.settings.books.SharedBooks;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
@@ -987,6 +989,8 @@ public abstract class UIFragment<T> extends Fragment {
                 List<T> result = null;
                 boolean read = false;
                 try {
+                    // The reader just left may still be writing where the book was closed
+                    SharedBooks.awaitRows();
                     result = prepareDataInBackgroundSync();
                     read = true;
                 } catch (Throwable e) {
@@ -1090,7 +1094,7 @@ public abstract class UIFragment<T> extends Fragment {
             gridColumnDP = AppState.get().coverBigSize;
             gridMinColumns = 1;
 
-            GridLayoutManager mGridManager = new GridLayoutManager(getActivity(), gridColumns());
+            GridLayoutManager mGridManager = new SafeGridLayoutManager(getActivity(), gridColumns());
 
             mGridManager.setSpanSizeLookup(new SpanSizeLookup() {
 
@@ -1145,7 +1149,7 @@ public abstract class UIFragment<T> extends Fragment {
         } else if (mode == AppState.MODE_LIST_COMPACT) {
             gridColumnDP = 300;
             gridMinColumns = 2;
-            GridLayoutManager mGridManager = new GridLayoutManager(getActivity(), gridColumns());
+            GridLayoutManager mGridManager = new SafeGridLayoutManager(getActivity(), gridColumns());
 
             mGridManager.setSpanSizeLookup(new SpanSizeLookup() {
 

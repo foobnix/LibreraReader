@@ -7,7 +7,6 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.collection.LongSparseArray;
-import androidx.core.os.BundleCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentPagerAdapter;
@@ -50,8 +49,6 @@ public abstract class UpdatableFragmentPagerAdapter extends PagerAdapter {
 
     private final LongSparseArray<Fragment> mFragments = new LongSparseArray<Fragment>();
 
-    private final LongSparseArray<Fragment.SavedState> mSavedStates = new LongSparseArray<Fragment.SavedState>();
-
     public UpdatableFragmentPagerAdapter(FragmentManager fm) {
         mFragmentManager = fm;
     }
@@ -87,11 +84,6 @@ public abstract class UpdatableFragmentPagerAdapter extends PagerAdapter {
         }
 
         fragment = getItem(position);
-        // restore state
-        final Fragment.SavedState savedState = mSavedStates.get(tag);
-        if (savedState != null) {
-            fragment.setInitialSavedState(savedState);
-        }
         fragment.setMenuVisibility(false);
         fragment.setUserVisibleHint(false);
         mFragments.put(tag, fragment);
@@ -105,20 +97,14 @@ public abstract class UpdatableFragmentPagerAdapter extends PagerAdapter {
     @Override
     public void destroyItem(ViewGroup container, int position, Object object) {
         Fragment fragment = (Fragment) object;
-        int currentPosition = getItemPosition(fragment);
 
+        // No state is kept of a page turned away from: it is made again from its arguments, which
+        // is all it has. Kept, there was one for every page gone through, and all of them went
+        // into the activity's saved state - past the 1 MB a Binder call takes after a long read
+        // (TransactionTooLargeException as the reader stops, 10.2.51)
         int index = mFragments.indexOfValue(fragment);
-        long fragmentKey = -1;
         if (index != -1) {
-            fragmentKey = mFragments.keyAt(index);
             mFragments.removeAt(index);
-        }
-
-        //item hasn't been removed
-        if (fragment.isAdded() && currentPosition != POSITION_NONE) {
-            mSavedStates.put(fragmentKey, mFragmentManager.saveFragmentInstanceState(fragment));
-        } else {
-            mSavedStates.remove(fragmentKey);
         }
 
         if (mCurTransaction == null) {
@@ -160,17 +146,6 @@ public abstract class UpdatableFragmentPagerAdapter extends PagerAdapter {
     @Override
     public Parcelable saveState() {
         Bundle state = null;
-        if (mSavedStates.size() > 0) {
-            // save Fragment states
-            state = new Bundle();
-            long[] stateIds = new long[mSavedStates.size()];
-            for (int i = 0; i < mSavedStates.size(); i++) {
-                Fragment.SavedState entry = mSavedStates.valueAt(i);
-                stateIds[i] = mSavedStates.keyAt(i);
-                state.putParcelable(Long.toString(stateIds[i]), entry);
-            }
-            state.putLongArray("states", stateIds);
-        }
         for (int i = 0; i < mFragments.size(); i++) {
             Fragment f = mFragments.valueAt(i);
             if (f != null && f.isAdded()) {
@@ -189,14 +164,7 @@ public abstract class UpdatableFragmentPagerAdapter extends PagerAdapter {
         if (state != null) {
             Bundle bundle = (Bundle) state;
             bundle.setClassLoader(loader);
-            long[] fss = bundle.getLongArray("states");
-            mSavedStates.clear();
             mFragments.clear();
-            if (fss != null) {
-                for (long fs : fss) {
-                    mSavedStates.put(fs, BundleCompat.getParcelable(bundle, Long.toString(fs), Fragment.SavedState.class));
-                }
-            }
             Iterable<String> keys = bundle.keySet();
             for (String key : keys) {
                 if (key.startsWith("f")) {

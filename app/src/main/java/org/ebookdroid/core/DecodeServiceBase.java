@@ -301,7 +301,19 @@ public class DecodeServiceBase implements DecodeService {
                         return;
                     }
                     if (page.texts == null) {
-                        final CodecPage page2 = codecDocument.getPage(page.index.docIndex);
+                        final CodecPage page2;
+                        try {
+                            page2 = codecDocument.getPage(page.index.docIndex);
+                        } catch (RuntimeException e) {
+                            // MuPDF could not open the page: out of memory, or the book was
+                            // closed meanwhile. The search goes on, this thread has no other
+                            // catch and took the app down with it (10.2.51)
+                            LOG.e(e);
+                            continue;
+                        }
+                        if (page2 == null) {
+                            continue;
+                        }
                         page.texts = page2.getText();
                         if (!page2.isRecycled()) {
                             executor.addAny(new Task(0) {

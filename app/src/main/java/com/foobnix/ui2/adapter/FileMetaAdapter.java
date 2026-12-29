@@ -261,7 +261,7 @@ public class FileMetaAdapter extends AppRecycleAdapter<FileMeta, RecyclerView.Vi
             holder.imageParent.setVisibility(AppState.get().isShowImages ? View.VISIBLE : View.GONE);
 
             String path = fileMeta.getPath();
-            Clouds.showHideCloudImage(holder.cloudImage, path);
+            Clouds.showHideCloudImageInList(holder.cloudImage, path);
 
         } else if (holderAll instanceof TagViewHolder) {
             final TagViewHolder holder = (TagViewHolder) holderAll;

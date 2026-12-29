@@ -643,8 +643,11 @@ public class SearchFragment2 extends UIFragment<FileMeta> {
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN) public void showResult(MessageSyncFinish event) {
-        layoutError.setVisibility(AppDB.get()
-                                       .getCount() == 0 ? View.VISIBLE : View.GONE);
+        // Counted off the main thread: as a sync ends the database is busy (ANR, 10.2.51)
+        AppsConfig.executorService.execute(() -> {
+            final boolean empty = AppDB.get().getCount() == 0;
+            handler.post(() -> layoutError.setVisibility(empty ? View.VISIBLE : View.GONE));
+        });
 
     }
 

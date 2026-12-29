@@ -1,5 +1,12 @@
 package com.foobnix.pdf.info;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Set;
+import java.util.Locale;
+import java.util.HashSet;
+import java.util.Collections;
+import com.foobnix.pdf.search.activity.msg.NotifyAllFragments;
+import android.os.SystemClock;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -653,11 +660,67 @@ public class Clouds {
         return path.startsWith(AppProfile.SYNC_FOLDER_ROOT.getPath());
     }
 
+    // The names in the synced folder as last listed, lower case as the shared storage takes them
+    private static volatile Set<String> syncedNames = Collections.emptySet();
+    private static volatile String syncedFolder;
+    private static volatile long syncedAt;
+    private static final AtomicBoolean syncedReading = new AtomicBoolean();
+    private static final long SYNCED_FRESH_MS = 3000;
+
+    /**
+     * {@link #isLibreraSyncFile(String)} for a row of a list, from the folder's names listed in
+     * the background. Asked of the storage for every row drawn, it froze the library as it was
+     * scrolled (ANR, 10.2.51). The rows are drawn again when the names turn out to have changed.
+     */
+    private static boolean isListedSyncFile(String path) {
+        if (TxtUtils.isEmpty(path)) {
+            return false;
+        }
+        final String folder = AppProfile.SYNC_FOLDER_BOOKS.getPath();
+        if (path.startsWith(folder)) {
+            return true;
+        }
+        final boolean known = folder.equals(syncedFolder);
+        if ((!known || SystemClock.elapsedRealtime() - syncedAt > SYNCED_FRESH_MS)
+                && syncedReading.compareAndSet(false, true)) {
+            new Thread(() -> {
+                try {
+                    final Set<String> names = new HashSet<>();
+                    final String[] listed = new File(folder).list();
+                    if (listed != null) {
+                        for (String name : listed) {
+                            names.add(name.toLowerCase(Locale.US));
+                        }
+                    }
+                    final boolean changed = !names.equals(syncedNames);
+                    syncedNames = names;
+                    syncedFolder = folder;
+                    syncedAt = SystemClock.elapsedRealtime();
+                    if (changed) {
+                        EventBus.getDefault().post(new NotifyAllFragments());
+                    }
+                } finally {
+                    syncedReading.set(false);
+                }
+            }, "@T SyncedNames").start();
+        }
+        return known && syncedNames.contains(ExtUtils.getFileName(path).toLowerCase(Locale.US));
+    }
+
     public static boolean showHideCloudImage(ImageView img, String path) {
+        return showHideCloudImage(img, path, isLibreraSyncFile(path));
+    }
+
+    /** The same for a row of a list, which does not wait for the storage. */
+    public static void showHideCloudImageInList(ImageView img, String path) {
+        showHideCloudImage(img, path, isListedSyncFile(path));
+    }
+
+    private static boolean showHideCloudImage(ImageView img, String path, boolean synced) {
 
         String fileName = ExtUtils.getFileName(path);
 
-        if (isLibreraSyncFile(path)) {
+        if (synced) {
             img.setVisibility(View.VISIBLE);
             img.setImageResource(R.drawable.ic_cloud_filled);
             //TintUtil.setTintImageNoAlpha(img, TintUtil.cloudSyncColor);

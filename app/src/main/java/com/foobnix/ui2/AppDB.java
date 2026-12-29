@@ -115,6 +115,9 @@ public class AppDB {
             helper.close();
         }
         helper = new DatabaseUpgradeHelper(c, appDB);
+        // Readers no longer wait for a writer: a scan saves its books in long transactions, and a
+        // title or a star read meanwhile on the main thread stood still for them (ANR, 10.2.51)
+        helper.setWriteAheadLoggingEnabled(true);
 
 
         SQLiteDatabase writableDatabase = helper.getWritableDatabase();

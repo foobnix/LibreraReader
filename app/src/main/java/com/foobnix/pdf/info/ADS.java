@@ -15,6 +15,7 @@ import com.foobnix.LibreraApp;
 import com.foobnix.android.utils.Apps;
 import com.foobnix.android.utils.Dips;
 import com.foobnix.android.utils.LOG;
+import com.foobnix.android.utils.Views;
 import com.foobnix.model.AppSP;
 import com.google.android.gms.ads.AdListener;
 import com.google.android.gms.ads.AdRequest;
@@ -22,6 +23,9 @@ import com.google.android.gms.ads.AdSize;
 import com.google.android.gms.ads.AdView;
 import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.RequestConfiguration;
+import com.google.android.gms.ads.initialization.InitializationStatus;
+import com.google.android.gms.ads.initialization.OnInitializationCompleteListener;
 import com.google.android.gms.ads.OnUserEarnedRewardListener;
 import com.google.android.gms.ads.interstitial.InterstitialAd;
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
@@ -30,6 +34,8 @@ import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
@@ -53,6 +59,82 @@ public class ADS {
 
     private ADS() {
 
+    }
+
+    /**
+     * The last request of each kind of ad waiting for the ads library to start: the first screen
+     * resumes more than once meanwhile. Null once it has started. Under {@link #startLock}.
+     */
+    private static Map<String, Runnable> waiting = new LinkedHashMap<>();
+    private static boolean starting;
+    private static final Object startLock = new Object();
+
+    /**
+     * Starts the ads library as the app starts, on a thread of its own: it is loaded out of Google
+     * Play services, and a phone slow to answer kept the app from showing its first screen
+     * (ANR in LibreraApp.onCreate, 10.2.51).
+     */
+    public static void start(final Context c) {
+        new Thread(() -> {
+            try {
+                if (AppsConfig.isShowAdsInApp(c)) {
+                    initialize(c);
+                }
+            } catch (Exception e) {
+                LOG.e(e);
+            }
+        }, "@T ADS start").start();
+    }
+
+    private static void initialize(final Context c) {
+        synchronized (startLock) {
+            if (starting) {
+                return;
+            }
+            starting = true;
+        }
+        try {
+            LOG.d("ADS1", "MobileAds.initialize", "test device", AppsConfig.IS_TEST_DEVICE);
+            MobileAds.initialize(c, new OnInitializationCompleteListener() {
+                @Override public void onInitializationComplete(@NonNull InitializationStatus status) {
+                    LOG.d("ADS1", "ads-complete");
+                }
+            });
+            if (AppsConfig.IS_TEST_DEVICE) {
+                // Before the first ad is asked for, or a developer's phone is given real ones
+                MobileAds.setRequestConfiguration(
+                        new RequestConfiguration.Builder().setTestDeviceIds(AppsConfig.testDevices).build());
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        final Map<String, Runnable> ready;
+        synchronized (startLock) {
+            ready = waiting;
+            waiting = null;
+        }
+        for (Runnable task : ready.values()) {
+            Views.handler.post(task);
+        }
+    }
+
+    /**
+     * Whether an ad may be asked for now. If the library has not started yet the request is made
+     * again, on the main thread, once it has - and it is started here when nothing did it before:
+     * the app may have started while no ads were to be shown.
+     */
+    private static boolean isStarted(final String kind, final Runnable again) {
+        synchronized (startLock) {
+            if (waiting == null) {
+                return true;
+            }
+            waiting.put(kind, again);
+            if (starting) {
+                return false;
+            }
+        }
+        new Thread(() -> initialize(LibreraApp.context), "@T ADS start").start();
+        return false;
     }
 
     public static long secondsRemain(long time) {
@@ -136,6 +218,9 @@ public class ADS {
             }
             return;
         }
+        if (!isStarted("rewarded", () -> loadRewardedAd(a, onRewardLoaded))) {
+            return;
+        }
         LOG.d("ADS1", "RewardedAd load started...");
 
         String adUnitId = Apps.getMetaData(LibreraApp.context, "librera.ADMOB_REWARD");
@@ -170,6 +255,10 @@ public class ADS {
             return;
         }
         if (isRewardActivated()) {
+            return;
+        }
+
+        if (!isStarted("interstitial", () -> loadInterstitial(a))) {
             return;
         }
 
@@ -223,6 +312,9 @@ public class ADS {
             return;
         }
         if (isRewardActivated()) {
+            return;
+        }
+        if (!isStarted("banner", () -> showBanner(a))) {
             return;
         }
         try {

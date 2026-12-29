@@ -52,6 +52,7 @@ import com.foobnix.ui2.MyContextWrapper;
 import com.foobnix.ui2.ReaderRemote;
 
 import org.ebookdroid.common.settings.SettingsManager;
+import org.ebookdroid.core.DecodeService;
 import org.ebookdroid.ui.viewer.viewers.PdfSurfaceView;
 import org.emdev.ui.AbstractActionActivity;
 
@@ -310,6 +311,7 @@ public class VerticalViewActivity extends AbstractActionActivity<VerticalViewAct
     protected void onStart() {
         super.onStart();
         // Analytics.onStart(this);
+        stopped = false;
         try {
             getController().getDocumentModel().decodeService.restore();
             if (pagesReleased) {
@@ -333,7 +335,15 @@ public class VerticalViewActivity extends AbstractActionActivity<VerticalViewAct
             // Google Play counts the bitmaps of a process in the background. The page on screen
             // stays, so coming back from a dictionary does not show it being drawn again.
             getController().getDocumentController().recycleHiddenPages();
-            getController().getDocumentModel().decodeService.releasePages();
+            final DecodeService service = getController().getDocumentModel().decodeService;
+            stopped = true;
+            // Closing a page waits for the one being drawn, which can take many seconds: on the
+            // main thread that froze the app as it left the screen (ANR in onStop, 10.2.51)
+            new Thread(() -> {
+                if (stopped) {
+                    service.releasePages();
+                }
+            }, "@T ReleasePages").start();
             pagesReleased = true;
             getController().getDocumentModel().decodeService.shutdown();
         } catch (Exception e) {
@@ -343,6 +353,8 @@ public class VerticalViewActivity extends AbstractActionActivity<VerticalViewAct
     }
 
     private boolean pagesReleased;
+    /** Whether the reader is off the screen: back on it before its pages were closed, they stay. */
+    private volatile boolean stopped;
 
     Runnable closeRunnable = new Runnable() {
 
