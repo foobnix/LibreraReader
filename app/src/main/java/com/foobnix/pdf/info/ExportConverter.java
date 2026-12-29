@@ -1,5 +1,6 @@
 package com.foobnix.pdf.info;
 
+import net.lingala.zip4j.model.FileHeader;
 import android.content.Context;
 
 import com.foobnix.LibreraApp;
@@ -321,8 +322,30 @@ public class ExportConverter {
         }
     }
 
+    /**
+     * Writes a backup of the profiles in the folder. It is made aside and then takes the place of
+     * a file of that name: added to an older backup, it kept the profiles deleted since, and they
+     * came back at the import.
+     */
     public static void zipFolder(File input, File output) throws ZipException {
         LOG.d("ZipFolder", input, output);
+        final File temp = new File(output.getPath() + ".new");
+        temp.delete();
+        try {
+            zipProfiles(input, temp);
+            if (temp.isFile() && !temp.renameTo(output)) {
+                Files.move(temp.toPath(), output.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (ZipException e) {
+            throw e;
+        } catch (IOException e) {
+            throw new ZipException(e);
+        } finally {
+            temp.delete();
+        }
+    }
+
+    private static void zipProfiles(File input, File output) throws ZipException {
         ZipFile zipFile = new ZipFile(output);
 
         ZipParameters parameters = new ZipParameters();
@@ -353,6 +376,9 @@ public class ExportConverter {
      * replaced is kept until the end and put back if that fails.
      */
     public static void unZipFolder(File input, File output) throws IOException {
+        if (!isBackup(input)) {
+            throw new IOException("Not a backup: " + input);
+        }
         final File temp = new File(LibreraApp.context.getCacheDir(), "import-" + System.currentTimeMillis());
         try {
             final File unpacked = new File(temp, "new");
@@ -363,6 +389,18 @@ public class ExportConverter {
             ExtUtils.deleteRecursive(temp);
         }
         LOG.d("UnZipFolder", input, output);
+    }
+
+    /** Whether the ZIP file holds a profile: any other one used to be unpacked among the profiles. */
+    static boolean isBackup(File zip) throws IOException {
+        for (FileHeader header : new ZipFile(zip).getFileHeaders()) {
+            final String name = header.getFileName();
+            final int slash = name.indexOf('/');
+            if (!header.isDirectory() && name.startsWith(AppProfile.PROFILE_PREFIX) && slash > AppProfile.PROFILE_PREFIX.length()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static void putInPlace(File from, File to, File replaced) throws IOException {

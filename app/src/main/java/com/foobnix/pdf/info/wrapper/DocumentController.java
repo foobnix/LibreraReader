@@ -1217,12 +1217,22 @@ public abstract class DocumentController {
                 if (!path.toString().equals(getCurrentBook().getAbsolutePath())) {
                     LOG.d("Save TO new file", path.toString());
                     File newBook = new File(path.toString());
-                    newBook.delete();
                     try {
+                        // Never over another file: the name was free when it was chosen
+                        if (!newBook.createNewFile()) {
+                            throw new IOException(activity.getString(R.string.the_file_already_exists_));
+                        }
                         copy(getCurrentBook(), newBook);
 
                     } catch (IOException e) {
+                        LOG.e(e);
                         Toast.makeText(activity, e.getMessage(), Toast.LENGTH_SHORT).show();
+                        // Nothing is saved yet: the question again, about the book itself
+                        path.setLength(0);
+                        path.append(book.getAbsolutePath());
+                        builder.setMessage(path.toString());
+                        builder.show();
+                        return;
                     }
 
                 }
@@ -1244,6 +1254,12 @@ public abstract class DocumentController {
 
                     @Override
                     public boolean onResultRecive(String result) {
+                        // Another book of that name was deleted, and this one written in its place.
+                        // Compared as text: storage that ignores letter case calls BOOK.pdf there too.
+                        if (!result.equals(book.getAbsolutePath()) && new File(result).exists()) {
+                            Toast.makeText(activity, R.string.the_file_already_exists_, Toast.LENGTH_LONG).show();
+                            return true;
+                        }
 
                         path.setLength(0);
                         path.append(result);

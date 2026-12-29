@@ -1,5 +1,6 @@
 package com.foobnix.pdf.search.activity;
 
+import com.foobnix.pdf.info.PageUrl;
 import static com.foobnix.pdf.info.ExtUtils.finishOtherViewer;
 
 import android.app.ActionBar.LayoutParams;
@@ -2384,6 +2385,8 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
     private void applyPageLayout(int layout) {
         final boolean wasCut = AppSP.get().isCut;
         final boolean cut = layout == MenuBuilderM.LAYOUT_HALF;
+        // The number on screen counts pages or spreads: the page of the book it stands for now
+        final int bookPage = PageUrl.fakeToReal(dc.getCurentPageFirst1());
         closeDialogs();
         onModeChange.setImageResource(MenuBuilderM.layoutIcon(layout));
         AppSP.get().isCut = cut;
@@ -2405,6 +2408,7 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
         } else {
             TTSEngine.get().stop();
             dc.cleanImageMatrix();
+            dc.setCurrentPage(Math.max(0, Math.min(PageUrl.realToFake(bookPage), dc.getPageCount()) - 1));
             reloadDoc.run();
             authoFit();
         }

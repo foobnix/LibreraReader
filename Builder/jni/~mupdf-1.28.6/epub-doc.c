@@ -301,7 +301,8 @@ epub_count_pages(fz_context *ctx, fz_document *doc_, int chapter)
 
 #define MAGIC_ACCELERATOR 0xacce1e7a
 #define MAGIC_ACCEL_EPUB  0x62755065
-#define ACCEL_VERSION     0x00010001
+/* Librera: 2, table columns are wide enough for an indented first line, so pages can differ. */
+#define ACCEL_VERSION     0x00010002
 
 static void epub_load_accelerator(fz_context *ctx, epub_document *doc, fz_stream *accel)
 {

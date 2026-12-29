@@ -83,12 +83,15 @@ public class PageUrl {
         return page;
     }
 
+    /** The first page of the book on what the reader counts as a page, both from 1: a half, a spread. */
     public static int fakeToReal(int page) {
         if (AppSP.get().isCut)
             return page / 2 + page % 2;
 
-        if (AppSP.get().isDouble)
-            return page * 2;
+        if (AppSP.get().isDouble) {
+            // With the cover alone the spreads are 1, 2-3, 4-5
+            return AppSP.get().isDoubleCoverAlone ? Math.max(1, page * 2 - 2) : page * 2 - 1;
+        }
 
         return page;
     }

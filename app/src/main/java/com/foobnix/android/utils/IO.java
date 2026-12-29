@@ -335,13 +335,24 @@ public class IO {
     }
 
     public static boolean writeString(File file, String string) {
+        if (string == null) {
+            string = "";
+        }
+        synchronized (getLock(file)) {
+            if (!writeBytes(file, string.getBytes())) {
+                return false;
+            }
+            cached = new Cached(file, string);
+            return true;
+        }
+    }
+
+    /** Puts the bytes in the file, all of them or, when that fails, none. */
+    public static boolean writeBytes(File file, byte[] bytes) {
 
         synchronized (getLock(file)) {
 
             try {
-                if (string == null) {
-                    string = "";
-                }
                 LOG.d("lib-IO", "write file", file);
                 new File(file.getParent()).mkdirs();
 
@@ -353,7 +364,7 @@ public class IO {
                 final File tmp = new File(file.getPath() + ".tmp");
                 OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp));
                 try {
-                    out.write(string.getBytes());
+                    out.write(bytes);
                     out.flush();
                 } finally {
                     out.close();
@@ -363,7 +374,7 @@ public class IO {
                     tmp.delete();
                     OutputStream direct = new BufferedOutputStream(new FileOutputStream(file));
                     try {
-                        direct.write(string.getBytes());
+                        direct.write(bytes);
                         direct.flush();
                     } finally {
                         direct.close();
@@ -375,7 +386,9 @@ public class IO {
                 // device, while the file itself reads as new.
                 file.setLastModified(System.currentTimeMillis());
 
-                cached = new Cached(file, string);
+                // What was read of it before may be told apart by nothing: the same length, written
+                // within the same second
+                cached = null;
 
             } catch (Exception e) {
                 LOG.e(e);

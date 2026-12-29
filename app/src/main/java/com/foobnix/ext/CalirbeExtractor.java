@@ -1,5 +1,10 @@
 package com.foobnix.ext;
 
+import org.ebookdroid.BookType;
+import java.text.Normalizer;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 import com.BaseExtractor;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.android.utils.TxtUtils;
@@ -23,14 +28,110 @@ public class CalirbeExtractor {
         return getCalibreOPF(path) != null;
     }
 
+    /**
+     * The .opf file Calibre wrote for the book: the one with the book's own name, or the folder's
+     * metadata.opf. Calibre gives each book a folder, so that one is about the book in it, in
+     * however many formats; in a folder of several books it is about one of them, and only that one
+     * may have its title.
+     */
     public static File getCalibreOPF(String path) {
-        File rootFolder = new File(path).getParentFile();
-        File metadata = new File(rootFolder, "metadata.opf");
-        if (!metadata.isFile()) {
-            metadata = new File(rootFolder, ExtUtils.getFileName(ExtUtils.getFileNameWithoutExt(path)) + ".opf");
+        final File book = new File(path);
+        final File folder = book.getParentFile();
+        final File own = new File(folder, ExtUtils.getFileNameWithoutExt(book.getName()) + ".opf");
+        if (own.isFile() && !own.getName().equals(METADATA)) {
+            return own;
         }
-        return metadata.isFile() ? metadata : null;
+        final File metadata = new File(folder, METADATA);
+        if (!metadata.isFile()) {
+            return null;
+        }
+        return isOnlyBook(folder) || isAbout(metadata, path) ? metadata : null;
+    }
 
+    private static final String METADATA = "metadata.opf";
+
+    /** The folder looked at last, when it was, and whether it holds one book: a scan asks for every book in it. */
+    private static final class Folder {
+        final String path;
+        final long modified;
+        final boolean onlyBook;
+
+        Folder(String path, long modified, boolean onlyBook) {
+            this.path = path;
+            this.modified = modified;
+            this.onlyBook = onlyBook;
+        }
+    }
+
+    private static volatile Folder last;
+
+    private static boolean isOnlyBook(File folder) {
+        final long modified = folder.lastModified();
+        final Folder known = last;
+        if (known != null && known.path.equals(folder.getPath()) && known.modified == modified) {
+            return known.onlyBook;
+        }
+        final Set<String> books = new HashSet<>();
+        final String[] names = folder.list();
+        if (names != null) {
+            for (String name : names) {
+                if (BookType.isSupportedExtByPath(name) && !ExtUtils.isImagePath(name)) {
+                    books.add(nameOf(name));
+                }
+            }
+        }
+        last = new Folder(folder.getPath(), modified, books.size() <= 1);
+        return books.size() <= 1;
+    }
+
+    /** "Book" for Book.epub, Book.fb2 and Book.fb2.zip: one book in three formats. */
+    private static String nameOf(String file) {
+        String name = ExtUtils.getFileNameWithoutExt(file).toLowerCase(Locale.US);
+        if (file.toLowerCase(Locale.US).endsWith(".zip")) {
+            name = ExtUtils.getFileNameWithoutExt(name);
+        }
+        return name;
+    }
+
+    /** Whether the title in metadata.opf is that of the book: Calibre calls the file "Title - Author", and an EPUB says its own. */
+    private static boolean isAbout(File metadata, String path) {
+        final String title = letters(getTitle(metadata));
+        if (title.isEmpty()) {
+            return false;
+        }
+        final String name = new File(path).getName();
+        final int dash = name.lastIndexOf(" - ");
+        if (title.equals(letters(ExtUtils.getFileNameWithoutExt(name)))
+                || (dash > 0 && title.equals(letters(name.substring(0, dash))))) {
+            return true;
+        }
+        return BookType.EPUB.is(path) && title.equals(letters(EpubExtractor.get().getBookMetaInformation(path).getTitle()));
+    }
+
+    /** The letters and digits alone: a file name has other marks than a title. */
+    private static String letters(String text) {
+        final StringBuilder b = new StringBuilder();
+        for (char c : Normalizer.normalize(TxtUtils.nullToEmpty(text), Normalizer.Form.NFD).toLowerCase(Locale.US).toCharArray()) {
+            if (Character.isLetterOrDigit(c)) {
+                b.append(c);
+            }
+        }
+        return b.toString();
+    }
+
+    private static String getTitle(File metadata) {
+        try (FileInputStream in = new FileInputStream(metadata)) {
+            final XmlPullParser xpp = XmlParser.buildPullParser();
+            xpp.setInput(in, "UTF-8");
+            for (int event = xpp.getEventType(); event != XmlPullParser.END_DOCUMENT; event = xpp.next()) {
+                if (event == XmlPullParser.START_TAG && ("dc:title".equals(xpp.getName()) || "dcns:title".equals(xpp.getName()))) {
+                    return xpp.nextText();
+                }
+            }
+        } catch (Exception e) {
+            LOG.e(e);
+        }
+        return null;
     }
 
     public static String getBookOverview(String path) {

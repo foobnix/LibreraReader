@@ -211,6 +211,90 @@ public class ProfileImportDeviceTest {
     }
 
     @Test
+    public void aZipThatIsNoBackupIsRefused() throws Exception {
+        final File zip = new File(dir, "test-librera-backup.zip");
+        try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(zip))) {
+            for (String name : new String[]{"import-test-hello.txt", "import-test-notes/readme.txt", "profile.notes.txt"}) {
+                out.putNextEntry(new java.util.zip.ZipEntry(name));
+                out.write("hello".getBytes());
+            }
+        }
+        try {
+            ExportConverter.unZipFolder(zip, AppProfile.SYNC_FOLDER_ROOT);
+            fail();
+        } catch (java.io.IOException e) {
+            // refused
+        }
+        assertFalse(new File(AppProfile.SYNC_FOLDER_ROOT, "import-test-hello.txt").exists());
+        assertFalse(new File(AppProfile.SYNC_FOLDER_ROOT, "import-test-notes").exists());
+    }
+
+    @Test
+    public void anExportOverAnOldBackupHoldsOnlyWhatIsThereNow() throws Exception {
+        final File source = new File(dir, "source");
+        final File first = new File(source, "profile.First/device.x/app-State.json");
+        final File second = new File(source, "profile.Second/device.x/app-State.json");
+        IO.writeString(first, "{}");
+        IO.writeString(second, "{}");
+        final File zip = new File(dir, "over.zip");
+        ExportConverter.zipFolder(source, zip);
+        ExtUtils.deleteRecursive(new File(source, "profile.Second"));
+        ExportConverter.zipFolder(source, zip);
+        final net.lingala.zip4j.ZipFile res = new net.lingala.zip4j.ZipFile(zip);
+        assertNotNull(res.getFileHeader("profile.First/device.x/app-State.json"));
+        for (net.lingala.zip4j.model.FileHeader h : res.getFileHeaders()) {
+            assertFalse(h.getFileName(), h.getFileName().startsWith("profile.Second"));
+        }
+        assertEquals(1, dir.listFiles((d, n) -> n.startsWith("over.zip")).length);
+    }
+
+    @Test
+    public void aProfileIsNotMadeOverOneInOtherLetters() {
+        AppProfile.ceateProfiles(c, "ImportTest");
+        final File state = new File(AppProfile.SYNC_FOLDER_ROOT, "profile.ImportTest/" + AppProfile.DEVICE_MODEL + "/app-State.json");
+        assertTrue(state.exists());
+        IO.writeString(state, "{\"mine\": 1}");
+        assertTrue(AppProfile.hasProfile("importTEST"));
+        assertFalse(AppProfile.hasProfile("ImportTes"));
+        AppProfile.ceateProfiles(c, "importtest");
+        AppProfile.ceateProfiles(c, "ImportTest");
+        assertEquals("{\"mine\": 1}", IO.readString(state));
+        AppProfile.ceateProfiles(c, "ImportTestB");
+        assertTrue(new File(AppProfile.SYNC_FOLDER_ROOT, "profile.ImportTestB/" + AppProfile.DEVICE_MODEL + "/app-State.json").exists());
+    }
+
+    @Test
+    public void defaultSettingsLeaveTheLibraryAndTheCatalogs() throws Exception {
+        final com.foobnix.pdf.info.model.BookCSS css = com.foobnix.pdf.info.model.BookCSS.get();
+        final String folders = css.searchPathsJson;
+        final String catalogs = AppState.get().allOPDSLinks;
+        final int size = css.fontSizeSp;
+        try {
+            css.searchPathsJson = "[\"/sdcard/my books\"]";
+            css.fontSizeSp = 51;
+            AppState.get().allOPDSLinks = catalogs + "https://example.invalid/opds,Mine,,;";
+            AppState.get().fastReadSpeed = 777;
+            AppProfile.resetSettings(c);
+            // On the way to the new start the settings in use, still the old ones, are saved
+            AppProfile.save(c);
+            Thread.sleep(300);
+            final com.foobnix.pdf.info.model.BookCSS css2 = new com.foobnix.pdf.info.model.BookCSS();
+            IO.readObj(AppProfile.syncCSS, css2);
+            final AppState state = new AppState();
+            IO.readObj(AppProfile.syncState, state);
+            assertEquals("[\"/sdcard/my books\"]", css2.searchPathsJson);
+            assertTrue(css2.fontSizeSp != 51);
+            assertTrue(state.allOPDSLinks.contains("https://example.invalid/opds"));
+            assertTrue(state.fastReadSpeed != 777);
+        } finally {
+            css.searchPathsJson = folders;
+            css.fontSizeSp = size;
+            AppState.get().allOPDSLinks = catalogs;
+            AppState.get().fastReadSpeed = new AppState().fastReadSpeed;
+        }
+    }
+
+    @Test
     public void ownPageTurnKeysSurviveARestart() {
         final AppState saved = new AppState();
         saved.nextKeys = AppState.stringToKyes("92,62");

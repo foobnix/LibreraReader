@@ -2883,16 +2883,7 @@ public class PrefFragment2 extends UIFragment {
                     CacheZipUtils.removeSafBookCopies();
 
 
-                    final BookCSS b = new BookCSS();
-                    b.resetToDefault(getActivity());
-                    IO.writeObjSync(AppProfile.syncCSS, b);
-
-                    final AppState o = new AppState();
-                    o.defaults(getActivity());
-
-                    IO.writeObjSync(AppProfile.syncState, o);
-
-                    AppProfile.syncExclude.delete();
+                    AppProfile.resetSettings(getActivity());
 
                     File rootFiles = AppProfile.SYNC_FOLDER_DEVICE_PROFILE;
                     if (rootFiles != null && rootFiles.listFiles()!=null) {

@@ -212,9 +212,12 @@ public class BookmarksData {
                 while (keys.hasNext()) {
                     final String next = keys.next();
 
+                    final LinkedJSONObject local = obj.optJSONObject(next);
+                    if (local == null) {
+                        continue; // not a bookmark: those after it still are
+                    }
                     AppBookmark appBookmark = new AppBookmark();
                     appBookmark.file = file;
-                    final LinkedJSONObject local = obj.getJSONObject(next);
                     Objects.loadFromJson(appBookmark, local);
                     if (seen.add(identity(appBookmark))) {
                         all.add(appBookmark);
@@ -254,9 +257,12 @@ public class BookmarksData {
                 while (keys.hasNext()) {
                     final String next = keys.next();
 
+                    final LinkedJSONObject local = obj.optJSONObject(next);
+                    if (local == null) {
+                        continue; // not a bookmark: those after it still are
+                    }
                     AppBookmark appBookmark = new AppBookmark();
                     appBookmark.file = file;
-                    final LinkedJSONObject local = obj.getJSONObject(next);
                     Objects.loadFromJson(appBookmark, local);
                     // By the name as it was saved, not getPath(): that looks for the synced copy
                     // on disk, which has the same name, and every bookmark of every book is read

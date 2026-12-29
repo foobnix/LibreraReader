@@ -32,6 +32,9 @@ import java.util.List;
 
 public class DialogSpeedRead {
 
+    private static final int MAX_EMPTY = 3;
+    private static final int MAX_PICTURES = 20;
+
     private volatile static int currentWord = 0;
     volatile static String[] words = new String[]{""};
     static String[] punctuations = {".", ";", ":", "?", "!"};
@@ -140,7 +143,8 @@ public class DialogSpeedRead {
             public void run() {
                 final int page = dc.getCurentPageFirst1();
                 final int pageCount = dc.getPageCount() + 1;
-                int counter = 0;
+                int counter = 0; // pages without text one after another
+                boolean hasText = false;
 
                 for (int currentPage = page; currentPage < pageCount; currentPage++) {
 
@@ -162,13 +166,18 @@ public class DialogSpeedRead {
 
                     String textForPage = dc.getTextForPage(currentPage - 1);
                     LOG.d("textForPage",textForPage);
-                    if (TxtUtils.isEmpty(textForPage)) {
+                    if (TxtUtils.isEmpty(textForPage) || textForPage.trim().isEmpty()) {
                         counter++;
+                        // A scan has no text at all; a book with some can have a few pictures in a row
+                        if (counter > (hasText ? MAX_PICTURES : MAX_EMPTY)) {
+                            LOG.d("Empty pages", counter);
+                            break;
+                        }
+                        currentWord = 0;
+                        continue;
                     }
-                    if (counter > 3) {
-                        LOG.d("3 Empty Page");
-                        break;
-                    }
+                    counter = 0;
+                    hasText = true;
 
                     List<String> tempList = Arrays.asList(textForPage.split("\\s"));
                     List<String> res = new ArrayList<String>();
@@ -176,9 +185,8 @@ public class DialogSpeedRead {
                         //currentWord = 0;
                         if (item.contains("-") && item.length() >= 10) {
                             String[] it = item.split("-");
-                            if (it.length >= 2) {
-                                res.add(it[0] + "-");
-                                res.add(it[1]);
+                            for (int i = 0; i < it.length; i++) {
+                                res.add(i < it.length - 1 ? it[i] + "-" : it[i]);
                             }
                         } else {
                             res.add(item);

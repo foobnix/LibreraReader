@@ -23,7 +23,6 @@ import android.widget.TextView;
 import android.widget.TextView.OnEditorActionListener;
 import android.widget.Toast;
 
-import androidx.core.util.Pair;
 import androidx.fragment.app.FragmentActivity;
 
 import com.foobnix.android.utils.BaseItemLayoutAdapter;
@@ -55,6 +54,23 @@ public class MultyDocSearchDialog {
 
     private static TextView infoView1;
 
+    /** A document the text is in: its page, from 0, of its own number of pages. */
+    static class Found {
+        final String path;
+        final int page;
+        final int pages;
+
+        Found(String path, int page, int pages) {
+            this.path = path;
+            this.page = page;
+            this.pages = pages;
+        }
+
+        float percent() {
+            return (float) (page + 1) / pages;
+        }
+    }
+
     public static class Model {
         static Model inst = new Model();
         public String path = Environment.getExternalStorageDirectory().getPath();
@@ -65,7 +81,7 @@ public class MultyDocSearchDialog {
         public volatile int currentPage;
         public volatile int currentPagesCount;
 
-        public List<Pair<String, Integer>> res = new ArrayList<Pair<String, Integer>>();
+        public List<Found> res = new ArrayList<Found>();
 
         public static Model get() {
             return inst;
@@ -119,21 +135,21 @@ public class MultyDocSearchDialog {
                 });
 
 
-        final BaseItemLayoutAdapter adapter = new BaseItemLayoutAdapter<Pair<String, Integer>>(c, android.R.layout.simple_list_item_1, Model.get().res) {
+        final BaseItemLayoutAdapter adapter = new BaseItemLayoutAdapter<Found>(c, android.R.layout.simple_list_item_1, Model.get().res) {
 
             @Override
-            public void populateView(View layout, int position, final Pair<String, Integer> item) {
+            public void populateView(View layout, int position, final Found item) {
 
-                final File file = new File(item.first);
+                final File file = new File(item.path);
 
                 TextView t = (TextView) layout.findViewById(android.R.id.text1);
-                t.setText(file.getName() + " [" + (item.second == -1 ? "not found" : (item.second + 1)) + "]");
+                t.setText(file.getName() + " [" + (item.page + 1) + "]");
 
                 t.setOnClickListener(new OnClickListener() {
 
                     @Override
                     public void onClick(View v) {
-                        ExtUtils.showDocumentWithoutDialog2(c, Uri.fromFile(file), (float) (item.second + 1) / Model.get().currentPagesCount, null);
+                        ExtUtils.showDocumentWithoutDialog2(c, Uri.fromFile(file), item.percent(), null);
                     }
                 });
             }
@@ -311,13 +327,14 @@ public class MultyDocSearchDialog {
                 }
                 Model.get().currentDoc = String.format("[%s/%s]", num, books) + new File(filePath).getName();
                 final int page = searchInThePDF(filePath, Model.get().text, updater1);
+                final int pages = Model.get().currentPagesCount;
 
                 if (page != -1) {
                     a.runOnUiThread(new Runnable() {
 
                         @Override
                         public void run() {
-                            Model.get().res.add(new Pair<String, Integer>(filePath, page));
+                            Model.get().res.add(new Found(filePath, page, pages));
                         }
                     });
 
@@ -344,7 +361,7 @@ public class MultyDocSearchDialog {
 
     public static int searchInThePDF(String path, String text, final Handler update1) {
         try {
-            text = text.toLowerCase(Locale.US);
+            text = text.toLowerCase(Locale.ROOT);
             MuPdfContext ctx;
 
             CodecDocument openDocument = null;
@@ -393,7 +410,7 @@ public class MultyDocSearchDialog {
 
                 if (TxtUtils.isEmpty(textPage)) {
                     emptyCount++;
-                    if (emptyCount >= 5) {
+                    if (emptyCount >= 5 && i < 5) {
                         LOG.d("searchInThePDF", "Page is empty", emptyCount);
                         break;
                     }
@@ -406,7 +423,8 @@ public class MultyDocSearchDialog {
                 Model.get().currentPage = i;
                 update1.sendEmptyMessage(0);
 
-                if (textPage.contains(text)) {
+                // Names and the first words of sentences are not in small letters on the page
+                if (textPage != null && textPage.toLowerCase(Locale.ROOT).contains(text)) {
                     openDocument.recycle();
                     ctx.recycle();
                     openDocument = null;

@@ -212,9 +212,10 @@ public class ShareDialog {
 
                         IOUtils.copyClose(input, output);
 
-                        fromFile.delete();
-                        AppDB.get()
-                             .delete(new FileMeta(fromFile.getPath()));
+                        if (fromFile.delete()) {
+                            AppData.get()
+                                   .moveBook(fromFile.getPath(), toFile.getPath());
+                        }
                         TempHolder.get().listHash++;
 
                         Toast.makeText(a, R.string.success, Toast.LENGTH_SHORT)

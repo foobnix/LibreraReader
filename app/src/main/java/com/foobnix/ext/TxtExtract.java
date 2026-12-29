@@ -34,15 +34,18 @@ public class TxtExtract {
         return line;
     }
 
+    /** The encoding a text book is shown in: the one chosen in the settings, else the one it seems to be in. */
+    public static String encodingOf(String inputPath) throws IOException {
+        if (AppState.get().isCharacterEncoding) {
+            return AppState.get().characterEncoding;
+        }
+        return ExtUtils.determineTxtEncoding(new FileInputStream(inputPath));
+    }
+
     public static String extract1(String inputPath, String outputDir) throws IOException {
         File file = new File(outputDir, inputPath.hashCode() + "_.fb2");
 
-        String encoding = "UTF-8";
-        if (AppState.get().isCharacterEncoding) {
-            encoding = AppState.get().characterEncoding;
-        } else {
-            encoding = ExtUtils.determineTxtEncoding(new FileInputStream(inputPath));
-        }
+        String encoding = encodingOf(inputPath);
 
         BufferedReader input = new BufferedReader(new InputStreamReader(new FileInputStream(inputPath), encoding));
 
@@ -87,12 +90,7 @@ public class TxtExtract {
 
         boolean isJSON = inputPath.endsWith(".json");
 
-        String encoding = "UTF-8";
-        if (AppState.get().isCharacterEncoding) {
-            encoding = AppState.get().characterEncoding;
-        } else {
-            encoding = ExtUtils.determineTxtEncoding(new FileInputStream(inputPath));
-        }
+        String encoding = encodingOf(inputPath);
 
         BufferedReader input = new BufferedReader(new InputStreamReader(new FileInputStream(inputPath), encoding));
         PrintWriter writer = new PrintWriter(file);

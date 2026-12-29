@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -73,6 +74,8 @@ public class WebDavSync {
         long remoteModified;
         long localSize;
         long localModified;
+        /** When the system last saw the local file change; 0 when not known. See {@link #changeTime}. */
+        long localChange;
         /** SHA-256 of the local file; null in records of versions that did not keep it. */
         String localHash;
 
@@ -83,6 +86,7 @@ public class WebDavSync {
             o.put("rm", remoteModified);
             o.put("ls", localSize);
             o.put("lm", localModified);
+            if (localChange != 0) o.put("lc", localChange);
             if (localHash != null) o.put("lh", localHash);
             return o;
         }
@@ -94,6 +98,7 @@ public class WebDavSync {
             s.remoteModified = o.optLong("rm");
             s.localSize = o.optLong("ls");
             s.localModified = o.optLong("lm");
+            s.localChange = o.optLong("lc");
             s.localHash = o.has("lh") ? o.optString("lh") : null;
             return s;
         }
@@ -329,7 +334,7 @@ public class WebDavSync {
                         }
                     } else if (l != null) {
                         // By the time too: the same bytes put here again are a book added again
-                        if (l.length() != s.localSize || l.lastModified() != s.localModified) {
+                        if (l.length() != s.localSize || l.lastModified() != s.localModified || replacedInPlace(l, s)) {
                             uploads.add(path);
                         } else {
                             hooks.log("\nDelete local: " + path);
@@ -355,7 +360,7 @@ public class WebDavSync {
             parallel(unknown, failures, path -> {
                 final File l = local.get(path);
                 final WebDavClient.Entry r = remote.get(path);
-                if (l.length() == r.size && sameContent(dav, path, r, l)) {
+                if (l.length() == r.size && sameContent(dav, path, l, false)) {
                     record(state, path, r, l, hash(l));
                 } else if (newer(r, l) > 0) {
                     downloads.add(path);
@@ -531,13 +536,40 @@ public class WebDavSync {
         }
         final long modified = l.lastModified();
         if (modified == s.localModified) {
-            return false;
+            return replacedInPlace(l, s);
         }
         if (s.localHash == null || !s.localHash.equals(hash(l))) {
             return true;
         }
         s.localModified = modified;
+        s.localChange = changeTime(l);
         return false;
+    }
+
+    /**
+     * Whether a file with the size and the time it was synced with has other bytes: an earlier
+     * version unpacked from an archive that keeps file times. The system's own time of the change
+     * tells which files to look into, as it can't be set; it moves for less than new content too.
+     */
+    private static boolean replacedInPlace(File l, Synced s) throws IOException {
+        final long change = changeTime(l);
+        if (change == 0 || change == s.localChange) {
+            return false;
+        }
+        if (s.localChange != 0 && s.localHash != null && !s.localHash.equals(hash(l))) {
+            return true;
+        }
+        s.localChange = change; // also for a record made before this was kept
+        return false;
+    }
+
+    /** When the file, or anything the system keeps about it, last changed; 0 when it can't tell. */
+    private static long changeTime(File file) {
+        try {
+            return ((FileTime) Files.getAttribute(file.toPath(), "unix:ctime")).toMillis();
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     /**
@@ -584,6 +616,7 @@ public class WebDavSync {
         s.remoteModified = r.modified;
         s.localSize = l.length();
         s.localModified = l.lastModified();
+        s.localChange = changeTime(l);
         s.localHash = hash;
         synchronized (state.files) {
             state.files.put(path, s);
@@ -721,10 +754,12 @@ public class WebDavSync {
      * Whether the server's file, of the same size, has the same bytes. Read only as far as they are
      * the same; of a big ZIP book (EPUB, CBZ, DOCX...) just the two ends: the list at its end holds
      * the checksums of everything in it, so a first sync does not download the library again.
+     *
+     * @param endsOnly the two ends will do for any big file
      */
-    private static boolean sameContent(WebDavClient dav, String path, WebDavClient.Entry r, File l) throws IOException {
+    private static boolean sameContent(WebDavClient dav, String path, File l, boolean endsOnly) throws IOException {
         final long size = l.length();
-        if (size > 4 * COMPARE_PART && isZip(l)) {
+        if (size > 4 * COMPARE_PART && (endsOnly || isZip(l))) {
             return samePart(dav.getRange(path, size - COMPARE_PART, COMPARE_PART), l, size - COMPARE_PART, COMPARE_PART)
                     && samePart(dav.getRange(path, 0, COMPARE_PART), l, 0, COMPARE_PART);
         }
@@ -806,6 +841,7 @@ public class WebDavSync {
         // Taken before the transfer: a book written while it uploads is uploaded again next time
         final long size = l.length();
         final long modified = l.lastModified();
+        final long change = changeTime(l);
         final String hash = hash(l);
         String etag;
         try {
@@ -826,18 +862,47 @@ public class WebDavSync {
             WebDavLog.e(e);
         }
         final Synced s = new Synced();
-        s.etag = after != null && after.etag != null ? after.etag : etag;
-        s.remoteSize = after != null ? after.size : size;
-        s.remoteModified = after != null ? after.modified : 0; // unknown
+        if (after != null && !isOurs(dav, path, l, size, etag, after, hooks)) {
+            // The record is of the version that was uploaded: the next sync sees the server's differs
+            hooks.log("\nChanged by another client meanwhile: " + path);
+            s.etag = etag != null && !etag.equals(after.etag) ? etag : "replaced";
+            s.remoteSize = -1;
+        } else {
+            s.etag = after != null && after.etag != null ? after.etag : etag;
+            s.remoteSize = after != null ? after.size : size;
+            s.remoteModified = after != null ? after.modified : 0; // unknown
+        }
         s.localSize = size;
         s.localModified = modified;
+        s.localChange = change;
         s.localHash = hash;
         synchronized (state.files) {
             state.files.put(path, s);
         }
     }
 
-    /** Cheap local fingerprint (paths, sizes, mtimes) used to notice local edits. */
+    /**
+     * Whether what the server has right after an upload is what was uploaded, not what another
+     * client has put over it in between. The ETag the upload was answered with says so; many
+     * servers send none, and then the content is looked at.
+     */
+    private static boolean isOurs(WebDavClient dav, String path, File l, long size, String uploadEtag,
+                                  WebDavClient.Entry after, Hooks hooks) {
+        if (uploadEtag != null && uploadEtag.equals(after.etag)) {
+            return true;
+        }
+        if (after.size != size) {
+            return false;
+        }
+        try {
+            return sameContent(dav, path, l, true);
+        } catch (IOException e) {
+            WebDavLog.e(e);
+            return false; // the next sync finds out
+        }
+    }
+
+    /** Cheap local fingerprint (paths, sizes, times) used to notice local edits. */
     static long localSignature(File root) {
         long hash = 1125899906842597L;
         final Deque<File> stack = new ArrayDeque<>();
@@ -854,6 +919,7 @@ public class WebDavSync {
                 } else {
                     hash = 31 * hash + child.lastModified();
                     hash = 31 * hash + child.length();
+                    hash = 31 * hash + changeTime(child);
                 }
             }
         }

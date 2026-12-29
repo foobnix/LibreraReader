@@ -328,6 +328,75 @@ public class WebDavSyncRulesTest {
         }
     }
 
+    // ---- LQA: a restored version with the same size and time ----
+
+    @Test
+    public void aReplacedFileOfTheSameSizeAndTimeIsUploaded() throws Exception {
+        for (boolean nc : new boolean[]{false, true}) {
+            nextcloud = nc;
+            server.keepsTimes = nc;
+            final Device one = new Device("one" + nc);
+            final Device two = new Device("two" + nc);
+            final String name = "book" + nc + ".txt";
+            one.write(name, "version 1", T0);
+            one.sync();
+            two.sync();
+            one.sync();
+            Thread.sleep(20); // the system's clock for changes ticks a few times a second
+            one.write(name, "version 2", T0);
+            server.now += MIN;
+            one.sync();
+            two.sync();
+            assertEquals("version 2", server.read("Librera/" + name));
+            assertEquals("version 2", two.read(name));
+            assertEquals("version 2", one.read(name));
+        }
+    }
+
+    @Test
+    public void aTouchedFileOfTheSameBytesIsNotUploaded() throws Exception {
+        a.write("book.txt", "text", T0);
+        a.sync();
+        Thread.sleep(20);
+        a.write("book.txt", "text", T0);
+        server.requests.clear();
+        a.sync();
+        for (String r : server.requests) {
+            assertFalse(r, r.startsWith("PUT"));
+        }
+    }
+
+    // ---- LQA: a write by another client right after an upload ----
+
+    @Test
+    public void anotherClientsWriteRightAfterAnUploadIsNotTakenForOurs() throws Exception {
+        for (int round = 0; round < 8; round++) {
+            server.noPutEtags = (round & 1) != 0;
+            server.contentEtags = (round & 2) != 0;
+            final String theirs = (round & 4) != 0 ? "edit of B" : "a longer edit of B";
+            server.afterPut = null;
+            final Device one = new Device("one" + round);
+            final Device two = new Device("two" + round);
+            final String name = "book" + round + ".txt";
+            one.write(name, "first", T0);
+            one.sync();
+            two.sync();
+
+            one.write(name, "edit of A", T0 + MIN);
+            server.now += 10 * MIN;
+            server.afterPut = path -> {
+                server.afterPut = null;
+                server.put(path, theirs);
+            };
+            one.sync();
+            two.sync();
+            one.sync();
+            assertEquals("round " + round, theirs, server.read("Librera/" + name));
+            assertEquals("round " + round, theirs, two.read(name));
+            assertEquals("round " + round, theirs, one.read(name));
+        }
+    }
+
     // ---- LQA-0344 ----
 
     @Test

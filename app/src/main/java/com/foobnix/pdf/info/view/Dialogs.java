@@ -1178,9 +1178,9 @@ public class Dialogs {
         TintUtil.asLinkButton(add);
 
         final List<String> allTags = Tags2.getAllTags();
-        final List<String> fileTags = Tags2.getAllTagsByFile(file);
-
-        final Set<Integer> checked = new HashSet<>();
+        // The ticks as they are on screen, by the tag and not by its row: a new tag moves the rows,
+        // and a row not scrolled to yet has its tick all the same
+        final Set<String> checked = new LinkedHashSet<>(Tags2.getAllTagsByFile(file));
 
         final BaseItemLayoutAdapter<String> adapter = new BaseItemLayoutAdapter<String>(a, R.layout.tag_item, allTags) {
             @Override
@@ -1196,14 +1196,14 @@ public class Dialogs {
                     @Override
                     public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                         if (isChecked) {
-                            checked.add(position);
+                            checked.add(tagName);
                         } else {
-                            checked.remove(position);
+                            checked.remove(tagName);
                         }
                     }
                 });
 
-                text.setChecked(fileTags.contains(tagName));
+                text.setChecked(checked.contains(tagName));
 
                 ImageView delete = (ImageView) layout.findViewById(R.id.deleteTag);
                 // The cross in the colour links are drawn in.
@@ -1217,7 +1217,7 @@ public class Dialogs {
 
                             @Override
                             public void run() {
-                                checked.clear();
+                                checked.remove(tagName);
 
                                 Tags2.deleteTag(tagName);
 
@@ -1263,12 +1263,7 @@ public class Dialogs {
             builder.setPositiveButton(R.string.apply, new AlertDialog.OnClickListener() {
                 @Override
                 public void onClick(DialogInterface dialog, int which) {
-                    List<String> tags = new ArrayList<>();
-                    for (int i : checked) {
-                        tags.add(allTags.get(i));
-
-                    }
-                    Tags2.setTags(file,tags);
+                    Tags2.setTags(file, new ArrayList<>(checked));
 
                     if (refresh != null) {
                         refresh.run();
@@ -1285,11 +1280,7 @@ public class Dialogs {
                 @Override
                 public void onClick(DialogInterface dialog, int which) {
 
-                    List<String> tags = new ArrayList<>();
-                    for (int i : checked) {
-                        tags.add(allTags.get(i));
-                        Tags2.setTags(file,tags);
-                    }
+                    Tags2.setTags(file, new ArrayList<>(checked));
                     ExtUtils.openFile(a, new FileMeta(file.getPath()));
                 }
 

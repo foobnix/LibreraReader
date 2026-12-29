@@ -93,8 +93,12 @@ public class AnnotationsData {
                 final Iterator<String> keys = obj.keys();
                 while (keys.hasNext()) {
                     final String key = keys.next();
+                    final LinkedJSONObject mark = obj.optJSONObject(key);
+                    if (mark == null) {
+                        continue; // not a mark: those after it still are
+                    }
                     final AppAnnotation annotation = new AppAnnotation();
-                    Objects.loadFromJson(annotation, obj.getJSONObject(key));
+                    Objects.loadFromJson(annotation, mark);
                     if (annotation.path == null) {
                         continue;
                     }
@@ -135,8 +139,12 @@ public class AnnotationsData {
                 final Iterator<String> keys = obj.keys();
                 while (keys.hasNext()) {
                     final String key = keys.next();
+                    final LinkedJSONObject mark = obj.optJSONObject(key);
+                    if (mark == null) {
+                        continue; // not a mark: those after it still are
+                    }
                     final AppAnnotation annotation = new AppAnnotation();
-                    Objects.loadFromJson(annotation, obj.getJSONObject(key));
+                    Objects.loadFromJson(annotation, mark);
                     if (annotation.path == null) {
                         continue;
                     }

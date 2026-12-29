@@ -42,6 +42,10 @@ class FakeDavServer implements Closeable {
     /** The same bytes always have the same ETag. */
     boolean contentEtags;
     boolean noRanges;
+    /** Answers an upload without an ETag, as Apache does. */
+    boolean noPutEtags;
+    /** Runs right after an upload is answered for: another client is quick. */
+    java.util.function.Consumer<String> afterPut;
     int redirectFoldersWithoutSlash;
     String redirectHost;
     /** Added to every listing of the Librera folder. */
@@ -236,7 +240,11 @@ class FakeDavServer implements Closeable {
                 if (keepsTimes && headers.containsKey("x-oc-mtime")) {
                     created.modified = Long.parseLong(headers.get("x-oc-mtime")) * 1000;
                 }
-                send(out, 201, "ETag: \"" + etag(created) + "\"\r\n", new byte[0]);
+                final String tag = noPutEtags ? "" : "ETag: \"" + etag(created) + "\"\r\n";
+                if (afterPut != null) {
+                    afterPut.accept(path);
+                }
+                send(out, 201, tag, new byte[0]);
                 return;
             }
             case "MKCOL":

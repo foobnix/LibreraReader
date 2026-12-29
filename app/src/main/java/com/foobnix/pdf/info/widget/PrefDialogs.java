@@ -510,7 +510,10 @@ public class PrefDialogs {
                                 JSONArray array = new JSONArray(IO.readString(file));
                                 boolean hasChanges = false;
                                 for (int i = 0; i < array.length(); i++) {
-                                    final LinkedJSONObject it = array.getJSONObject(i);
+                                    final LinkedJSONObject it = array.optJSONObject(i);
+                                    if (it == null || !it.has(SimpleMeta.JSON_PATH)) {
+                                        continue;
+                                    }
                                     String path = it.getString(SimpleMeta.JSON_PATH);
                                     if (path.contains(fromPath)) {
                                         LOG.d("Migration-recent path-1", path);
@@ -538,7 +541,10 @@ public class PrefDialogs {
                                 boolean hasChanges = false;
                                 while (keys.hasNext()) {
                                     final String next = keys.next();
-                                    final LinkedJSONObject it = obj.getJSONObject(next);
+                                    final LinkedJSONObject it = obj.optJSONObject(next);
+                                    if (it == null || !it.has(SimpleMeta.JSON_PATH)) {
+                                        continue;
+                                    }
 
                                     String path = it.getString(SimpleMeta.JSON_PATH);
                                     if (path.startsWith(fromPath)) {
@@ -713,6 +719,7 @@ public class PrefDialogs {
         dialog.show();
     }
 
+    /** @param onChoose returns true to keep the window open: the file can't be taken */
     public static void selectFileDialog(final Context a, List<String> browseexts, File path, final com.foobnix.android.utils.ResultResponse<String> onChoose) {
 
         final BrowserAdapter adapter = new BrowserAdapter(a, new ExtFilter(browseexts));
@@ -797,8 +804,9 @@ public class PrefDialogs {
                 }
                 File toFile = new File(adapter.getCurrentDirectory(), name);
 
-                onChoose.onResultRecive(toFile.getAbsolutePath());
-                dialog.dismiss();
+                if (!onChoose.onResultRecive(toFile.getAbsolutePath())) {
+                    dialog.dismiss();
+                }
 
             }
         });

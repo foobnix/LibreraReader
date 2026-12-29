@@ -1,5 +1,11 @@
 package com.foobnix.pdf.info.view;
 
+import android.text.Editable;
+import android.text.TextWatcher;
+import com.foobnix.ext.CacheZipUtils;
+import com.foobnix.ext.TxtExtract;
+import com.foobnix.ext.TxtFile;
+import java.util.Locale;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -270,6 +276,12 @@ public class AlertDialogs {
         });
     }
 
+    /**
+     * A new text file in outDir, or, with a file, that book's text for editing. It is saved where
+     * the book is, in the encoding it is in; only a book that is no file of its own - a copy of one
+     * on added storage, or one in a folder that can't be written to - is saved into outDir. The
+     * window shows which file that will be.
+     */
     public static void editFileTxt(Activity a, File file, final File outDir, StringResponse onSave) {
 
         final AlertDialog.Builder builder = new AlertDialog.Builder(a);
@@ -279,6 +291,8 @@ public class AlertDialogs {
         name.setHint(a.getString(R.string.name) + ".txt");
         name.setSingleLine();
 
+        final TextView path = new TextView(a);
+        path.setPadding(Dips.DP_5, 0, Dips.DP_5, 0);
 
         final EditText edit = new EditText(a);
         edit.setHint(R.string.paste_or_type_text_in_here);
@@ -289,12 +303,39 @@ public class AlertDialogs {
         //edit.setLines(20);
         edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
 
+        final TxtFile book;
         if (file != null && file.isFile()) {
+            try {
+                book = TxtFile.read(file, TxtExtract.encodingOf(file.getPath()));
+            } catch (Exception e) {
+                LOG.e(e);
+                Toast.makeText(a, R.string.fail, Toast.LENGTH_SHORT).show();
+                return;
+            }
             name.setText(file.getName());
-            edit.setText(IO.readString(file, true));
+            edit.setText(book.text);
+        } else {
+            book = null;
         }
 
-        LinearLayout v1 = UI.verticalLayout(a, name, edit);
+        final Runnable showPath = () -> path.setText(txtFileToSave(file, outDir, name.getText().toString().trim()).getPath());
+        showPath.run();
+        name.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                showPath.run();
+            }
+        });
+
+        LinearLayout v1 = UI.verticalLayout(a, name, path, edit);
         //v1.addView(name);
         //v1.addView(edit);
         builder.setView(v1);
@@ -330,54 +371,48 @@ public class AlertDialogs {
 
             @Override
             public void onClick(View v) {
-                String text = edit.getText().toString().trim();
-                String title = name.getText().toString().trim();
-                if (!title.endsWith(".txt")) {
-                    title += ".txt";
-                }
+                final String text = edit.getText().toString();
+                final File out = txtFileToSave(file, outDir, name.getText().toString().trim());
+                final Runnable save = () -> {
+                    boolean res = book != null ? IO.writeBytes(out, book.bytes(text)) : IO.writeString(out, text.trim());
+                    if (!res) {
+                        name.requestFocus();
+                        Toast.makeText(a, "Can't create file" + ": " + out.getPath(), Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    FileMetaCore.createMetaIfNeed(out.getPath(), true);
 
-                final File out = new File(outDir, title);
-                LOG.d("create file exists", out.exists());
-                LOG.d("create file isFile", out.isFile());
+                    create.dismiss();
+                    Keyboards.close(edit);
+                    Keyboards.hideNavigation(a);
+
+                    Toast.makeText(a, R.string.success, Toast.LENGTH_SHORT).show();
+
+                    onSave.onResultRecive(out.getPath());
+                };
+                LOG.d("create file exists", out.exists(), "isFile", out.isFile());
                 if (out.exists()) {
-                    AlertDialogs.showOkDialog(a, "File with the same name is already present, overwrite?", new Runnable() {
-                        @Override
-                        public void run() {
-                            boolean res = IO.writeString(out, text);
-                            if (!res) {
-                                name.requestFocus();
-                                Toast.makeText(a, "Can't create file" + ": " + out.getPath(), Toast.LENGTH_SHORT).show();
-                                return;
-                            }
-                            create.dismiss();
-                            onSave.onResultRecive(out.getPath());
-
-                        }
-                    });
-                    return;
+                    AlertDialogs.showOkDialog(a, "File with the same name is already present, overwrite?", save);
+                } else {
+                    save.run();
                 }
-                boolean res = IO.writeString(out, text);
-                if (!res) {
-                    name.requestFocus();
-                    Toast.makeText(a, "Can't create file" + ": " + out.getPath(), Toast.LENGTH_SHORT).show();
-                    return;
-                }
-
-
-                final FileMeta meta = FileMetaCore.createMetaIfNeed(out.getPath(), true);
-
-
-                create.dismiss();
-                Keyboards.close(edit);
-                Keyboards.hideNavigation(a);
-
-                Toast.makeText(a, R.string.success, Toast.LENGTH_SHORT).show();
-
-                onSave.onResultRecive(out.getPath());
-
-
             }
         });
+    }
+
+    /** Where the edit window saves: the book itself while its name is not changed, else beside it. */
+    static File txtFileToSave(File file, File outDir, String title) {
+        File dir = outDir;
+        if (file != null) {
+            final File own = file.getParentFile();
+            if (own != null && !CacheZipUtils.isSafBookCopy(file.getPath()) && file.canWrite() && own.canWrite()) {
+                dir = own;
+            }
+            if (title.equals(file.getName())) {
+                return new File(dir, title);
+            }
+        }
+        return new File(dir, title.toLowerCase(Locale.US).endsWith(".txt") ? title : title + ".txt");
     }
 
 }

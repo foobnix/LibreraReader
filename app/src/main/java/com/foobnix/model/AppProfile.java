@@ -1,5 +1,6 @@
 package com.foobnix.model;
 
+import com.foobnix.android.utils.Objects;
 import com.foobnix.android.utils.JsonDB;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -324,8 +325,51 @@ public class AppProfile {
         return res;
     }
 
+    /**
+     * Whether there is a profile of that name, in any letter case: shared storage has one folder
+     * for "Work" and "work".
+     */
+    public static boolean hasProfile(String name) {
+        for (String profile : getAllProfiles()) {
+            if (profile.equalsIgnoreCase(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The settings go back to the defaults. What the user put together themselves is no setting,
+     * though it is kept in the same files: the library folders and the storages handed over, the
+     * OPDS catalogs and the radio stations. The list of books taken out of the library stays too.
+     */
+    public static void resetSettings(Context c) {
+        final BookCSS css = new BookCSS();
+        css.resetToDefault(c);
+        css.searchPathsJson = BookCSS.get().searchPathsJson;
+        css.pathSAF = BookCSS.get().pathSAF;
+        IO.writeObjSync(syncCSS, css);
+
+        final AppState state = new AppState();
+        state.defaults(c);
+        state.allOPDSLinks = AppState.get().allOPDSLinks;
+        state.streamSources = AppState.get().streamSources;
+        state.streamRecent = AppState.get().streamRecent;
+        state.streamTitle = AppState.get().streamTitle;
+        IO.writeObjSync(syncState, state);
+
+        // The settings in use are the old ones until the app starts again, and the save on the way
+        // there wrote them back over these if any had changed since they were last saved
+        AppState.get().hashCode = Objects.hashCode(AppState.get(), false);
+        BookCSS.get().hashCode = Objects.hashCode(BookCSS.get(), false);
+    }
+
     public static void ceateProfiles(Context c, String name) {
         name = name.replace(" ", "");
+        if (hasProfile(name)) {
+            LOG.d("Profile exists", name);
+            return;
+        }
         final File profileFolder = new File(SYNC_FOLDER_ROOT, PROFILE_PREFIX + name + "/" + DEVICE_MODEL);
         profileFolder.mkdirs();
 
@@ -546,7 +590,7 @@ public class AppProfile {
                           return;
                       }
 
-                      if (getAllProfiles().contains(text)) {
+                      if (hasProfile(text)) {
                           Toast.makeText(a, R.string.incorrect_value, Toast.LENGTH_SHORT)
                                .show();
                           return;

@@ -2214,7 +2214,16 @@ static float block_padding(fz_context *ctx, fz_html_box *box)
 	);
 }
 
-static float largest_min_width(fz_context *ctx, fz_html_box *box)
+/* Librera: the first line of a paragraph is shifted by its text-indent (see layout_flow), and a
+ * column measured without it is too narrow for the line, whose end is then cut off. */
+static float first_line_indent(fz_context *ctx, fz_html_box *flow, fz_html_box *top)
+{
+	float indent = flow->is_first_flow ? fz_from_css_number(top->style->text_indent, flow->s.layout.em, 0, 0) : 0;
+	return indent > 0 ? indent : 0;
+}
+
+/* top: the box around this one, whose text-indent a flow has. */
+static float largest_min_width(fz_context *ctx, fz_html_box *box, fz_html_box *top)
 {
 	/* The "minimum" width is the largest word in a paragraph. */
 	float r_min = 0;
@@ -2223,7 +2232,7 @@ static float largest_min_width(fz_context *ctx, fz_html_box *box)
 		fz_html_box *child = box->down;
 		while (child)
 		{
-			float min = largest_min_width(ctx, child);
+			float min = largest_min_width(ctx, child, box);
 			if (min > r_min)
 				r_min = min;
 			child = child->next;
@@ -2233,9 +2242,15 @@ static float largest_min_width(fz_context *ctx, fz_html_box *box)
 	else if (box->type == BOX_FLOW)
 	{
 		fz_html_flow *flow;
+		float indent = first_line_indent(ctx, box, top);
 		for (flow = box->u.flow.head; flow; flow = flow->next)
-			if (flow->w > r_min)
-				r_min = flow->w;
+		{
+			/* The indent is before the first word only. */
+			if (flow->w + indent > r_min)
+				r_min = flow->w + indent;
+			if (flow->w > 0)
+				indent = 0;
+		}
 	}
 	else
 	{
@@ -2244,7 +2259,7 @@ static float largest_min_width(fz_context *ctx, fz_html_box *box)
 	return r_min;
 }
 
-static float largest_max_width(fz_context *ctx, fz_html_box *box)
+static float largest_max_width(fz_context *ctx, fz_html_box *box, fz_html_box *top)
 {
 	/* The "maximum" width is the length of the longest paragraph laid out on one line. */
 	float r_max = 0;
@@ -2253,7 +2268,7 @@ static float largest_max_width(fz_context *ctx, fz_html_box *box)
 		fz_html_box *child = box->down;
 		while (child)
 		{
-			float max = largest_max_width(ctx, child);
+			float max = largest_max_width(ctx, child, box);
 			if (max > r_max)
 				r_max = max;
 			child = child->next;
@@ -2263,7 +2278,7 @@ static float largest_max_width(fz_context *ctx, fz_html_box *box)
 	else if (box->type == BOX_FLOW)
 	{
 		fz_html_flow *flow;
-		float max = 0;
+		float max = first_line_indent(ctx, box, top);
 		for (flow = box->u.flow.head; flow; flow = flow->next)
 		{
 			max += flow->w;
@@ -2742,8 +2757,8 @@ static int layout_table(fz_context *ctx, layout_data *ld, fz_html_box *box)
 					float cellmaxw = 0;
 					for (child = cell->down; child; child = child->next)
 					{
-						float min = largest_min_width(ctx, child) + cell_pad;
-						float max = largest_max_width(ctx, child) + cell_pad;
+						float min = largest_min_width(ctx, child, cell) + cell_pad;
+						float max = largest_max_width(ctx, child, cell) + cell_pad;
 						/* The logic here looks screwy, but isn't! */
 						if (min > cellminw)
 							cellminw = min;

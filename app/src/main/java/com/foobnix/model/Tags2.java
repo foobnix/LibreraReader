@@ -110,6 +110,7 @@ public class Tags2 {
 
         return array.toList()
                     .stream()
+                    .filter(o -> o instanceof String)
                     .map(o -> (String) o)
                     .collect(Collectors.toList());
     }
@@ -118,7 +119,11 @@ public class Tags2 {
         LinkedJSONObject obj = IO.readJsonObject(AppProfile.syncTags2);
         for (String allTag : obj.keySet()) {
             boolean isCurrentTag = tags.contains(allTag);
-            JSONArray array = obj.getJSONArray(allTag);
+            JSONArray array = obj.optJSONArray(allTag);
+            if (array == null) {
+                array = new JSONArray();
+                obj.put(allTag, array);
+            }
             int index = getIndex(array, file.getPath());
 
             if (isCurrentTag) {
@@ -246,6 +251,28 @@ public class Tags2 {
         }
     }
 
+    /** A book was moved: its tags go with it. */
+    static void moveFile(String from, String to) {
+        final LinkedJSONObject obj = IO.readJsonObject(AppProfile.syncTags2);
+        boolean changed = false;
+        for (String tag : obj.keySet()) {
+            final JSONArray array = obj.optJSONArray(tag);
+            final int index = getIndex(array, from);
+            if (index < 0) {
+                continue;
+            }
+            if (getIndex(array, to) < 0) {
+                array.put(index, to);
+            } else {
+                array.remove(index);
+            }
+            changed = true;
+        }
+        if (changed) {
+            IO.writeObjSync(AppProfile.syncTags2, obj);
+        }
+    }
+
     public static void updateTagsDB() {
 
         LOG.d("Tags2", "updateTagsDB");
@@ -260,8 +287,11 @@ public class Tags2 {
         LinkedJSONObject obj = IO.readJsonObject(AppProfile.syncTags2);
         Map<File, Set<String>> mapTags = new LinkedHashMap<>();
         for (String tag : obj.keySet()) {
-            for (Object fileO : obj.getJSONArray(tag)
-                                   .toList()) {
+            final JSONArray files = obj.optJSONArray(tag);
+            if (files == null) {
+                continue;
+            }
+            for (Object fileO : files.toList()) {
                 mapTags.computeIfAbsent(new File(fileO.toString()), k -> new HashSet<>())
                        .add(tag);
             }
