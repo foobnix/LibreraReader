@@ -1112,6 +1112,50 @@ import java.util.Map;
 
     }
 
+    /**
+     * The parent folder of a SAF document URI, derived from its encoded
+     * document ID (for example {@code primary%3ADownload%2FBooks}).
+     *
+     * <p>Some providers (CIFS Documents Provider over SMB, for one) end
+     * directory document IDs with a trailing {@code /}, encoded as
+     * {@code %2F}. That trailing separator has to come off before looking
+     * for the parent separator, otherwise cutting at the last {@code %2F}
+     * only strips the slash and leaves the same folder behind, which the
+     * provider then lists as empty. When the provider uses trailing
+     * slashes, the parent keeps one too, except for the root, which is
+     * the part up to and including {@code %3A}.
+     *
+     * @return the parent URI, or {@code null} when {@code path} is already
+     *         the root or carries no encoded separator to derive a parent
+     *         from
+     */
+    static String safParentPath(String path) {
+        if (path == null || path.isEmpty()) {
+            return null;
+        }
+        String trimmed = path;
+        String trailing = "";
+        while (endsWithIgnoreCase(trimmed, "%2F")) {
+            trailing = trimmed.substring(trimmed.length() - 3);
+            trimmed = trimmed.substring(0, trimmed.length() - 3);
+        }
+        int slash = Math.max(trimmed.lastIndexOf("%2F"), trimmed.lastIndexOf("%2f"));
+        if (slash >= 0) {
+            return trimmed.substring(0, slash) + trailing;
+        }
+        int colon = Math.max(trimmed.lastIndexOf("%3A"), trimmed.lastIndexOf("%3a"));
+        if (colon >= 0 && colon + 3 < trimmed.length()) {
+            return trimmed.substring(0, colon + 3);
+        }
+        return null;
+    }
+
+    private static boolean endsWithIgnoreCase(String value, String suffix) {
+        return value.length() >= suffix.length()
+                && value.regionMatches(true, value.length() - suffix.length(), suffix, 0,
+                        suffix.length());
+    }
+
     public boolean onBackAction() {
         if (AppState.get().isHideReadBook) {
             //IMG.clearMemoryCache();
@@ -1120,21 +1164,18 @@ import java.util.Map;
         if (ExtUtils.isExteralSD(BookCSS.get().dirLastPath)) {
             String path = BookCSS.get().dirLastPath;
             LOG.d("pathBack before", path);
-            if (path.contains("%2F")) {
-                path = path.substring(0, path.lastIndexOf("%2F"));
-            } else {
-                path = path.substring(0, path.lastIndexOf("%3A") + 3);
-            }
-            LOG.d("pathBack after", path);
-            focusListAfterUpdate(0);
-
-            if (path.endsWith("%3A")) {
-                displayAnyPath(path);
+            String parent = safParentPath(path);
+            LOG.d("pathBack after", String.valueOf(parent));
+            if (parent == null) {
+                // Already at the SAF root (or the document ID carries no
+                // parent we can derive): let the caller handle Back.
                 return false;
-            } else {
-                displayAnyPath(path);
-                return true;
             }
+            focusListAfterUpdate(0);
+            displayAnyPath(parent);
+            // Moving up consumes the press even when the parent is the
+            // root; false is only for already being at the root.
+            return true;
 
         } else {
             File file = new File(AppState.get().displayPath);
