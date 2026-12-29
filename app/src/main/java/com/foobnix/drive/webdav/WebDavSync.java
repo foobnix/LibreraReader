@@ -201,7 +201,7 @@ public class WebDavSync {
 
         @Override public void localChanged() {
             GFile.isNeedUpdate = true;
-            SharedBooks.cache.clear();
+            SharedBooks.clearCache();
             TagData.restoreTags();
         }
     };

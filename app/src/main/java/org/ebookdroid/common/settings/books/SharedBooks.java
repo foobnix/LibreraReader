@@ -247,6 +247,12 @@ public class SharedBooks {
         }
     }
 
+    /** A shelf refresh must reload the progress files after their in-memory records are dropped. */
+    public static void clearCache() {
+        cache.clear();
+        lastRead.clear();
+    }
+
     public static void deleteProgress(String path) {
         final String key = ExtUtils.getFileName(path);
         synchronized (fileLock) {
@@ -255,7 +261,7 @@ public class SharedBooks {
                 pending.remove(key);
             }
             written.remove(key);
-            cache.clear();
+            clearCache();
             for (File fileName : AppProfile.getAllFiles(AppProfile.APP_PROGRESS_JSON)) {
                 LinkedJSONObject linkedJsonObject = IO.readJsonObject(fileName);
                 if (linkedJsonObject.has(key)) {

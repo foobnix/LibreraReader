@@ -913,7 +913,7 @@ public class GFile {
 
 
             LOG.d("Begin");
-            SharedBooks.cache.clear();
+            SharedBooks.clearCache();
 
             sync(AppSP.get().syncRootID, AppProfile.SYNC_FOLDER_ROOT);
 
