@@ -556,6 +556,7 @@
    <string name="show_footnotes_directly_in_text">വാചക കുറിപ്പുകൾ (കാൽ / അവസാന കുറിപ്പുകൾക്ക് പകരം)</string>
    <string name="read_by_sentences">ചിഹ്നത്തിന് ശേഷം ഒരു ചെറിയ ഇടവേള</string>
    <string name="pause_after_paragraph">ഖണ്ഡികയ്ക്ക് ശേഷം ഒരു ചെറിയ ഇടവേള (ടെക്സ്റ്റ് പുസ്തകങ്ങൾ)</string>
+   <string name="tts_prepare_ahead">വാക്യങ്ങൾ മുൻകൂട്ടി തയ്യാറാക്കുക (വേഗം കുറഞ്ഞ ശബ്ദങ്ങളിൽ ഇടവേളയില്ല)</string>
    <string name="tts_highlight_reading">വായിക്കുന്ന വാചകം ഹൈലൈറ്റ് ചെയ്യുക</string>
    <string name="do_not_read_characters">ചിഹ്നങ്ങൾ ഒഴിവാക്കുക:</string>
    <string name="show_in_scroll_mode">സ്ക്രോൾ മോഡ്</string>

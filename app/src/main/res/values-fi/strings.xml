@@ -556,6 +556,7 @@
    <string name="show_footnotes_directly_in_text">Näyttää viitteet suoraan tekstissä</string>
    <string name="read_by_sentences">Lyhyt tauko symbolin jälkeen</string>
    <string name="pause_after_paragraph">Lyhyt tauko kappaleen jälkeen (tekstikirjat)</string>
+   <string name="tts_prepare_ahead">Valmistele lauseet etukäteen (ei taukoja hitailla äänillä)</string>
    <string name="tts_highlight_reading">Korosta luettava teksti</string>
    <string name="do_not_read_characters">Ohita merkit:</string>
    <string name="show_in_scroll_mode">Vieritystila</string>

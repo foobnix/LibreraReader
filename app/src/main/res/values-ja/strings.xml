@@ -556,6 +556,7 @@
    <string name="show_footnotes_directly_in_text">脚注を直接テキストで表示する</string>
    <string name="read_by_sentences">記号の後に短い一時停止</string>
    <string name="pause_after_paragraph">段落の後に短い一時停止（テキスト形式の本）</string>
+   <string name="tts_prepare_ahead">文を先に準備する（遅い音声でも途切れない）</string>
    <string name="tts_highlight_reading">読み上げ中のテキストをハイライト</string>
    <string name="do_not_read_characters">記号をスキップ:</string>
    <string name="show_in_scroll_mode">スクロールモードで表示する</string>

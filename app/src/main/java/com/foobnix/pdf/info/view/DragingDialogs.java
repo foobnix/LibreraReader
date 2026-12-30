@@ -1196,6 +1196,14 @@ public class DragingDialogs {
                     TTSEngine.get().stop();
                 });
 
+                CheckBox ttsAhead = view.findViewById(R.id.ttsAhead);
+                ttsAhead.setChecked(AppState.get().ttsAhead);
+                ttsAhead.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                    // Stopped the way it was playing, before it changes
+                    TTSEngine.get().stop();
+                    AppState.get().ttsAhead = isChecked;
+                });
+
                 CheckBox ttsHighlightReading = view.findViewById(R.id.ttsHighlightReading);
                 ttsHighlightReading.setChecked(AppState.get().isTTSHighlightReading);
                 ttsHighlightReading.setOnCheckedChangeListener((buttonView, isChecked) -> {
