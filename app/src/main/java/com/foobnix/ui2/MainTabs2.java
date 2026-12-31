@@ -587,6 +587,22 @@ public class MainTabs2 extends AdsFragmentActivity {
         updateRewardOffer();
     }
 
+    /**
+     * The ads banner stands in the list of one tab: the first in the user's own order. The
+     * preferences have no list, so with them first it is the tab after them.
+     */
+    public boolean isBannerTab(final UIFragment tab) {
+        if (tabFragments == null) {
+            return false;
+        }
+        for (UIFragment fragment : tabFragments) {
+            if (!(fragment instanceof PrefFragment2)) {
+                return fragment == tab;
+            }
+        }
+        return false;
+    }
+
     private void updateRewardOffer() {
         final PrefFragment2 prefs = findPrefFragment();
         if (prefs != null) {
@@ -1014,7 +1030,7 @@ public class MainTabs2 extends AdsFragmentActivity {
                         pager.postDelayed(new Runnable() {
                             @Override
                             public void run() {
-                                ((SearchFragment2) tabFragments.get(0)).searchAndOrderExteral(text);
+                                searchInLibrary(text);
                             }
                         }, 250);
                         break;
@@ -1185,6 +1201,17 @@ public class MainTabs2 extends AdsFragmentActivity {
             return;
         }
         BrightnessHelper.onMessegeBrightness(handler, msg, toastBrightnessText, overlay, false);
+    }
+
+    /** The library may stand anywhere among the tabs, or be hidden: then there is nowhere to search. */
+    private void searchInLibrary(String text) {
+        for (int i = 0; i < tabFragments.size(); i++) {
+            if (tabFragments.get(i) instanceof SearchFragment2) {
+                pager.setCurrentItem(i);
+                ((SearchFragment2) tabFragments.get(i)).searchAndOrderExteral(text);
+                return;
+            }
+        }
     }
 
     @Subscribe

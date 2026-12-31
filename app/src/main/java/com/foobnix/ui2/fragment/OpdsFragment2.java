@@ -833,7 +833,7 @@ public class OpdsFragment2 extends UIFragment<Entry> {
 
         searchAdapter.clearItems();
         searchAdapter.getItemsList().addAll(entries);
-        recyclerView.setAdapter(searchAdapter);
+        setListAdapter(searchAdapter);
 
         if (title != null) {
             titleView.setText("" + title.replaceAll("[\n\r\t ]+", " ").trim());
@@ -863,9 +863,10 @@ public class OpdsFragment2 extends UIFragment<Entry> {
             return;
         }
 
-        RecyclerView.LayoutManager mLayoutManager = new LinearLayoutManager(getActivity());
-        recyclerView.setLayoutManager(mLayoutManager);
-        recyclerView.setAdapter(searchAdapter);
+        if (rowsOverList() == 0) { // a new one would take the banner off the screen for a moment
+            recyclerView.setLayoutManager(new LinearLayoutManager(getActivity()));
+        }
+        setListAdapter(searchAdapter);
 
     }
 

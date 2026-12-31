@@ -1263,7 +1263,7 @@ import java.util.Map;
 
         searchAdapter.getItemsList()
                      .addAll(items);
-        recyclerView.setAdapter(searchAdapter);
+        setListAdapter(searchAdapter);
 
         scroller.postDelayed(new Runnable() {
 

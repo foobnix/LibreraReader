@@ -86,7 +86,7 @@ public class BookmarksFragment2 extends UIFragment<AppBookmark> {
 
         RecyclerView.LayoutManager mLayoutManager = new LinearLayoutManager(getActivity());
         recyclerView.setLayoutManager(mLayoutManager);
-        recyclerView.setAdapter(bookmarksAdapter);
+        setListAdapter(bookmarksAdapter);
         bookmarksAdapter.setOnDeleteClickListener(onDeleteResponse);
 
         bookmarksAdapter.setOnItemClickListener(onItemClickListener);

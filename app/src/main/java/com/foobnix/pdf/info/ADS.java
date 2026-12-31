@@ -357,7 +357,7 @@ public class ADS {
 
     }
 
-    /** Switches the banner over the books of the library; rewarded and interstitial ads do not depend on it. */
+    /** Switches the banner over the list of the first tab; rewarded and interstitial ads do not depend on it. */
     public static final boolean IS_BANNER_ENABLED = true;
 
     /** The highest the banner may be, in dp: it stands among the books and is not to push them off. */
@@ -367,7 +367,7 @@ public class ADS {
     /** Kept clear below it, over the books, in dp. */
     private static final int BANNER_GAP_BOTTOM = 6;
 
-    /** The list with a row for the banner: the library's. */
+    /** The list with a row for the banner: the first tab's, see MainTabs2.isBannerTab. */
     private RecyclerView bannerList;
     private int bannerWidth;
     private boolean bannerLoaded;

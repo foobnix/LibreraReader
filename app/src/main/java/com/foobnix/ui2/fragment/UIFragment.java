@@ -1083,9 +1083,10 @@ public abstract class UIFragment<T> extends Fragment {
     /** Each adapter this page shows with the banner over it. Joined once: the two are listened to. */
     private final Map<RecyclerView.Adapter<?>, ConcatAdapter> withBanner = new HashMap<>();
 
-    /** Whether the list of this page is to have the ads banner for its first row. */
-    protected boolean isBannerOverList() {
-        return false;
+    /** Whether the list of this page is to have the ads banner for its first row: the first tab's is. */
+    private boolean isBannerOverList() {
+        return ADS.IS_BANNER_ENABLED && getId() == R.id.pager && getActivity() instanceof MainTabs2
+                && AppsConfig.isShowAdsInApp(getActivity()) && ((MainTabs2) getActivity()).isBannerTab(this);
     }
 
     /** How many rows of the list stand over its own first one. */
@@ -1112,6 +1113,10 @@ public abstract class UIFragment<T> extends Fragment {
             recyclerView.setAdapter(content);
             return;
         }
+        if (recyclerView.getAdapter() == joined) {
+            renewRows(joined, content); // another folder opened, say
+            return;
+        }
         recyclerView.setAdapter(joined);
         if (recyclerView instanceof FastScrollRecyclerView && content instanceof FastScroller.SectionIndexer) {
             ((FastScrollRecyclerView) recyclerView).setSectionIndexer(
@@ -1125,8 +1130,7 @@ public abstract class UIFragment<T> extends Fragment {
 
     /**
      * Builds the list anew in the mode it is in already, all but the banner: a tab come back to
-     * after a book was read does it, and the ad, a WebView, blinks when taken off the window and
-     * put back. The rows are made again and not only filled: their look may have been changed.
+     * after a book was read does it.
      */
     private boolean rebuildUnderBanner(final int mode, final RecyclerView.Adapter<?> content) {
         final ConcatAdapter joined = withBanner.get(content);
@@ -1139,6 +1143,15 @@ public abstract class UIFragment<T> extends Fragment {
             }
             ((GridLayoutManager) recyclerView.getLayoutManager()).setSpanCount(gridColumns());
         }
+        renewRows(joined, content);
+        return true;
+    }
+
+    /**
+     * What setting the adapter again does - rows made anew, the list at its top - with the banner
+     * left where it is: the ad, a WebView, blinks when taken off the window and put back.
+     */
+    private void renewRows(final ConcatAdapter joined, final RecyclerView.Adapter<?> content) {
         // Without the animation of rows going and coming
         final RecyclerView list = recyclerView;
         final RecyclerView.ItemAnimator animator = list.getItemAnimator();
@@ -1151,7 +1164,8 @@ public abstract class UIFragment<T> extends Fragment {
         }
         joined.removeAdapter(content);
         joined.addAdapter(content);
-        return true;
+        joined.notifyItemChanged(0, "banner"); // there may be nothing under it now, or something again
+        list.scrollToPosition(0);
     }
 
     public void onGridList(int mode,
