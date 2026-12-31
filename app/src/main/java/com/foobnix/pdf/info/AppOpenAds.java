@@ -35,12 +35,12 @@ import java.util.Locale;
 
 /**
  * The ad shown as the app is opened, from the second time in a day on. The app is opened when the
- * library comes up - started, or come back to after a while - and when another app hands it a book.
+ * library comes up: started, or come back to after a while. A book handed over by another app is
+ * opened without the ad, and does not count.
  * <p>
  * AdMob wants this ad over a loading screen, before there is anything to tap, and never over
  * another ad. So a screen of our own is put up while the ad is on its way, for a few seconds at
- * most, and the banner is kept back meanwhile. A book from another app waits for its reader: a
- * reader covered by the ad would stop, and with it the book it is opening.
+ * most, and the banner is kept back meanwhile.
  * <p>
  * Everything here is on the main thread. A build with no ad unit for it has none of this.
  */
@@ -72,9 +72,8 @@ public class AppOpenAds {
     private static long loadedAt;
     private static long loadingSince;
 
-    /** The activity being opened while it waits for the ad or is under it, and what follows. */
+    /** The library while it waits for the ad or is under it. */
     private static Activity host;
-    private static Runnable next;
     private static View cover;
     private static long deadline;
     private static boolean showing;
@@ -98,7 +97,7 @@ public class AppOpenAds {
         fresh = false;
         // No pager: the password is asked, or the library is on its way out
         if (opened && !a.isFinishing() && a.findViewById(R.id.pager) != null) {
-            open(a, null);
+            open(a);
         }
     }
 
@@ -114,22 +113,14 @@ public class AppOpenAds {
             // The ad says itself that it was closed; if it was taken down without a word, go on
             Views.handler.postDelayed(() -> {
                 if (showing && host == a && LibreraApp.getResumedActivity() == a) {
-                    end(true);
+                    end();
                 }
             }, 500);
         }
     }
 
-    /** Whether the ad stands over this activity, which only looks as if it was left. */
-    public static boolean isOver(final Activity a) {
-        return showing && host == a;
-    }
-
-    /**
-     * The app is opened by this activity. The ad is shown first if it is time for one, and then,
-     * or at once if there is none, comes what the activity goes on with.
-     */
-    public static void open(final Activity a, final Runnable then) {
+    /** The app is opened: the ad is shown over the library if it is time for one. */
+    private static void open(final Activity a) {
         boolean wait = false;
         try {
             wait = isAdDue(a);
@@ -137,16 +128,12 @@ public class AppOpenAds {
             LOG.e(e);
         }
         if (!wait) {
-            if (then != null) {
-                then.run();
-            }
             return;
         }
         if (host != null) {
-            end(false);
+            end();
         }
         host = a;
-        next = then;
         deadline = SystemClock.elapsedRealtime() + WAIT_MS;
         cover = cover(a);
         a.addContentView(cover, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -243,11 +230,11 @@ public class AppOpenAds {
             }
             final Activity resumed = LibreraApp.getResumedActivity();
             if (host.isFinishing() || host.isDestroyed() || resumed != null && resumed != host) {
-                end(false); // left, or gone on to the last book by itself
+                end(); // left, or gone on to the last book by itself
             } else if (isReady() && resumed == host && host.hasWindowFocus()) {
                 show();
             } else if (SystemClock.elapsedRealtime() > deadline || !isReady() && !isLoading()) {
-                end(true); // the ad, if it comes yet, is kept for the next opening
+                end(); // the ad, if it comes yet, is kept for the next opening
             } else {
                 Views.handler.postDelayed(this, 100);
             }
@@ -272,26 +259,24 @@ public class AppOpenAds {
 
             @Override public void onAdDismissedFullScreenContent() {
                 LOG.d("ADS1", "AppOpen closed");
-                end(true);
+                end();
             }
 
             @Override public void onAdFailedToShowFullScreenContent(@NonNull AdError error) {
                 LOG.d("ADS1", "AppOpen AdError", error);
-                end(true);
+                end();
             }
         });
         shown.show(host);
     }
 
-    private static void end(final boolean goOn) {
+    private static void end() {
         final Activity a = host;
-        final Runnable then = next;
         final View screen = cover;
         if (a == null) {
             return;
         }
         host = null;
-        next = null;
         cover = null;
         showing = false;
         Views.handler.removeCallbacks(check);
@@ -299,9 +284,6 @@ public class AppOpenAds {
             ((ViewGroup) screen.getParent()).removeView(screen);
         }
         ADS.get().setBannerCovered(a, false);
-        if (goOn && then != null && !a.isFinishing() && !a.isDestroyed()) {
-            then.run();
-        }
     }
 
     /** The loading screen: the app's icon on its colour. Takes the taps meant for what is under it. */
