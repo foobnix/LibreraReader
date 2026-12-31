@@ -724,6 +724,7 @@
    <string name="bold_headings">Tituli crassi</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">Hoc breve video specta ut omnes inscriptiones per horam unam excludas.</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">Omnes inscriptiones per tres horas post pelliculam exclude</string>
+   <string name="ads_off_until">Inscriptiones exclusae usque ad %1$s</string>
    <string name="the_book_is_complete">Liber completus est.</string>
    <string name="time">Tempus</string>
    <string name="date_added">Dies addita</string>

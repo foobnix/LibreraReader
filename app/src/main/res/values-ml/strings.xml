@@ -724,6 +724,7 @@
    <string name="bold_headings">ബോൾഡ് തലക്കെട്ടുകൾ</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">ഒരു മണിക്കൂർ നേരത്തേക്ക് എല്ലാ പരസ്യങ്ങളും ഓഫാക്കാൻ ഈ ചെറിയ വീഡിയോ കാണുക.</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">വീഡിയോയ്ക്ക് ശേഷം എല്ലാ പരസ്യങ്ങളും 3 മണിക്കൂർ ഓഫാക്കുക</string>
+   <string name="ads_off_until">%1$s വരെ പരസ്യങ്ങൾ ഓഫാണ്</string>
    <string name="the_book_is_complete">പുസ്തകം പൂർത്തിയായി.</string>
    <string name="time">സമയം</string>
    <string name="date_added">ചേർത്ത തീയതി</string>

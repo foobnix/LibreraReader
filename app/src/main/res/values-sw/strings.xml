@@ -724,6 +724,7 @@
    <string name="bold_headings">Vichwa vyenye herufi nzito</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">Tazama video hii fupi ili kuzima matangazo yote kwa saa 1</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">Zima matangazo yote kwa saa 3 baada ya video</string>
+   <string name="ads_off_until">Matangazo yamezimwa hadi %1$s</string>
    <string name="the_book_is_complete">Kitabu kimekamilika.</string>
    <string name="time">Wakati</string>
    <string name="date_added">Tarehe imeongezwa</string>

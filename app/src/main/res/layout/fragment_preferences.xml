@@ -159,6 +159,34 @@
 
             </LinearLayout>
 
+            <!-- The offer the readers make in their panels too: a short video for time without
+                 ads. Shown while there is a video to watch, see ViewBinder. -->
+            <LinearLayout
+                android:id="@+id/showRewardVideo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="8dip"
+                android:paddingRight="4dip"
+                android:paddingBottom="6dip"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="8dip"
+                    android:layout_weight="1"
+                    android:text="@string/watch_this_short_video_to_turn_off_all_ads_for_3_hour" />
+
+                <TextView
+                    android:id="@+id/showRewardVideoButton"
+                    style="@style/textLink"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/watch" />
+            </LinearLayout>
+
             <!-- Points the apps being replaced to Librera Reader and LibreraX, see
                  PrefFragment2.showUpdateNotice. -->
             <TextView
@@ -1859,6 +1887,16 @@
                 android:layout_marginTop="4dip"
                 android:background="@drawable/bg_search_second"
                 android:text="Product: Lirbi Free" />
+
+            <!-- Until what time the ads are off, while they are for a video watched. -->
+            <TextView
+                android:id="@+id/adsOffUntil"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="8dip"
+                android:layout_marginTop="8dip"
+                android:layout_marginRight="8dip"
+                android:visibility="gone" />
 
             <!-- Under the section title the app asks for its own rating first, then offers
                  Librera PRO, then LibreraX. -->

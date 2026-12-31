@@ -93,6 +93,7 @@ import com.foobnix.model.AppProfile;
 import com.foobnix.model.AppSP;
 import com.foobnix.model.LibreraSafSync;
 import com.foobnix.model.AppState;
+import com.foobnix.pdf.info.ADS;
 import com.foobnix.pdf.info.AndroidWhatsNew;
 import com.foobnix.pdf.info.Android6;
 import com.foobnix.pdf.info.AppsConfig;
@@ -128,6 +129,7 @@ import com.foobnix.pdf.info.wrapper.DocumentController;
 import com.foobnix.pdf.info.wrapper.PasswordState;
 import com.foobnix.pdf.info.wrapper.UITab;
 import com.foobnix.pdf.info.wrapper.MagicHelper;
+import com.foobnix.pdf.search.activity.ViewBinder;
 import com.foobnix.pdf.search.activity.msg.GDriveSycnEvent;
 import com.foobnix.pdf.search.activity.msg.MessageSync;
 import com.foobnix.sys.ImageExtractor;
@@ -169,6 +171,7 @@ public class PrefFragment2 extends UIFragment {
     ProgressBar syncProgress;
     CheckBox isEnableSync, isSyncPullToRefresh;
     private TextView curBrightness, themeColor, profileLetter;
+    private View showRewardVideo;
     private CheckBox isRememberDictionary;
     private TextView nextKeys;
     private TextView prevKeys;
@@ -2847,6 +2850,11 @@ public class PrefFragment2 extends UIFragment {
 
         profileLetter = inflate.findViewById(R.id.profileLetter);
         showUpdateNotice(inflate.findViewById(R.id.updateToNewApp));
+        if (getActivity() instanceof AdsFragmentActivity) {
+            showRewardVideo = ViewBinder.initRewardButton((AdsFragmentActivity) getActivity(),
+                    inflate.<View>findViewById(R.id.showRewardVideo));
+            asButton(inflate.findViewById(R.id.showRewardVideoButton));
+        }
 
         final String p = AppProfile.getCurrent();
 
@@ -3262,6 +3270,8 @@ public class PrefFragment2 extends UIFragment {
         int accent = TxtUtils.getLinkTextColor(getActivity());
         List<String> paths = JsonDB.get(BookCSS.get().searchPathsJson);
         Collections.sort(paths);
+        // As much over the first folder as the buttons keep under the last
+        searchPaths.setPadding(0, paths.isEmpty() ? 0 : Dips.dpToPx(8), 0, 0);
         for (final String path : paths) {
             View row = PrefDialogs.folderRow(getActivity(), searchPaths, path, accent, () -> AlertDialogs.showDialog(getActivity(),
                     getString(R.string.remove_library_folder) + "\n\n" + path, getString(R.string.remove), () -> {
@@ -3346,8 +3356,31 @@ public class PrefFragment2 extends UIFragment {
 
     }
 
+    /** Until what time the ads are off, if a video was watched for it. */
+    private void showAdsOffUntil() {
+        final TextView text = inflate.findViewById(R.id.adsOffUntil);
+        final long ends = ADS.get().rewardEnds(getActivity());
+        text.setVisibility(ends == 0 ? View.GONE : View.VISIBLE);
+        if (ends != 0) {
+            text.setText(getString(R.string.ads_off_until,
+                    android.text.format.DateFormat.getTimeFormat(getActivity()).format(new Date(ends))));
+        }
+    }
+
+    /** Offers time without ads for a video while there is one to watch, and takes the offer away. */
+    public void updateRewardOffer() {
+        if (getActivity() == null || inflate == null) {
+            return;
+        }
+        showAdsOffUntil();
+        if (getActivity() instanceof AdsFragmentActivity) {
+            ViewBinder.hideShowRewardButton((AdsFragmentActivity) getActivity(), showRewardVideo);
+        }
+    }
+
     @Override public void onResume() {
         super.onResume();
+        updateRewardOffer();
 
         BrightnessHelper.showBlueLigthDialogAndBrightness(getActivity(), inflate, null);
 

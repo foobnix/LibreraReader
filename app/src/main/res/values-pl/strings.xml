@@ -724,6 +724,7 @@
    <string name="bold_headings">Pogrubione nagłówki</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">Obejrzyj ten krótki film, aby wyłączyć wszystkie reklamy na 1 godzinę</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">Wyłącz wszystkie reklamy na 3 godziny po obejrzeniu filmu</string>
+   <string name="ads_off_until">Reklamy wyłączone do %1$s</string>
    <string name="the_book_is_complete">Książka jest ukończona.</string>
    <string name="time">Czas</string>
    <string name="date_added">Data dodania</string>

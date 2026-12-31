@@ -724,6 +724,7 @@
    <string name="bold_headings">Paryškintos antraštės</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">Peržiūrėkite šį trumpą vaizdo įrašą, kad 1 valandai išjungtumėte visas reklamas</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">Išjungti visas reklamas 3 valandoms po vaizdo įrašo</string>
+   <string name="ads_off_until">Reklamos išjungtos iki %1$s</string>
    <string name="the_book_is_complete">Knyga baigta.</string>
    <string name="time">Laikas</string>
    <string name="date_added">Pridėjimo data</string>

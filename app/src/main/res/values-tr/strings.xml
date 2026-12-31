@@ -724,6 +724,7 @@
    <string name="bold_headings">Kalın başlıklar</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">Bu kısa videoyu izleyerek 1 saat boyunca tüm reklamları kapatabilirsiniz.</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">Videodan sonra 3 saat boyunca tüm reklamları kapat</string>
+   <string name="ads_off_until">Reklamlar şu saate kadar kapalı: %1$s</string>
    <string name="the_book_is_complete">Kitap tamamlandı.</string>
    <string name="time">Zaman</string>
    <string name="date_added">Eklenme tarihi</string>

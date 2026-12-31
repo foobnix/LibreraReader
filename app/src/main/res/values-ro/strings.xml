@@ -724,6 +724,7 @@
    <string name="bold_headings">Titluri îngroșate</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">Urmărește acest scurt videoclip pentru a dezactiva toate reclamele timp de o oră</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">Dezactivează toate reclamele timp de 3 ore după un videoclip</string>
+   <string name="ads_off_until">Reclamele sunt dezactivate până la %1$s</string>
    <string name="the_book_is_complete">Cartea este completă.</string>
    <string name="time">Timp</string>
    <string name="date_added">Data adăugării</string>

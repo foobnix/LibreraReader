@@ -724,6 +724,7 @@
    <string name="bold_headings">Titres en gras</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">Regardez cette courte vidéo pour désactiver toutes les publicités pendant 1 heure.</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">Désactiver toutes les publicités pendant 3 heures après une vidéo</string>
+   <string name="ads_off_until">Publicités désactivées jusqu\'à %1$s</string>
    <string name="the_book_is_complete">Le livre est terminé.</string>
    <string name="time">Temps</string>
    <string name="date_added">Date d\'ajout</string>

@@ -1,16 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One library folder: its mark in a round, the folder's name over where it is, and a button to
-     drop it. -->
+     drop it. As high as that button, and no higher: the folders stand close to one another. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
-    android:minHeight="56dp"
     android:orientation="horizontal"
     android:paddingLeft="24dp"
-    android:paddingTop="8dp"
-    android:paddingRight="8dp"
-    android:paddingBottom="8dp">
+    android:paddingRight="8dp">
 
     <!-- The round is filled with a wash of the theme colour by the dialog. -->
     <FrameLayout

@@ -724,6 +724,7 @@
    <string name="bold_headings">כותרות מודגשות</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">צפו בסרטון הקצר הזה כדי לכבות את כל הפרסומות למשך שעה</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">כיבוי כל הפרסומות למשך 3 שעות לאחר צפייה בסרטון</string>
+   <string name="ads_off_until">הפרסומות כבויות עד %1$s</string>
    <string name="the_book_is_complete">הספר שלם.</string>
    <string name="time">זְמַן</string>
    <string name="date_added">תאריך הוספה</string>

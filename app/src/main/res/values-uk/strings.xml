@@ -724,6 +724,7 @@
    <string name="bold_headings">Жирний шрифт заголовків</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">Перегляньте це коротке відео, щоб вимкнути всю рекламу на 1 годину</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">Вимкнути всю рекламу на 3 години після відео</string>
+   <string name="ads_off_until">Рекламу вимкнено до %1$s</string>
    <string name="the_book_is_complete">Книга завершена.</string>
    <string name="time">Час</string>
    <string name="date_added">Дата додавання</string>

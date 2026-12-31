@@ -724,6 +724,7 @@
    <string name="bold_headings">Tučné nadpisy</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">Podívejte se na toto krátké video a vypněte všechny reklamy na 1 hodinu</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">Vypnout všechny reklamy na 3 hodiny po zhlédnutí videa</string>
+   <string name="ads_off_until">Reklamy jsou vypnuté do %1$s</string>
    <string name="the_book_is_complete">Kniha je kompletní.</string>
    <string name="time">Čas</string>
    <string name="date_added">Datum přidání</string>

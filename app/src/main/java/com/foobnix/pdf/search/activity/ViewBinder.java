@@ -38,8 +38,11 @@ public class ViewBinder {
     }
 
     public static View initRewardButton(AdsFragmentActivity a, int id) {
-        View showRewardVideo = a.findViewById(id);
+        return initRewardButton(a, a.<View>findViewById(id));
+    }
 
+    /** The row with the offer in a view that is not in the activity yet. */
+    public static View initRewardButton(AdsFragmentActivity a, View showRewardVideo) {
         try {
 
             if (a.isRewardActivated() || !a.isRewardLoaded()) {

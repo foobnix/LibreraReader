@@ -724,6 +724,7 @@
    <string name="bold_headings">Ceannteidil i gcló trom</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">Féach ar an bhfíseán gearr seo chun na fógraí go léir a mhúchadh ar feadh uair an chloig</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">Múch na fógraí go léir ar feadh 3 huaire an chloig tar éis físeáin</string>
+   <string name="ads_off_until">Tá na fógraí múchta go dtí %1$s</string>
    <string name="the_book_is_complete">Tá an leabhar críochnaithe.</string>
    <string name="time">Am</string>
    <string name="date_added">Dáta curtha leis</string>

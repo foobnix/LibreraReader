@@ -724,6 +724,7 @@
    <string name="bold_headings">Encapçalaments en negreta</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">Mira aquest vídeo curt per desactivar tots els anuncis durant 1 hora</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">Desactiva tots els anuncis durant 3 hores després d\'un vídeo</string>
+   <string name="ads_off_until">Els anuncis estan desactivats fins a les %1$s</string>
    <string name="the_book_is_complete">El llibre està complet.</string>
    <string name="time">Temps</string>
    <string name="date_added">Data afegida</string>

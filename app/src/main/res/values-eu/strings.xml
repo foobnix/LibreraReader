@@ -724,6 +724,7 @@
    <string name="bold_headings">Izenburu lodiak</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">Ikusi bideo labur hau iragarki guztiak ordubetez desaktibatzeko</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">Desaktibatu iragarki guztiak 3 orduz bideo baten ondoren</string>
+   <string name="ads_off_until">Iragarkiak desaktibatuta daude ordu honetara arte: %1$s</string>
    <string name="the_book_is_complete">Liburua osatuta dago.</string>
    <string name="time">Denbora</string>
    <string name="date_added">Gehitze data</string>

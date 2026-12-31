@@ -724,6 +724,7 @@
    <string name="bold_headings">தடித்த தலைப்புகள்</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_1_hour">1 மணி நேரத்திற்கு அனைத்து விளம்பரங்களையும் அணைக்க இந்த சிறிய வீடியோவைப் பாருங்கள்.</string>
    <string name="watch_this_short_video_to_turn_off_all_ads_for_3_hour">வீடியோவிற்குப் பிறகு 3 மணி நேரம் அனைத்து விளம்பரங்களையும் அணைக்கவும்</string>
+   <string name="ads_off_until">%1$s வரை விளம்பரங்கள் அணைக்கப்பட்டுள்ளன</string>
    <string name="the_book_is_complete">புத்தகம் முடிந்தது.</string>
    <string name="time">நேரம்</string>
    <string name="date_added">சேர்க்கப்பட்ட தேதி</string>

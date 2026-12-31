@@ -223,6 +223,14 @@ public class ADS {
         return true;
     }
 
+    /** When the hours without ads a video was watched for are over, or 0 if there are none now. */
+    public long rewardEnds(final Context c) {
+        if (!AppsConfig.isShowAdsInApp(c) || !isRewardActivated()) {
+            return 0;
+        }
+        return AppSP.get().rewardShowTime + TimeUnit.SECONDS.toMillis(REWARDS_HOURS_IN_SECONDS);
+    }
+
     public void showRewardedAd(Activity a, OnUserEarnedRewardListener listener) {
         if (a == null || a.isDestroyed() || a.isFinishing()) {
             return;

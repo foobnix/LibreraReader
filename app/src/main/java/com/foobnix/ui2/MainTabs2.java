@@ -581,6 +581,19 @@ public class MainTabs2 extends AdsFragmentActivity {
         }
     }
 
+    @Override
+    public void onRewardLoaded() {
+        super.onRewardLoaded();
+        updateRewardOffer();
+    }
+
+    private void updateRewardOffer() {
+        final PrefFragment2 prefs = findPrefFragment();
+        if (prefs != null) {
+            prefs.updateRewardOffer();
+        }
+    }
+
     /**
      * The preferences panel, wherever it is. It is the left drawer most of the time, and a tab of
      * its own when the user has asked for one.
@@ -864,6 +877,9 @@ public class MainTabs2 extends AdsFragmentActivity {
             @Override
             public void onDrawerStateChanged(int arg0) {
                 LOG.d("drawerLayout-onDrawerStateChanged", arg0);
+                if (arg0 != DrawerLayout.STATE_IDLE && !drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                    updateRewardOffer(); // on its way in: the hours without ads may be over by now
+                }
             }
 
             @Override
