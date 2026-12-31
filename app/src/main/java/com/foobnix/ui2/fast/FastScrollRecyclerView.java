@@ -59,6 +59,11 @@ public class FastScrollRecyclerView extends RecyclerView {
         }
     }
 
+    /** For an adapter that is not an indexer itself, such as one joined of several. */
+    public void setSectionIndexer(FastScroller.SectionIndexer indexer) {
+        mFastScroller.setSectionIndexer(indexer);
+    }
+
     public void myConfiguration() {
         setBubbleColor(TintUtil.color);
         setTrackColor(TintUtil.color);

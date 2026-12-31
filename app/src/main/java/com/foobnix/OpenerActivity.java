@@ -22,6 +22,7 @@ import com.foobnix.model.AppProfile;
 import com.foobnix.model.AppState;
 import com.foobnix.pdf.info.TintUtil;
 import com.foobnix.pdf.info.Android6;
+import com.foobnix.pdf.info.AppOpenAds;
 import com.foobnix.pdf.info.ExtUtils;
 import com.foobnix.pdf.info.R;
 import com.foobnix.pdf.info.TempBook;
@@ -282,7 +283,7 @@ public class OpenerActivity extends Activity {
             return;
         }
         LOG.d(TAG, "Open file", file);
-        ExtUtils.openFile(this, new FileMeta(file.getPath()));
+        AppOpenAds.open(this, () -> ExtUtils.openFile(this, new FileMeta(file.getPath())));
     }
 
     /**
@@ -336,12 +337,16 @@ public class OpenerActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        finish();
+        if (!AppOpenAds.isOver(this)) {
+            finish();
+        }
     }
 
     @Override
     protected void onStop() {
         super.onStop();
-        finish();
+        if (!AppOpenAds.isOver(this)) {
+            finish();
+        }
     }
 }

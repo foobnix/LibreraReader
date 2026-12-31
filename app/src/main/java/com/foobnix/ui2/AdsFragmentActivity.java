@@ -105,11 +105,6 @@ public abstract class AdsFragmentActivity extends FragmentActivity {
     protected void onPostCreate(Bundle savedInstanceState) {
         super.onPostCreate(savedInstanceState);
         FocusRing.install(getWindow());
-        if (AppsConfig.isShowAdsInApp(this)) {
-            if (this instanceof MainTabs2) {
-                ADS.get().showBanner(this);
-            }
-        }
 //           // if (this instanceof HorizontalViewActivity || this instanceof VerticalViewActivity) {
 //                ADS.get().loadRewardedAd(this, onRewardLoaded);
 //                ADS.get().loadInterstitial(this);
@@ -157,6 +152,9 @@ public abstract class AdsFragmentActivity extends FragmentActivity {
             ADS.get().loadRewardedAd(this, onRewardLoaded);
             ADS.get().loadInterstitial(this);
 
+        } else if (this instanceof MainTabs2) {
+            // The Pro version was installed while the banner stood here
+            ADS.get().onDestroyBanner();
         }
 
     }

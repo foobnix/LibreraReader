@@ -99,6 +99,9 @@
         <meta-data
             android:name="librera.ADMOB_REWARD"
             android:value="${admobRewardId}" />
+        <meta-data
+            android:name="librera.ADMOB_APP_OPEN_ID"
+            android:value="${admobAppOpenId}" />
 
 
         <provider

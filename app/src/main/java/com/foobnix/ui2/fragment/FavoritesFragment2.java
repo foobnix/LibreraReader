@@ -14,6 +14,7 @@ import androidx.core.util.Pair;
 import androidx.fragment.app.FragmentActivity;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.foobnix.pdf.info.ADS;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.android.utils.ResultResponse;
 import com.foobnix.android.utils.TxtUtils;
@@ -158,6 +159,7 @@ public class FavoritesFragment2 extends UIFragment<FileMeta> {
                          new CompoundButton.OnCheckedChangeListener() {
                              @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                                  AppState.get().isShowTestBooks = isChecked;
+                                 ADS.get().onTestAdsChanged(getActivity());
                                  populate();
                              }
                          });

@@ -57,6 +57,7 @@ import com.foobnix.android.utils.Views;
 import com.foobnix.dao2.FileMeta;
 import com.foobnix.model.AppProfile;
 import com.foobnix.model.AppState;
+import com.foobnix.pdf.info.ADS;
 import com.foobnix.pdf.info.Android6;
 import com.foobnix.pdf.info.AppsConfig;
 import com.foobnix.pdf.info.ExtUtils;
@@ -414,6 +415,12 @@ public class SearchFragment2 extends UIFragment<FileMeta> {
                                       searchEditText.getPaddingRight(),
                                       searchEditText.getPaddingBottom());
         }
+    }
+
+    /** The library's list has the ads banner, and no other: see ADS. */
+    @Override protected boolean isBannerOverList() {
+        return ADS.IS_BANNER_ENABLED && getId() == R.id.pager && getActivity() instanceof MainTabs2
+                && AppsConfig.isShowAdsInApp(getActivity());
     }
 
     public void onGridList() {
@@ -1224,14 +1231,14 @@ public class SearchFragment2 extends UIFragment<FileMeta> {
 
     public void showBookCount() {
         countBooks.setText("" + (recyclerView.getAdapter()
-                                             .getItemCount() - countTitles));
+                                             .getItemCount() - rowsOverList() - countTitles));
     }
 
     @Override public boolean isBackPressed() {
         if (recyclerView == null) {
             return false;
         }
-        if (recyclerView.getAdapter() instanceof FileMetaAdapter) {
+        if (!isListOf(authorsAdapter)) {
             String searchText = searchEditText.getText()
                                               .toString();
             if (TxtUtils.isEmpty(searchText)) {

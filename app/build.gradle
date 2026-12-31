@@ -7,8 +7,8 @@ def taskName = getGradle().getStartParameter().getTaskRequests().toString()
 
 
 ext {
-    FDroidCodeNumber = 7947
-    FDroidVersionNumber = "10.3.10"
+    FDroidCodeNumber = 7951
+    FDroidVersionNumber = "10.3.11"
 }
 
 
@@ -48,6 +48,8 @@ android {
     namespace = "com.foobnix.pdf.info"
 
     defaultConfig {
+        // Only the flavours that have an ad unit for it name one
+        manifestPlaceholders = [admobAppOpenId: ""]
         namespace = "com.foobnix.pdf.info"
         minSdk = libs.versions.minSdk.get().toInteger()
         targetSdk = libs.versions.targetSdk.get().toInteger()
@@ -200,6 +202,7 @@ android {
                     admobBannerId: librera_admobBannerId,
                     admobFullId  : librera_admobFullId,
                     admobRewardId  : librera_admobRewardId,
+                    admobAppOpenId : project.findProperty("librera_admobAppOpenId") ?: "",
                     appSafeMode  : "false"
             ]
         }
@@ -233,6 +236,7 @@ android {
                     admobBannerId: pdf_classic_admobBannerId,
                     admobFullId  : pdf_classic_admobFullId,
                     admobRewardId: pdf_classic_admobRewardId,
+                    admobAppOpenId: project.findProperty("pdf_classic_admobAppOpenId") ?: "",
                     appSafeMode  : "true"
             ]
         }
@@ -249,6 +253,7 @@ android {
                     admobBannerId: ebooka_admobBannerId,
                     admobFullId  : ebooka_admobFullId,
                     admobRewardId: ebooka_admobRewardId,
+                    admobAppOpenId: project.findProperty("ebooka_admobAppOpenId") ?: "",
                     appSafeMode  : "false"
             ]
         }
@@ -265,6 +270,7 @@ android {
                     admobBannerId: pdf_v2_admobBannerId,
                     admobFullId  : pdf_v2_admobFullId,
                     admobRewardId: pdf_v2_admobRewardId,
+                    admobAppOpenId: project.findProperty("pdf_v2_admobAppOpenId") ?: "",
                     appSafeMode  : "false"
             ]
         }
@@ -281,6 +287,7 @@ android {
                     admobBannerId: tts_reader_admobBannerId,
                     admobFullId  : tts_reader_admobFullId,
                     admobRewardId: tts_reader_admobRewardId,
+                    admobAppOpenId: project.findProperty("tts_reader_admobAppOpenId") ?: "",
                     appSafeMode  : "false"
             ]
         }
@@ -297,6 +304,7 @@ android {
                     admobBannerId: epub_reader_admobBannerId,
                     admobFullId  : epub_reader_admobFullId,
                     admobRewardId: epub_reader_admobRewardId,
+                    admobAppOpenId: project.findProperty("epub_reader_admobAppOpenId") ?: "",
                     appSafeMode  : "false"
             ]
         }

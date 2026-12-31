@@ -21,6 +21,7 @@ import com.foobnix.android.utils.TxtUtils;
 import com.foobnix.ext.CacheZipUtils;
 import com.foobnix.hypen.HypenUtils;
 import com.foobnix.pdf.info.ADS;
+import com.foobnix.pdf.info.AppOpenAds;
 import com.foobnix.pdf.info.AppsConfig;
 import com.foobnix.pdf.info.IMG;
 import com.foobnix.pdf.info.Prefs;
@@ -79,6 +80,7 @@ public class LibreraApp extends Application {
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityResumed(final Activity activity) {
                 resumed.set(activity);
+                AppOpenAds.onActivityResumed(activity);
             }
 
             @Override public void onActivityPaused(final Activity activity) {
@@ -90,12 +92,15 @@ public class LibreraApp extends Application {
             }
 
             @Override public void onActivityCreated(final Activity activity, final Bundle state) {
+                AppOpenAds.onActivityCreated(activity, state != null);
             }
 
             @Override public void onActivityStarted(final Activity activity) {
+                AppOpenAds.onActivityStarted(activity);
             }
 
             @Override public void onActivityStopped(final Activity activity) {
+                AppOpenAds.onActivityStopped();
             }
 
             @Override public void onActivitySaveInstanceState(final Activity activity, final Bundle state) {

@@ -11,12 +11,6 @@
         android:layout_width="match_parent"
         android:layout_height="0dp" />
 
-    <FrameLayout
-        android:id="@+id/adFrame1"
-        android:visibility="gone"
-        android:layout_marginTop="2dip"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
 
 
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -104,12 +98,6 @@
 
                     </FrameLayout>
 
-                    <FrameLayout
-                        android:layout_marginTop="2dp"
-                        android:layout_marginBottom="2dp"
-                        android:id="@+id/adFrame2"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
 
                 </LinearLayout>
 

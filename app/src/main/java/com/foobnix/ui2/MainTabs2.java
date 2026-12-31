@@ -649,7 +649,7 @@ public class MainTabs2 extends AdsFragmentActivity {
 
     /**
      * Keeps the floating bar clear of the system's buttons - only by as much of them as lies
-     * under it: with an ad beneath, the ad stands between the two and nothing is kept.
+     * under it.
      */
     private void placeFloatingBar() {
         if (indicator == null || !SlidingTabLayout.isFloating()) {
@@ -940,8 +940,7 @@ public class MainTabs2 extends AdsFragmentActivity {
         if (SlidingTabLayout.isFloating()) {
             // The bar floats clear of the system's own buttons, which the page now runs
             // under rather than stopping above.
-            // Placed again whenever what holds it is laid out anew - an ad coming in under the
-            // bar lifts it off the system's buttons.
+            // Placed again whenever what holds it is laid out anew.
             final View barHolder = (View) indicator.getParent();
             barHolder.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> indicator.post(this::placeFloatingBar));
             indicator.post(this::placeFloatingBar);

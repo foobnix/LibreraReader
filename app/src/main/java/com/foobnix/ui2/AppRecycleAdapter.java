@@ -42,6 +42,15 @@ public abstract class AppRecycleAdapter<K, T extends RecyclerView.ViewHolder> ex
         return items.size();
     }
 
+    /**
+     * A row is known by its place, for a list that asked for ids at all: read again whole, it
+     * then keeps the views of its rows on the screen and fills them anew.
+     */
+    @Override
+    public long getItemId(int position) {
+        return hasStableIds() ? position : RecyclerView.NO_ID;
+    }
+
     public void setOnItemClickListener(ResultResponse<K> onItemClickListener) {
         this.onItemClickListener = onItemClickListener;
     }

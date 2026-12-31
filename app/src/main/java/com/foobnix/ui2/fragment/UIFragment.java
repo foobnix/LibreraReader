@@ -30,6 +30,7 @@ import android.widget.LinearLayout;
 import androidx.core.graphics.drawable.RoundedBitmapDrawable;
 import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory;
 import androidx.core.util.Pair;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
@@ -37,6 +38,7 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
@@ -57,6 +59,7 @@ import com.foobnix.pdf.info.R;
 import com.foobnix.pdf.info.TintUtil;
 import com.foobnix.model.LibreraSafSync;
 import com.foobnix.pdf.info.ExtUtils;
+import com.foobnix.pdf.info.ADS;
 import com.foobnix.pdf.info.model.BookCSS;
 import com.foobnix.pdf.info.view.MyProgressBar;
 import com.foobnix.pdf.info.wrapper.DocumentController;
@@ -67,11 +70,13 @@ import com.foobnix.pdf.search.activity.msg.UpdateAllFragments;
 import com.foobnix.sys.TempHolder;
 import com.foobnix.ui2.MainTabs2;
 import com.foobnix.ui2.adapter.AuthorsAdapter2;
+import com.foobnix.ui2.adapter.BannerAdapter;
 import com.foobnix.ui2.adapter.DefaultListeners;
 import com.foobnix.ui2.adapter.FileMetaAdapter;
 import com.foobnix.ui2.adapter.SafeGridLayoutManager;
 import com.foobnix.ui2.fast.FastScrollRecyclerView;
 import com.foobnix.ui2.fast.FastScrollStateChangeListener;
+import com.foobnix.ui2.fast.FastScroller;
 
 import org.ebookdroid.common.settings.books.SharedBooks;
 import org.greenrobot.eventbus.EventBus;
@@ -80,7 +85,9 @@ import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.Arrays;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public abstract class UIFragment<T> extends Fragment {
     public static String INTENT_TINT_CHANGE = "INTENT_TINT_CHANGE";
@@ -956,6 +963,10 @@ public abstract class UIFragment<T> extends Fragment {
 
     @Override
     public void onDestroyView() {
+        if (!withBanner.isEmpty()) {
+            ADS.get().removeBannerList(recyclerView);
+            withBanner.clear();
+        }
         // A list read for this view is not shown in the next one: that one reads its own
         populateGeneration++;
         populateAgain = true;
@@ -1069,6 +1080,80 @@ public abstract class UIFragment<T> extends Fragment {
         }
     };
 
+    /** Each adapter this page shows with the banner over it. Joined once: the two are listened to. */
+    private final Map<RecyclerView.Adapter<?>, ConcatAdapter> withBanner = new HashMap<>();
+
+    /** Whether the list of this page is to have the ads banner for its first row. */
+    protected boolean isBannerOverList() {
+        return false;
+    }
+
+    /** How many rows of the list stand over its own first one. */
+    protected int rowsOverList() {
+        return recyclerView != null && recyclerView.getAdapter() instanceof ConcatAdapter ? 1 : 0;
+    }
+
+    /** Whether the list shows this adapter, with the banner over it or without. */
+    protected boolean isListOf(RecyclerView.Adapter<?> content) {
+        RecyclerView.Adapter<?> shown = recyclerView.getAdapter();
+        return shown != null && (shown == content || shown == withBanner.get(content));
+    }
+
+    /** Shows the adapter in the list of this page, under the banner where there is one. */
+    protected void setListAdapter(final RecyclerView.Adapter<?> content) {
+        ConcatAdapter joined = withBanner.get(content);
+        if (joined == null && isBannerOverList()) {
+            joined = BannerAdapter.join(content);
+            if (joined != null) {
+                withBanner.put(content, joined);
+            }
+        }
+        if (joined == null) {
+            recyclerView.setAdapter(content);
+            return;
+        }
+        recyclerView.setAdapter(joined);
+        if (recyclerView instanceof FastScrollRecyclerView && content instanceof FastScroller.SectionIndexer) {
+            ((FastScrollRecyclerView) recyclerView).setSectionIndexer(
+                    row -> ((FastScroller.SectionIndexer) content).getSectionText(Math.max(0, row - rowsOverList())));
+        }
+        ADS.get().setBannerList(getActivity(), recyclerView);
+    }
+
+    /** The mode the list was last built for by {@link #onGridList}. */
+    private int shownMode = -1;
+
+    /**
+     * Builds the list anew in the mode it is in already, all but the banner: a tab come back to
+     * after a book was read does it, and the ad, a WebView, blinks when taken off the window and
+     * put back. The rows are made again and not only filled: their look may have been changed.
+     */
+    private boolean rebuildUnderBanner(final int mode, final RecyclerView.Adapter<?> content) {
+        final ConcatAdapter joined = withBanner.get(content);
+        if (mode != shownMode || joined == null || recyclerView.getAdapter() != joined) {
+            return false;
+        }
+        if (recyclerView.getLayoutManager() instanceof GridLayoutManager) {
+            if (mode != AppState.MODE_LIST_COMPACT) {
+                gridColumnDP = AppState.get().coverBigSize;
+            }
+            ((GridLayoutManager) recyclerView.getLayoutManager()).setSpanCount(gridColumns());
+        }
+        // Without the animation of rows going and coming
+        final RecyclerView list = recyclerView;
+        final RecyclerView.ItemAnimator animator = list.getItemAnimator();
+        if (animator != null) {
+            list.setItemAnimator(null);
+            OneShotPreDrawListener.add(list, () -> {
+                list.setItemAnimator(animator);
+                list.getRecycledViewPool().clear(); // the old rows, of no use to the new
+            });
+        }
+        joined.removeAdapter(content);
+        joined.addAdapter(content);
+        return true;
+    }
+
     public void onGridList(int mode,
                            ImageView onGridlList,
                            final FileMetaAdapter searchAdapter,
@@ -1080,6 +1165,14 @@ public abstract class UIFragment<T> extends Fragment {
             PopupHelper.updateGridOrListIcon(onGridlList, mode);
         }
 
+        if (rebuildUnderBanner(mode, isListOf(searchAdapter) ? searchAdapter : authorsAdapter)) {
+            if (recyclerView instanceof FastScrollRecyclerView) {
+                ((FastScrollRecyclerView) recyclerView).myConfiguration();
+            }
+            return;
+        }
+        shownMode = mode;
+
         gridColumnDP = 0;
         recyclerView.removeOnLayoutChangeListener(onGridResize);
         recyclerView.addOnLayoutChangeListener(onGridResize);
@@ -1088,7 +1181,7 @@ public abstract class UIFragment<T> extends Fragment {
             RecyclerView.LayoutManager mLayoutManager = new LinearLayoutManager(getActivity());
             recyclerView.setLayoutManager(mLayoutManager);
             searchAdapter.setAdapterType(FileMetaAdapter.ADAPTER_LIST);
-            recyclerView.setAdapter(searchAdapter);
+            setListAdapter(searchAdapter);
 
         } else if (mode == AppState.MODE_COVERS || mode == AppState.MODE_GRID) {
             gridColumnDP = AppState.get().coverBigSize;
@@ -1099,9 +1192,13 @@ public abstract class UIFragment<T> extends Fragment {
             mGridManager.setSpanSizeLookup(new SpanSizeLookup() {
 
                 @Override
-                public int getSpanSize(int pos) {
+                public int getSpanSize(int row) {
                     final int num = mGridManager.getSpanCount();
-                    if (pos < 0 || pos >= searchAdapter.getItemCount()) {
+                    final int pos = row - rowsOverList();
+                    if (pos < 0) {
+                        return num;
+                    }
+                    if (pos >= searchAdapter.getItemCount()) {
                         return 1;
                     }
 
@@ -1139,13 +1236,13 @@ public abstract class UIFragment<T> extends Fragment {
 
             searchAdapter.setAdapterType(mode == AppState.MODE_COVERS ? FileMetaAdapter.ADAPTER_COVERS : FileMetaAdapter.ADAPTER_GRID);
             recyclerView.setLayoutManager(mGridManager);
-            recyclerView.setAdapter(searchAdapter);
+            setListAdapter(searchAdapter);
 
         } else if (Arrays.asList(AppState.MODE_PUBLICATION_DATE, AppState.MODE_PUBLISHER, AppState.MODE_AUTHORS, AppState.MODE_SERIES, AppState.MODE_GENRE, AppState.MODE_USER_TAGS, AppState.MODE_KEYWORDS, AppState.MODE_LANGUAGES)
                          .contains(mode)) {
             RecyclerView.LayoutManager mLayoutManager = new LinearLayoutManager(getActivity());
             recyclerView.setLayoutManager(mLayoutManager);
-            recyclerView.setAdapter(authorsAdapter);
+            setListAdapter(authorsAdapter);
         } else if (mode == AppState.MODE_LIST_COMPACT) {
             gridColumnDP = 300;
             gridMinColumns = 2;
@@ -1154,10 +1251,14 @@ public abstract class UIFragment<T> extends Fragment {
             mGridManager.setSpanSizeLookup(new SpanSizeLookup() {
 
                 @Override
-                public int getSpanSize(int pos) {
+                public int getSpanSize(int row) {
                     final int num = mGridManager.getSpanCount();
+                    final int pos = row - rowsOverList();
+                    if (pos < 0) {
+                        return num;
+                    }
 
-                    if (pos < 0 || pos >= searchAdapter.getItemCount()) {
+                    if (pos >= searchAdapter.getItemCount()) {
                         return 1;
                     }
 
@@ -1182,7 +1283,7 @@ public abstract class UIFragment<T> extends Fragment {
 
             searchAdapter.setAdapterType(FileMetaAdapter.ADAPTER_LIST_COMPACT);
             recyclerView.setLayoutManager(mGridManager);
-            recyclerView.setAdapter(searchAdapter);
+            setListAdapter(searchAdapter);
 
         }
 
@@ -1196,6 +1297,9 @@ public abstract class UIFragment<T> extends Fragment {
             return false;
         }
         View childAt = recyclerView.getChildAt(0);
+        if (childAt != null && recyclerView.getChildAdapterPosition(childAt) < rowsOverList() && recyclerView.getChildCount() > 1) {
+            childAt = recyclerView.getChildAt(1); // the banner: scrolled by a book's height all the same
+        }
         if (childAt == null) {
             return false;
         }
