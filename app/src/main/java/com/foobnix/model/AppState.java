@@ -593,6 +593,8 @@ public class AppState {
     public String ttsVoice = "";
     @IgnoreHashCode public boolean ttsReadBySentences = true;
     @IgnoreHashCode public boolean ttsPauseAfterParagraph = false;
+    /** Sentences are made while the ones before them play: no gaps with a voice slow to begin. */
+    @IgnoreHashCode public boolean ttsAhead = false;
     @IgnoreHashCode public boolean isTTSHighlightReading = true;
     @IgnoreHashCode public String ttsSentecesDivs = TTS_PUNCUATIONS;
     @IgnoreHashCode public boolean ttsTunnOnLastWord = false;

@@ -328,6 +328,12 @@
             android:layout_height="wrap_content"
             android:text="@string/pause_after_paragraph" />
 
+        <CheckBox
+            android:id="@+id/ttsAhead"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/tts_prepare_ahead" />
+
 
 
         <CheckBox

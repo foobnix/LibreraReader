@@ -12,12 +12,14 @@ import android.content.pm.ResolveInfo;
 import android.media.MediaPlayer.OnCompletionListener;
 import android.provider.Settings;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.TextToSpeech.EngineInfo;
 import android.speech.tts.TextToSpeech.OnInitListener;
+import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.TextToSpeech.OnUtteranceCompletedListener;
 import android.speech.tts.Voice;
 import android.support.v4.media.session.MediaSessionCompat;
@@ -70,6 +72,7 @@ public class TTSEngine {
     public static final String FINISHED_SIGNAL = "Finished";
     public static final String STOP_SIGNAL = "Stoped";
     public static final String UTTERANCE_ID_DONE = "LirbiReader";
+    private static final String UTTERANCE_ID_PAUSE = "Temp";
     public static final String UNKNOWN = "---";
     public static final String WAV = ".wav";
     public static final String MP3 = ".mp3";
@@ -224,6 +227,7 @@ public class TTSEngine {
             initializationFailed = false;
             pendingText = null;
             lateInitListeners.clear();
+            stopAhead();
             final TextToSpeech old = ttsEngine;
             ttsEngine = null;
             if (old != null) {
@@ -779,6 +783,8 @@ public class TTSEngine {
         synchronized (helpObject) {
             pendingText = null;
 
+            progress = null;
+            stopAhead();
             if (ttsEngine != null) {
                 if (Build.VERSION.SDK_INT >= 15) {
                     ttsEngine.setOnUtteranceProgressListener(null);
@@ -807,6 +813,146 @@ public class TTSEngine {
         synchronized (helpObject) {
             speekLocked(text);
         }
+    }
+
+    /** Told of what is read, whichever way it is; see {@link #setProgressListener}. */
+    private UtteranceProgressListener progress;
+
+    /** Set instead of asking the engine itself: while sentences are made ahead it reports files. */
+    public void setProgressListener(final UtteranceProgressListener listener) {
+        synchronized (helpObject) {
+            progress = listener;
+            final TextToSpeech engine = getTTS();
+            if (engine != null && !isAhead()) {
+                engine.setOnUtteranceProgressListener(listener);
+            }
+        }
+    }
+
+    public boolean isAhead() {
+        return AppState.get().ttsAhead && AppState.get().ttsPauseDuration > 0 && !isMp3();
+    }
+
+    /** Made when it is first needed: this class is there before the app is. */
+    private volatile SpeechAhead ahead;
+
+    private SpeechAhead ahead() {
+        if (ahead == null) {
+            ahead = new SpeechAhead(new File(LibreraApp.context.getCacheDir(), "speech-ahead"), voice, new SpeechTrack());
+        }
+        return ahead;
+    }
+
+    private void stopAhead() {
+        final SpeechAhead now = ahead;
+        if (now != null) {
+            now.stop();
+        }
+    }
+
+    private final SpeechAhead.Voice voice = new SpeechAhead.Voice() {
+        @Override public boolean toFile(final String text, final File file, final String id) {
+            final TextToSpeech engine = ttsEngine;
+            return engine != null
+                    && engine.synthesizeToFile(text, new Bundle(), file, id) == TextToSpeech.SUCCESS;
+        }
+
+        @Override public boolean aloud(final String text, final String id) {
+            LOG.d(TAG, "ahead: spoken the ordinary way", text);
+            final TextToSpeech engine = ttsEngine;
+            return engine != null
+                    && engine.speak(text, TextToSpeech.QUEUE_ADD, new Bundle(), id) == TextToSpeech.SUCCESS;
+        }
+
+        @Override public void stop() {
+            final TextToSpeech engine = ttsEngine;
+            if (engine != null) {
+                engine.stop();
+            }
+        }
+    };
+
+    private final UtteranceProgressListener aheadAnswers = new UtteranceProgressListener() {
+        @Override public void onStart(String utteranceId) {
+        }
+
+        @Override public void onDone(String utteranceId) {
+            ahead.made(utteranceId);
+        }
+
+        @Override public void onError(String utteranceId) {
+            ahead.failed(utteranceId);
+        }
+
+        @Override public void onStop(String utteranceId, boolean interrupted) {
+            ahead.failed(utteranceId);
+        }
+    };
+
+    /** The text of a part as it is spoken, or null when it is passed over. */
+    private static String spokenPart(final String part) {
+        final String big = part.trim();
+        if (TxtUtils.isEmpty(big) || big.length() == 1 && !Character.isLetterOrDigit(big.charAt(0))
+                || big.contains(TxtUtils.TTS_SKIP)) {
+            return null;
+        }
+        return big;
+    }
+
+    /** The page as {@link #speekLocked} hands it to the engine, given to {@link SpeechAhead} instead. */
+    private void speakAhead(final String[] parts) {
+        final List<SpeechAhead.Item> items = new ArrayList<SpeechAhead.Item>();
+        for (int i = AppSP.get().lastBookParagraph; i < parts.length; i++) {
+            final String big = spokenPart(parts[i]);
+            if (big == null) {
+                continue;
+            }
+            if (big.contains(TxtUtils.TTS_STOP)) {
+                items.add(SpeechAhead.Item.stop(STOP_SIGNAL));
+            }
+            if (big.contains(TxtUtils.TTS_NEXT)) {
+                break;
+            }
+            items.add(SpeechAhead.Item.speech(FINISHED_SIGNAL + i, big));
+            items.add(SpeechAhead.Item.silence(UTTERANCE_ID_PAUSE, AppState.get().ttsPauseDuration));
+        }
+        items.add(SpeechAhead.Item.silence(UTTERANCE_ID_DONE, 0));
+
+        final AppState state = AppState.get();
+        final UtteranceProgressListener to = progress;
+        ttsEngine.setOnUtteranceProgressListener(aheadAnswers);
+        ahead().play(enginePackage + "|" + state.ttsVoice + "|" + state.ttsLanguage + "|" + state.ttsSpeed + "|" + state.ttsPitch,
+                items, new SpeechAhead.Listener() {
+                    @Override public void onStart(String id) {
+                        if (to != null) {
+                            to.onStart(id);
+                        }
+                    }
+
+                    @Override public void onDone(String id) {
+                        if (to != null) {
+                            to.onDone(id);
+                        }
+                    }
+                });
+    }
+
+    /** What the next page will be read from, so its first sentences are there when it is turned to. */
+    void readAhead(final String text) {
+        if (!isAhead() || TxtUtils.isEmpty(text)) {
+            return;
+        }
+        final List<String> next = new ArrayList<String>();
+        for (String part : text.split(TxtUtils.TTS_PAUSE)) {
+            final String big = spokenPart(part);
+            if (big != null) {
+                if (big.contains(TxtUtils.TTS_NEXT) || next.size() == SpeechAhead.AHEAD) {
+                    break;
+                }
+                next.add(big);
+            }
+        }
+        ahead().readAhead(next);
     }
 
     @TargetApi(Build.VERSION_CODES.LOLLIPOP) private void speekLocked(final String text) {
@@ -851,6 +997,13 @@ public class TTSEngine {
 
         if (AppState.get().ttsPauseDuration > 0 && text.contains(TxtUtils.TTS_PAUSE)) {
             String[] parts = text.split(TxtUtils.TTS_PAUSE);
+            if (isAhead()) {
+                speakAhead(parts);
+                return;
+            }
+            if (progress != null) {
+                ttsEngine.setOnUtteranceProgressListener(progress);
+            }
             ttsEngine.playSilence(0l, TextToSpeech.QUEUE_FLUSH, mapTemp);
             for (int i = AppSP.get().lastBookParagraph; i < parts.length; i++) {
 
@@ -891,6 +1044,10 @@ public class TTSEngine {
         } else {
             String textToPlay = text.replace(TxtUtils.TTS_PAUSE, "");
             LOG.d("pageHTML-parts-single", text);
+            stopAhead();
+            if (progress != null) {
+                ttsEngine.setOnUtteranceProgressListener(progress);
+            }
             ttsEngine.speak(textToPlay, TextToSpeech.QUEUE_FLUSH, map);
         }
 
@@ -912,6 +1069,11 @@ public class TTSEngine {
             return player != null && (mpPrepared ? mp3Started && !mp3PausedForFocus : mpStartWhenPrepared);
         }
 
+        // Sentences made ahead are played here, not by the engine
+        final SpeechAhead playing = ahead;
+        if (playing != null && playing.isBusy()) {
+            return true;
+        }
         // Asked all the time on the main thread. An engine still connecting speaks nothing yet,
         // and asking it would wait until it is connected (ANR, 10.2.51)
         final TextToSpeech engine = ttsEngine;

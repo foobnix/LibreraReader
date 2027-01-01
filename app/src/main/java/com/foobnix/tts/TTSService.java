@@ -1337,6 +1337,57 @@ import java.util.concurrent.Executors;
     /** Which of the places with the anchor's words the next page read starts from. */
     private volatile int anchorOccurrence;
 
+    /**
+     * @return {what is read on a page, with what the page before left over in front of it; what
+     *         this one leaves for the next}
+     */
+    private static String[] readingOf(String preText, int pageNumber, int pageCount, String pageHTML) {
+        final boolean whole = pageNumber + 1 >= pageCount || AppState.get().ttsTunnOnLastWord;
+        final String[] parts = TxtUtils.getParts(pageHTML);
+        String firstPart = whole ? pageHTML : parts[0];
+        if (TxtUtils.isNotEmpty(preText)) {
+            if (preText.charAt(preText.length() - 1) == '-') {
+                firstPart = TxtUtils.replaceLast(preText, "-", "") + firstPart;
+            } else {
+                firstPart = preText + " " + firstPart;
+            }
+        }
+        return new String[]{firstPart, whole ? "" : parts[1]};
+    }
+
+    /** Where sentences are made ahead, the next page's first ones too, or each turn is a gap. */
+    private void prepareNextPage(final String preText, final int next, final int pageCount) {
+        if (!TTSEngine.get().isAhead() || next >= pageCount || bookExecutor.isShutdown()) {
+            return;
+        }
+        final int request = playRequest;
+        bookExecutor.execute(() -> {
+            if (request != playRequest) {
+                return;
+            }
+            try {
+                final CodecDocument dc = getDC();
+                // The WebView's pages are its own affair, and it reads them ahead by itself
+                if (dc == null || dc instanceof FoliateDocument || dc.getPageCount() != pageCount) {
+                    return;
+                }
+                final CodecPage page = dc.getPage(next);
+                final String pageHTML = page.getPageHTML();
+                page.recycle();
+                if (TxtUtils.isEmpty(pageHTML)) {
+                    return;
+                }
+                final String html = TxtUtils.replaceHTMLforTTS(pageHTML,
+                        AppState.get().ttsPauseAfterParagraph && ExtUtils.isTextFomat(AppSP.get().lastBookPath));
+                if (TxtUtils.isNotEmpty(html) && request == playRequest) {
+                    TTSEngine.get().readAhead(readingOf(preText, next, pageCount, html)[0]);
+                }
+            } catch (Exception e) {
+                LOG.e(e);
+            }
+        });
+    }
+
     private void speakPage(String preText, final int pageNumber, String anchor, int pageCount, String pageHTML) {
         AppSP.get().lastBookPage = pageNumber;
         EventBus.getDefault()
@@ -1393,34 +1444,20 @@ import java.util.concurrent.Executors;
         }
         emptyPageCount = 0;
 
-        String[] parts = TxtUtils.getParts(pageHTML);
-        String firstPart =
-                pageNumber + 1 >= AppSP.get().lastBookPageCount || AppState.get().ttsTunnOnLastWord ? pageHTML :
-                        parts[0];
-        final String secondPart =
-                pageNumber + 1 >= AppSP.get().lastBookPageCount || AppState.get().ttsTunnOnLastWord ? "" : parts[1];
-
-        if (TxtUtils.isNotEmpty(preText)) {
-            char last = preText.charAt(preText.length() - 1);
-            if (last == '-') {
-                preText = TxtUtils.replaceLast(preText, "-", "");
-                firstPart = preText + firstPart;
-            } else {
-                firstPart = preText + " " + firstPart;
-            }
-        }
+        final String[] reading = readingOf(preText, pageNumber, pageCount, pageHTML);
+        final String firstPart = reading[0];
+        final String secondPart = reading[1];
         final String preText1 = preText;
         ReadingHighlight.prepare(pageNumber, readingWords, firstPart);
 
         if (Build.VERSION.SDK_INT >= 15) {
-            final TextToSpeech engine = TTSEngine.get().getTTS();
-            if (engine == null) {
+            if (TTSEngine.get().getTTS() == null) {
                 LOG.d(TAG, "speakPage", "no engine to read with");
                 stopMediaSesstionAndReleaweWakeLock();
                 EventBus.getDefault().post(new TtsStatus());
                 return;
             }
-            engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            TTSEngine.get().setProgressListener(new UtteranceProgressListener() {
                          @Override public void onStart(String utteranceId) {
                              LOG.d(TAG, "onUtteranceCompleted onStart", utteranceId);
                              // Reading was asked for before the engine was ready, and the state
@@ -1525,6 +1562,7 @@ import java.util.concurrent.Executors;
 
         TTSEngine.get()
                  .speek(firstPart);
+        prepareNextPage(secondPart, pageNumber + 1, pageCount);
 
         TTSNotification.show(AppSP.get().lastBookPath, pageNumber + 1, pageCount);
         LOG.d("TtsStatus send");

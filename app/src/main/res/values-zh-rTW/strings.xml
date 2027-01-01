@@ -556,6 +556,7 @@
    <string name="show_footnotes_directly_in_text">顯示文本腳注</string>
    <string name="read_by_sentences">符號後短暫停頓</string>
    <string name="pause_after_paragraph">段落後短暫停頓（文字書籍）</string>
+   <string name="tts_prepare_ahead">提前準備句子（慢速語音也無停頓）</string>
    <string name="tts_highlight_reading">醒目標示正在朗讀的文字</string>
    <string name="do_not_read_characters">不讀字符</string>
    <string name="show_in_scroll_mode">滾動模式顯示</string>

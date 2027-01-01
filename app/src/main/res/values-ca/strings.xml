@@ -556,6 +556,7 @@
    <string name="show_footnotes_directly_in_text">Notes al text (en lloc de notes a peu de pàgina)</string>
    <string name="read_by_sentences">Una pausa curta després del símbol</string>
    <string name="pause_after_paragraph">Una pausa curta després del paràgraf (llibres de text)</string>
+   <string name="tts_prepare_ahead">Prepara les frases per endavant (sense buits amb veus lentes)</string>
    <string name="tts_highlight_reading">Ressalta el text que s\'està llegint</string>
    <string name="do_not_read_characters">Ometre els símbols:</string>
    <string name="show_in_scroll_mode">Mode de desplaçament</string>
