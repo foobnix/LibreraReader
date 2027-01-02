@@ -31,9 +31,10 @@ class FoliateIndex {
      * Bumped when the bridge lays a page out differently for the same settings, which the key
      * cannot see otherwise. 2: the root font size became !important. 3: forced page breaks are
      * dropped. 4: a MOBI {@code <font size>} is sized against the text around it, and the root
-     * size is worked out in the system's density rather than the WebView's.
+     * size is worked out in the system's density rather than the WebView's. 5: the columns are
+     * exactly a page apart, so a long section no longer ends a page late.
      */
-    private static final int FORMAT = 4;
+    private static final int FORMAT = 5;
 
     /** Pages in each section, in spine order. At least 1 each, so no section is unreachable. */
     private final int[] sectionPages;

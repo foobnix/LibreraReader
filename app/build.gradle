@@ -7,8 +7,8 @@ def taskName = getGradle().getStartParameter().getTaskRequests().toString()
 
 
 ext {
-    FDroidCodeNumber = 7967
-    FDroidVersionNumber = "10.3.15"
+    FDroidCodeNumber = 7971
+    FDroidVersionNumber = "10.3.16"
 }
 
 

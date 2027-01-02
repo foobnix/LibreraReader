@@ -306,7 +306,7 @@ class View {
         this.setImageSize()
         this.expand()
     }
-    columnize({ width, height, gap, columnWidth }) {
+    columnize({ width, height, gap, halfGap, columnWidth }) {
         const vertical = this.#vertical
         this.#size = vertical ? height : width
 
@@ -319,7 +319,7 @@ class View {
             ...(vertical
                 ? { 'width': `${width}px` }
                 : { 'height': `${height}px` }),
-            'padding': vertical ? `${gap / 2}px 0` : `0 ${gap / 2}px`,
+            'padding': vertical ? `${halfGap}px 0` : `0 ${halfGap}px`,
             'overflow': 'hidden',
             // force wrap long words
             'overflow-wrap': 'break-word',
@@ -711,7 +711,15 @@ export class Paginator extends HTMLElement {
         //     f(x) = x / (1 + x).
         // But we want to keep the outer padding, and make the inner gap bigger.
         // So we apply the inverse, f⁻¹ = -x / (x - 1) to the column gap.
-        const gap = -g / (g - 1) * size
+        // Librera: the columns lie a page apart only if the padding, half the gap, is exactly half
+        // of it. The browser keeps lengths in 1/64 of a device pixel and drops the rest, so an odd
+        // gap made the step 1/64 longer than the page, and a section of thousands of pages (an FB2)
+        // slid: 33 pixels to the right by page 2100, with the words of the page before coming in on
+        // the left. An even number of units; the quarter unit is so that none is lost in rounding.
+        const unit = 1 / 64 / (globalThis.devicePixelRatio || 1)
+        const halfUnits = Math.floor(-g / (g - 1) * size / 2 / unit)
+        const gap = halfUnits ? (halfUnits * 2 + 0.25) * unit : 0
+        const halfGap = halfUnits ? (halfUnits + 0.25) * unit : 0
 
         const flow = this.getAttribute('flow')
         if (flow === 'scrolled') {
@@ -749,7 +757,7 @@ export class Paginator extends HTMLElement {
         this.#header.replaceChildren(...heads)
         this.#footer.replaceChildren(...feet)
 
-        return { height, width, margin, gap, columnWidth }
+        return { height, width, margin, gap, halfGap, columnWidth }
     }
     render() {
         if (!this.#view) return

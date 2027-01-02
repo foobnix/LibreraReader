@@ -313,14 +313,45 @@ const normalize = (rect, offset, size) => {
 }
 
 /**
- * Whether a word's box on one line is this page's, which is more than touching it. A column of
- * text can be wider than the step between pages, so the last word of every line of the page before
- * reaches a few pixels into this one, and read as this page's those words are spoken at its top,
- * one from each line. A word goes with the page its middle is on.
+ * Whether a word's box on one line is this page's, which is more than touching it. The columns lie
+ * as far apart as the paginator's container is long, and that is shorter than the page by the
+ * margins outside it: the end of every line of the page before can reach into that margin. It is
+ * clipped there, so it is not seen, but taken for this page's those words are spoken at its top,
+ * and a narrow one - "и" - starts a selection it is not in. A word goes with the page whose
+ * container its middle is in; the container stands in the middle of the page.
  */
 const onPage = (rect, offset, size) => {
-    const middle = (offset.left + (rect.left + rect.right) / 2) / size.width
-    return middle > 0 && middle < 1
+    const vertical = view.renderer.sideProp === 'height'
+    const page = vertical ? size.height : size.width
+    const shown = view.renderer.size || page
+    const middle = vertical ? offset.top + (rect.top + rect.bottom) / 2
+        : offset.left + (rect.left + rect.right) / 2
+    return Math.abs(middle - page / 2) < shown / 2
+}
+
+/** The text nodes a range covers, each with the part of it that is covered. */
+const textIn = range => {
+    const root = range.commonAncestorContainer
+    const parts = []
+    const add = node => {
+        const from = node === range.startContainer ? range.startOffset : 0
+        const to = node === range.endContainer ? range.endOffset : node.nodeValue.length
+        if (to > from) parts.push({ node, from, to })
+    }
+    if (root.nodeType === Node.TEXT_NODE) {
+        add(root)
+        return parts
+    }
+    const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    // From where the range starts, not from the top: an FB2 is one section of a whole book
+    const start = range.startContainer
+    walker.currentNode = start
+    let node = start.nodeType === Node.TEXT_NODE ? start : walker.nextNode()
+    for (; node; node = walker.nextNode()) {
+        if (range.intersectsNode(node)) add(node)
+        else if (parts.length) break
+    }
+    return parts
 }
 
 /** Elements a whitespace node beside can never be drawn: the line starts or ends at them. */
@@ -1199,12 +1230,20 @@ const handlers = {
         }
         const size = pageSize()
         const rects = []
-        for (const rect of range.getClientRects()) {
-            const box = normalize(rect, offset, size)
-            if (box) {
-                rects.push(box)
+        // Of the text alone: for a range over several paragraphs the browser adds the box of each
+        // whole paragraph to those of its lines, and the mark was drawn over that as well
+        const part = doc.createRange()
+        for (const { node, from, to } of textIn(range)) {
+            part.setStart(node, from)
+            part.setEnd(node, to)
+            for (const rect of part.getClientRects()) {
+                // The space a line wraps on can have a box of no width, and a line drawn in it a dot
+                if (rect.width <= 0 || !onPage(rect, offset, size)) continue
+                const box = normalize(rect, offset, size)
+                if (box) rects.push(box)
             }
         }
+        part.detach && part.detach()
         return { rects }
     },
 
